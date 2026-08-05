@@ -1,0 +1,137 @@
+import { clearToken, getToken } from "../auth/token";
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export type AuthUser = {
+  id: number;
+  steamId: string;
+  personaName: string;
+  avatarUrl: string;
+};
+
+export type TrackedGame = {
+  id: number;
+  userId: number;
+  appId: number;
+  name: string;
+  headerImage: string;
+  playtimeMinutes: number;
+  lastPlayedAt: string | null;
+  achievementsUnlocked: number;
+  achievementsTotal: number;
+  completionPercent: string | number;
+  syncedAt: string | null;
+  createdAt: string;
+};
+
+export type OwnedGameSearchResult = {
+  appId: number;
+  name: string;
+  playtimeMinutes: number;
+  lastPlayedAt: string | null;
+  imgIconUrl: string;
+};
+
+export type DashboardSummary = {
+  trackedCount: number;
+  achievementsUnlocked: number;
+  achievementsTotal: number;
+  completionPercent: number;
+  recentlyPlayed: TrackedGame[];
+  nearComplete: TrackedGame[];
+  games: TrackedGame[];
+};
+
+export type AchievementItem = {
+  apiName: string;
+  displayName: string;
+  description: string;
+  iconUrl: string;
+  iconGrayUrl: string;
+  hidden: boolean;
+  globalPercent: number | null;
+  unlocked: boolean;
+  unlockTime: string | null;
+  icon: string;
+};
+
+export type AchievementsResponse = {
+  appId: number;
+  rareThreshold: number;
+  achievements: AchievementItem[];
+};
+
+export type AchievementFilters = {
+  q?: string;
+  status?: "locked" | "unlocked";
+  rare?: boolean;
+  hidden?: boolean;
+};
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  const token = getToken();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const res = await fetch(`/api${path}`, { ...init, headers });
+  if (res.status === 401) {
+    clearToken();
+  }
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const data = (await res.json()) as { error?: string; detail?: string };
+      if (data.error) message = data.detail ? `${data.error}: ${data.detail}` : data.error;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(res.status, message);
+  }
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
+export const api = {
+  me: () => request<AuthUser>("/auth/me"),
+  dashboard: () => request<DashboardSummary>("/dashboard"),
+  listGames: () => request<{ games: TrackedGame[] }>("/games"),
+  searchGames: (q: string) =>
+    request<{ results: OwnedGameSearchResult[] }>(
+      `/games/search?q=${encodeURIComponent(q)}`,
+    ),
+  addGame: (appId: number) =>
+    request<{ game: TrackedGame }>("/games", {
+      method: "POST",
+      body: JSON.stringify({ appId }),
+    }),
+  removeGame: (appId: number) =>
+    request<void>(`/games/${appId}`, { method: "DELETE" }),
+  getGame: (appId: number) => request<{ game: TrackedGame }>(`/games/${appId}`),
+  getAchievements: (appId: number, filters: AchievementFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.q) params.set("q", filters.q);
+    if (filters.status) params.set("status", filters.status);
+    if (filters.rare) params.set("rare", "true");
+    if (filters.hidden) params.set("hidden", "true");
+    const qs = params.toString();
+    return request<AchievementsResponse>(
+      `/games/${appId}/achievements${qs ? `?${qs}` : ""}`,
+    );
+  },
+  syncGame: (appId: number) =>
+    request<{ game: TrackedGame }>(`/games/${appId}/sync`, { method: "POST" }),
+};

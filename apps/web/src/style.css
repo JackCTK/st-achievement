@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Syne", "Avenir Next", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --color-ink: #0b0f0c;
+  --color-panel: #121a14;
+  --color-line: #243028;
+  --color-mist: #9aaf9f;
+  --color-foam: #e8f2ea;
+  --color-signal: #7dff9a;
+  --color-ember: #ffb347;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    color: var(--color-foam);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(125, 255, 154, 0.12), transparent 55%),
+      radial-gradient(900px 500px at 100% 0%, rgba(255, 179, 71, 0.08), transparent 50%),
+      linear-gradient(180deg, #0b0f0c 0%, #101612 45%, #0b0f0c 100%);
+    background-attachment: fixed;
+  }
+}

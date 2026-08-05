@@ -1,0 +1,65 @@
+import { cors } from "@elysiajs/cors";
+import { openapi } from "@elysiajs/openapi";
+import { Elysia, t } from "elysia";
+import { env } from "./env";
+import { authRoutes } from "./routes/auth";
+import { dashboardRoutes } from "./routes/dashboard";
+import { gamesRoutes } from "./routes/games";
+
+const app = new Elysia()
+  .use(
+    cors({
+      origin: true,
+      credentials: true,
+    }),
+  )
+  .use(
+    openapi({
+      path: "/swagger",
+      provider: "swagger-ui",
+      documentation: {
+        info: {
+          title: "Steam Achievement Tracker API",
+          version: "0.1.0",
+          description:
+            "MVP API for tracking Steam achievements. Authenticate via Steam OpenID, then use the JWT as Bearer token.",
+        },
+        tags: [
+          { name: "Health", description: "Service health" },
+          { name: "Auth", description: "Steam OpenID + JWT" },
+          { name: "Dashboard", description: "Overview stats" },
+          { name: "Games", description: "Tracked games + sync + achievements" },
+        ],
+        components: {
+          securitySchemes: {
+            bearerAuth: {
+              type: "http",
+              scheme: "bearer",
+              bearerFormat: "JWT",
+              description: "JWT from Steam login redirect (?token=...)",
+            },
+          },
+        },
+      },
+    }),
+  )
+  .get(
+    "/health",
+    () => ({ ok: true as const }),
+    {
+      detail: {
+        tags: ["Health"],
+        summary: "Health check",
+      },
+      response: t.Object({ ok: t.Boolean() }),
+    },
+  )
+  .use(authRoutes)
+  .use(gamesRoutes)
+  .use(dashboardRoutes)
+  .listen(env.PORT);
+
+console.log(`API listening on http://localhost:${app.server?.port}`);
+console.log(`Swagger UI: http://localhost:${app.server?.port}/swagger`);
+
+export type App = typeof app;

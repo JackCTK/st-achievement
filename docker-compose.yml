@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: steam-tracker-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-steam_tracker}
+    ports:
+      # Host 5433 — avoids clashing with other Postgres; Emby uses 8096
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - steam_tracker_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-steam_tracker}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: steam-tracker-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # Always use the compose network DB (overrides host localhost URL in .env)
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-steam_tracker}
+      PORT: "3001"
+      NODE_ENV: production
+    expose:
+      - "3001"
+    # Optional direct API access for debugging (Swagger etc.)
+    ports:
+      - "${API_PORT:-3001}:3001"
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      args:
+        # Empty = same-origin /api (recommended behind Cloudflare Tunnel → web:80)
+        VITE_API_ORIGIN: ${VITE_API_ORIGIN:-}
+    container_name: steam-tracker-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      # Tunnel this port (or 80) from Cloudflare
+      - "${WEB_PORT:-3000}:80"
+
+volumes:
+  steam_tracker_pg:

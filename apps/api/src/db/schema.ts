@@ -1,0 +1,88 @@
+import {
+  boolean,
+  integer,
+  numeric,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  unique,
+  varchar,
+} from "drizzle-orm/pg-core";
+
+export const users = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    steamId: varchar("steam_id", { length: 32 }).notNull(),
+    personaName: text("persona_name").notNull().default(""),
+    avatarUrl: text("avatar_url").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("users_steam_id_unique").on(table.steamId)],
+);
+
+export const trackedGames = pgTable(
+  "tracked_games",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    appId: integer("app_id").notNull(),
+    name: text("name").notNull().default(""),
+    headerImage: text("header_image").notNull().default(""),
+    playtimeMinutes: integer("playtime_minutes").notNull().default(0),
+    lastPlayedAt: timestamp("last_played_at", { withTimezone: true }),
+    achievementsUnlocked: integer("achievements_unlocked").notNull().default(0),
+    achievementsTotal: integer("achievements_total").notNull().default(0),
+    completionPercent: numeric("completion_percent", { precision: 5, scale: 2 })
+      .notNull()
+      .default("0"),
+    syncedAt: timestamp("synced_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("tracked_games_user_app_unique").on(table.userId, table.appId)],
+);
+
+export const achievements = pgTable(
+  "achievements",
+  {
+    id: serial("id").primaryKey(),
+    appId: integer("app_id").notNull(),
+    apiName: varchar("api_name", { length: 255 }).notNull(),
+    displayName: text("display_name").notNull().default(""),
+    description: text("description").notNull().default(""),
+    iconUrl: text("icon_url").notNull().default(""),
+    iconGrayUrl: text("icon_gray_url").notNull().default(""),
+    hidden: boolean("hidden").notNull().default(false),
+    globalPercent: numeric("global_percent", { precision: 6, scale: 3 }),
+  },
+  (table) => [unique("achievements_app_api_unique").on(table.appId, table.apiName)],
+);
+
+export const userAchievements = pgTable(
+  "user_achievements",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    appId: integer("app_id").notNull(),
+    apiName: varchar("api_name", { length: 255 }).notNull(),
+    unlocked: boolean("unlocked").notNull().default(false),
+    unlockTime: timestamp("unlock_time", { withTimezone: true }),
+  },
+  (table) => [
+    unique("user_achievements_user_app_api_unique").on(
+      table.userId,
+      table.appId,
+      table.apiName,
+    ),
+  ],
+);
+
+export type User = typeof users.$inferSelect;
+export type TrackedGame = typeof trackedGames.$inferSelect;
+export type Achievement = typeof achievements.$inferSelect;
+export type UserAchievement = typeof userAchievements.$inferSelect;
