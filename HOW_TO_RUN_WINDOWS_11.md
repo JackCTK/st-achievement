@@ -182,6 +182,23 @@ POSTGRES_PORT=5433
 
 แล้ว `docker compose up -d`
 
+### `relation "achievements" already exists` (API restart loop)
+
+เกิดเมื่อ Postgres มีตารางอยู่แล้ว แต่ Drizzle ยังไม่มีประวัติ migration (เช่นเคย `db:push` มาก่อน)
+
+แก้แบบไม่ลบข้อมูล: rebuild API ให้ใช้โค้ด baseline ล่าสุด
+
+```powershell
+docker compose up -d --build api
+```
+
+ถ้าอยากล้าง DB เริ่มใหม่ทั้งหมด:
+
+```powershell
+docker compose down -v
+docker compose up -d --build
+```
+
 ### ดูว่า container พังเพราะอะไร
 
 ```powershell
