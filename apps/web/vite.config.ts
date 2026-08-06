@@ -8,7 +8,11 @@ export default defineConfig({
     port: 3000,
     host: true,
     // Cloudflare Tunnel / custom domains
-    allowedHosts: ["ctk.ctk-playground.cc", ".ctk-playground.cc", "localhost"],
+    allowedHosts: [
+      "st-achievement.ctk-playground.cc",
+      ".ctk-playground.cc",
+      "localhost",
+    ],
     proxy: {
       "/api": {
         target: "http://localhost:3001",

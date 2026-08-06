@@ -55,5 +55,21 @@ services:
       # Tunnel this port (or 80) from Cloudflare
       - "${WEB_PORT:-3000}:80"
 
+  # Optional: Cloudflare Tunnel connector (same compose network)
+  # Setup: Zero Trust → Tunnels → create connector → copy token into .env
+  # Public Hostname service MUST be http://web:80 (not localhost) when using this container
+  # Start with: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: steam-tracker-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - web
+    profiles:
+      - tunnel
+
 volumes:
   steam_tracker_pg:

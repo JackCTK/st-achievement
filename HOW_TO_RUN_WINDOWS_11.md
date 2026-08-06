@@ -48,9 +48,9 @@ notepad .env
 STEAM_API_KEY=YOUR_STEAM_API_KEY
 JWT_SECRET=ใส่ข้อความยาวๆสุ่มเอง
 
-# ถ้าใช้ Cloudflare Tunnel (ตัวอย่าง)
-FRONTEND_URL=https://ctk.ctk-playground.cc/auth/callback
-API_PUBLIC_URL=https://ctk.ctk-playground.cc/api
+# ถ้าใช้ Cloudflare Tunnel (โดเมนจริงของโปรเจกต์นี้)
+FRONTEND_URL=https://st-achievement.ctk-playground.cc/auth/callback
+API_PUBLIC_URL=https://st-achievement.ctk-playground.cc/api
 
 # ว่าง = login ผ่าน /api บนโดเมนเดียวกัน (ถูกสำหรับ Docker)
 VITE_API_ORIGIN=
@@ -87,19 +87,62 @@ docker compose ps
 - แอป: [http://localhost:3000](http://localhost:3000)
 - Swagger (optional): [http://localhost:3001/swagger](http://localhost:3001/swagger)
 
-### 6) Cloudflare Tunnel (optional)
+### 6) Cloudflare Tunnel — `st-achievement.ctk-playground.cc`
 
-ใน Cloudflare Zero Trust / `cloudflared` ให้ชี้:
+ชี้ **เฉพาะ web** ไม่ต้องเปิด API ออกเน็ต — nginx ใน web จะ proxy `/api` ให้
 
-```text
-https://YOUR_DOMAIN  →  http://localhost:3000
+#### วิธี A (แนะนำ): รัน tunnel ใน Docker
+
+1. Cloudflare Zero Trust → **Networks → Tunnels** → สร้าง / เลือก tunnel  
+2. เพิ่ม **Public Hostname**:
+
+| Public hostname | Service |
+|-----------------|---------|
+| `st-achievement.ctk-playground.cc` | `http://web:80` |
+
+สำคัญ: ใช้ `http://web:80` (ชื่อ service ใน compose) **ไม่ใช่** `localhost:3000`
+
+3. คัดลอก **tunnel token** ใส่ใน `.env`:
+
+```env
+TUNNEL_TOKEN=eyJ...วางtokenตรงนี้
+FRONTEND_URL=https://st-achievement.ctk-playground.cc/auth/callback
+API_PUBLIC_URL=https://st-achievement.ctk-playground.cc/api
+VITE_API_ORIGIN=
 ```
 
-อย่าลืมให้ `.env` ใช้โดเมนจริงใน `FRONTEND_URL` และ `API_PUBLIC_URL` แล้ว **rebuild web** ถ้าเคย build ด้วยค่าเก่า:
+4. รันพร้อม profile `tunnel`:
+
+```powershell
+docker compose --profile tunnel up -d --build
+```
+
+ดู log tunnel:
+
+```powershell
+docker compose logs -f cloudflared
+```
+
+#### วิธี B: รัน `cloudflared` บน Windows (นอก Docker)
+
+| Public hostname | Service |
+|-----------------|---------|
+| `st-achievement.ctk-playground.cc` | `http://localhost:3000` |
+
+```powershell
+cloudflared tunnel run --token วางTOKENตรงนี้
+```
+
+จากนั้นใส่ค่าโดเมนใน `.env` แล้ว rebuild API/web:
 
 ```powershell
 docker compose up -d --build web api
 ```
+
+เปิดทดสอบ: [https://st-achievement.ctk-playground.cc](https://st-achievement.ctk-playground.cc)
+
+Login Steam จะใช้ return URL:
+`https://st-achievement.ctk-playground.cc/api/auth/steam/callback`
 
 ### คำสั่งที่ใช้บ่อย
 
