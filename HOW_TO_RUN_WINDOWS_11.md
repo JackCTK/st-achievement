@@ -47,24 +47,10 @@ notepad .env
 ```env
 STEAM_API_KEY=YOUR_STEAM_API_KEY
 JWT_SECRET=ใส่ข้อความยาวๆสุ่มเอง
-
-# ถ้าใช้ Cloudflare Tunnel (โดเมนจริงของโปรเจกต์นี้)
-FRONTEND_URL=https://st-achievement.ctk-playground.cc/auth/callback
-API_PUBLIC_URL=https://st-achievement.ctk-playground.cc/api
-
-# ว่าง = login ผ่าน /api บนโดเมนเดียวกัน (ถูกสำหรับ Docker)
-VITE_API_ORIGIN=
-
-AUTH_SUCCESS_MODE=redirect
-```
-
-ถ้าทดสอบแค่ในเครื่อง (ยังไม่มีโดเมน):
-
-```env
-FRONTEND_URL=http://localhost:3000/auth/callback
-API_PUBLIC_URL=http://localhost:3000/api
 VITE_API_ORIGIN=
 ```
+
+Auth เป็น username/password — ไม่ต้องตั้ง `FRONTEND_URL` / OpenID อีกแล้ว
 
 ### 4) Build และรัน
 
@@ -85,6 +71,7 @@ docker compose ps
 เปิดเบราว์เซอร์:
 
 - แอป: [http://localhost:3000](http://localhost:3000)
+- สมัคร / login → ผูก Steam ID → ติดตามเกม
 - Swagger (optional): [http://localhost:3001/swagger](http://localhost:3001/swagger)
 
 ### 6) Cloudflare Tunnel — `st-achievement.ctk-playground.cc`
@@ -106,8 +93,6 @@ docker compose ps
 
 ```env
 TUNNEL_TOKEN=eyJ...วางtokenตรงนี้
-FRONTEND_URL=https://st-achievement.ctk-playground.cc/auth/callback
-API_PUBLIC_URL=https://st-achievement.ctk-playground.cc/api
 VITE_API_ORIGIN=
 ```
 
@@ -133,16 +118,13 @@ docker compose logs -f cloudflared
 cloudflared tunnel run --token วางTOKENตรงนี้
 ```
 
-จากนั้นใส่ค่าโดเมนใน `.env` แล้ว rebuild API/web:
+จากนั้น rebuild API/web ถ้าจำเป็น:
 
 ```powershell
 docker compose up -d --build web api
 ```
 
 เปิดทดสอบ: [https://st-achievement.ctk-playground.cc](https://st-achievement.ctk-playground.cc)
-
-Login Steam จะใช้ return URL:
-`https://st-achievement.ctk-playground.cc/api/auth/steam/callback`
 
 ### คำสั่งที่ใช้บ่อย
 
@@ -196,8 +178,6 @@ bun run dev
 ไฟล์ env สำหรับ dev:
 
 - `apps/api/.env` (คัดลอกจาก `apps/api/.env.example`)
-- `apps/web/.env` ควรมี `VITE_API_ORIGIN=http://localhost:3001`  
-  (อย่าใช้ Vite proxy สำหรับ Steam OpenID โดยตรง)
 
 ---
 
@@ -207,11 +187,11 @@ bun run dev
 
 ใน `apps/web/vite.config.ts` ต้องมีโดเมนใน `server.allowedHosts` แล้วรีสตาร์ท Vite
 
-### Login Steam แล้วพัง / หน้าว่าง
+### Login / ผูก Steam ID ไม่ได้
 
-1. ตรวจ `FRONTEND_URL` และ `API_PUBLIC_URL` ใน `.env` ให้ตรงโดเมนที่เปิดจริง  
-2. อย่าเปิดลิงก์ `/auth/steam/callback?...` เก่าซ้ำ (Steam ใช้ได้ครั้งเดียว)  
-3. ลอง login ใหม่จากปุ่มในแอป
+1. ตรวจ `STEAM_API_KEY` ใน `.env`  
+2. Profile Steam → Game details = Public  
+3. ใส่ SteamID64 หรือ URL โปรไฟล์ให้ถูกต้อง
 
 ### พอร์ตถูกใช้แล้ว
 
@@ -257,5 +237,5 @@ docker compose logs postgres
 | เป้าหมาย | คำสั่ง |
 |----------|--------|
 | ใช้จริงบน Windows | `copy .env.docker.example .env` → แก้ env → `docker compose up -d --build` |
-| เข้าจากเน็ต | Cloudflare Tunnel → `localhost:3000` |
+| เข้าจากเน็ต | Cloudflare Tunnel → web (`localhost:3000` หรือ `web:80` ใน Docker) |
 | เขียนโค้ด | `docker compose up -d postgres` + `bun run dev` |

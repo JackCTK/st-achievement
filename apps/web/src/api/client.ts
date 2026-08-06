@@ -11,9 +11,15 @@ export class ApiError extends Error {
 
 export type AuthUser = {
   id: number;
-  steamId: string;
+  username: string;
+  steamId: string | null;
   personaName: string;
   avatarUrl: string;
+};
+
+export type AuthSession = {
+  token: string;
+  user: AuthUser;
 };
 
 export type TrackedGame = {
@@ -106,6 +112,21 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  register: (username: string, password: string) =>
+    request<AuthSession>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  login: (username: string, password: string) =>
+    request<AuthSession>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  linkSteamId: (steamId: string) =>
+    request<{ user: AuthUser }>("/auth/steam-id", {
+      method: "POST",
+      body: JSON.stringify({ steamId }),
+    }),
   me: () => request<AuthUser>("/auth/me"),
   dashboard: () => request<DashboardSummary>("/dashboard"),
   listGames: () => request<{ games: TrackedGame[] }>("/games"),

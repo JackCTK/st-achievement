@@ -8,6 +8,13 @@
       "when": 1785919315374,
       "tag": "0000_unusual_speedball",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1786000000000,
+      "tag": "0001_password_auth",
+      "breakpoints": true
     }
   ]
 }

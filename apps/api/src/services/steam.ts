@@ -1,6 +1,5 @@
 import { env } from "../env";
 
-const STEAM_OPENID = "https://steamcommunity.com/openid/login";
 const STEAM_API = "https://api.steampowered.com";
 const STORE_API = "https://store.steampowered.com/api";
 
@@ -46,74 +45,6 @@ function requireApiKey() {
   return env.STEAM_API_KEY;
 }
 
-export function buildSteamLoginUrl(returnTo: string): string {
-  const params = new URLSearchParams({
-    "openid.ns": "http://specs.openid.net/auth/2.0",
-    "openid.mode": "checkid_setup",
-    "openid.return_to": returnTo,
-    "openid.realm": env.API_PUBLIC_URL,
-    "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select",
-    "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
-  });
-  return `${STEAM_OPENID}?${params.toString()}`;
-}
-
-export function parseOpenIdQuery(requestUrl: string): Record<string, string> {
-  const url = new URL(requestUrl);
-  // Steam OpenID uses + in base64-like sig/nonce. URLSearchParams treats + as space
-  // (application/x-www-form-urlencoded), which breaks check_authentication.
-  const raw = url.search.startsWith("?") ? url.search.slice(1) : url.search;
-  const params = new URLSearchParams(raw.replace(/\+/g, "%2B"));
-  const query: Record<string, string> = {};
-  params.forEach((value, key) => {
-    query[key] = value;
-  });
-  return query;
-}
-
-export async function verifySteamOpenId(
-  query: Record<string, string | undefined>,
-): Promise<string> {
-  const claimedId = query["openid.claimed_id"];
-  if (!claimedId) {
-    throw new Error("Missing openid.claimed_id");
-  }
-  if (query["openid.mode"] === "error") {
-    throw new Error(query["openid.error"] ?? "Steam returned an OpenID error");
-  }
-
-  const body = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (key.startsWith("openid.") && value !== undefined) {
-      body.set(key, value);
-    }
-  }
-  body.set("openid.mode", "check_authentication");
-
-  // Steam docs/community examples commonly verify via GET with the assertion params.
-  const verifyUrl = new URL(STEAM_OPENID);
-  for (const [key, value] of body.entries()) {
-    verifyUrl.searchParams.set(key, value);
-  }
-
-  const res = await fetch(verifyUrl.toString(), {
-    method: "GET",
-    headers: { Accept: "text/plain" },
-  });
-  const text = await res.text();
-  if (!text.includes("is_valid:true")) {
-    throw new Error(
-      `Steam OpenID verification failed (${res.status}): ${text.trim() || "empty response"}`,
-    );
-  }
-
-  const match = claimedId.match(/\/openid\/id\/(\d+)$/);
-  if (!match) {
-    throw new Error("Could not parse Steam ID from claimed_id");
-  }
-  return match[1]!;
-}
-
 async function steamGet<T>(path: string, params: Record<string, string>): Promise<T> {
   const key = requireApiKey();
   const url = new URL(`${STEAM_API}${path}`);
@@ -129,6 +60,46 @@ async function steamGet<T>(path: string, params: Record<string, string>): Promis
   return (await res.json()) as T;
 }
 
+/** Accept SteamID64, profile URL, or vanity /id/name */
+export async function resolveSteamIdInput(raw: string): Promise<string> {
+  const input = raw.trim();
+  if (!input) {
+    throw new Error("Steam ID is required");
+  }
+
+  const profileMatch = input.match(/steamcommunity\.com\/profiles\/(\d{17})/i);
+  if (profileMatch?.[1]) return profileMatch[1];
+
+  const vanityMatch = input.match(/steamcommunity\.com\/id\/([^/?#]+)/i);
+  if (vanityMatch?.[1]) {
+    return resolveVanityUrl(decodeURIComponent(vanityMatch[1]));
+  }
+
+  if (/^\d{17}$/.test(input)) {
+    return input;
+  }
+
+  // Treat bare vanity names as vanity URLs
+  if (/^[a-zA-Z0-9_-]{2,64}$/.test(input)) {
+    return resolveVanityUrl(input);
+  }
+
+  throw new Error(
+    "Enter a 17-digit SteamID64, a profile URL, or a vanity URL / custom name",
+  );
+}
+
+async function resolveVanityUrl(vanity: string): Promise<string> {
+  const data = await steamGet<{
+    response: { success: number; steamid?: string; message?: string };
+  }>("/ISteamUser/ResolveVanityURL/v1/", { vanityurl: vanity });
+
+  if (data.response.success !== 1 || !data.response.steamid) {
+    throw new Error(data.response.message || `Could not resolve Steam vanity "${vanity}"`);
+  }
+  return data.response.steamid;
+}
+
 export async function getPlayerSummary(steamId: string): Promise<SteamPlayer> {
   const data = await steamGet<{
     response: {
@@ -142,7 +113,7 @@ export async function getPlayerSummary(steamId: string): Promise<SteamPlayer> {
 
   const player = data.response.players[0];
   if (!player) {
-    throw new Error("Steam player not found");
+    throw new Error("Steam player not found for that Steam ID");
   }
   return {
     steamId: player.steamid,
@@ -167,9 +138,7 @@ export async function getOwnedGames(steamId: string): Promise<OwnedGame[]> {
     steamid: steamId,
     include_appinfo: "1",
     include_played_free_games: "1",
-    // Free-to-keep / free sub titles are excluded unless this is set.
     include_free_sub: "1",
-    // Profile-limited / "unvetted" store apps are skipped by default on Steam's side.
     skip_unvetted_apps: "0",
   });
 

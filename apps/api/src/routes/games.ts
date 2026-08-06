@@ -3,7 +3,7 @@ import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { achievements, trackedGames, userAchievements } from "../db/schema";
 import { env } from "../env";
-import { authPlugin, requireUser } from "../plugins/auth";
+import { authPlugin, requireSteamId, requireUser } from "../plugins/auth";
 import { searchOwnedGames } from "../services/steam";
 import { ensureTrackedGame, syncAllGamesForUser, syncGameForUser } from "../services/sync";
 
@@ -14,14 +14,19 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
       set.status = 401;
       return { error: "Unauthorized" };
     }
+    if (error instanceof Error && error.message === "STEAM_ID_REQUIRED") {
+      set.status = 400;
+      return { error: "Link a Steam ID before using this feature" };
+    }
   })
   .get(
     "/search",
     async ({ user, query, set }) => {
       const current = requireUser(user);
+      const steamId = requireSteamId(current);
       const q = query.q ?? "";
       try {
-        const results = await searchOwnedGames(current.steamId, q);
+        const results = await searchOwnedGames(steamId, q);
         return { results };
       } catch (error) {
         set.status = 502;

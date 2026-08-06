@@ -14,6 +14,7 @@ import {
   formatPlaytime,
 } from "../lib/format";
 import RemoveGameModal from "../components/RemoveGameModal.vue";
+import AppNav from "../components/AppNav.vue";
 
 type SortKey = "progress" | "name" | "playtime" | "lastPlayed";
 type SortDir = "asc" | "desc";
@@ -35,7 +36,7 @@ function readSortDir(): SortDir {
 }
 
 const router = useRouter();
-const { user, isAuthenticated, bootstrap, logout, loading: authLoading } = useAuth();
+const { user, isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 
 const games = ref<TrackedGame[]>([]);
 const trackedCount = ref(0);
@@ -205,11 +206,6 @@ async function confirmRemove() {
   }
 }
 
-function onLogout() {
-  logout();
-  void router.replace({ name: "login" });
-}
-
 onMounted(async () => {
   await bootstrap();
   if (!getToken() || !isAuthenticated.value) {
@@ -222,12 +218,11 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto min-h-screen max-w-6xl px-6 py-10">
-    <header class="flex flex-col gap-6 border-b border-[color:var(--color-line)] pb-8 md:flex-row md:items-end md:justify-between">
+    <AppNav />
+
+    <header class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
       <div>
-        <p class="font-[family-name:var(--font-display)] text-sm uppercase tracking-[0.35em] text-[color:var(--color-signal)]">
-          Steam Achievement Tracker
-        </p>
-        <h1 class="mt-3 font-[family-name:var(--font-display)] text-4xl tracking-tight text-[color:var(--color-foam)] md:text-5xl">
+        <h1 class="font-[family-name:var(--font-display)] text-4xl tracking-tight text-[color:var(--color-foam)] md:text-5xl">
           Tracked games
         </h1>
         <p class="mt-2 text-[color:var(--color-mist)]">
@@ -242,13 +237,6 @@ onMounted(async () => {
           @click="showAdd = !showAdd"
         >
           {{ showAdd ? "Close search" : "Add game" }}
-        </button>
-        <button
-          type="button"
-          class="rounded-full border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] transition hover:border-[color:var(--color-ember)]"
-          @click="onLogout"
-        >
-          Log out
         </button>
       </div>
     </header>

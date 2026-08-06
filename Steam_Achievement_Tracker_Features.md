@@ -4,8 +4,8 @@
 
 ### 1. Login Steam
 
--   Login ผ่าน Steam OpenID
--   เชื่อมบัญชี Steam
+-   Login ด้วย username / password
+-   ผูก Steam ID หลัง login (ดึงชื่อ + รูปโปรไฟล์จาก Steam)
 
 ### 2. Add Game
 

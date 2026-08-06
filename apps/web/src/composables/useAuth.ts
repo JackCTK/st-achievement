@@ -11,6 +11,8 @@ export function useAuth() {
     () => Boolean(getToken()) && Boolean(user.value),
   );
 
+  const hasSteamId = computed(() => Boolean(user.value?.steamId));
+
   async function bootstrap() {
     if (bootstrapped.value) return;
     bootstrapped.value = true;
@@ -29,45 +31,56 @@ export function useAuth() {
     }
   }
 
-  async function acceptToken(token: string) {
-    setToken(token);
+  async function register(username: string, password: string) {
     loading.value = true;
     try {
-      user.value = await api.me();
-      return user.value;
-    } catch (error) {
-      clearToken();
-      user.value = null;
-      throw error;
+      const session = await api.register(username, password);
+      setToken(session.token);
+      user.value = session.user;
+      return session.user;
     } finally {
       loading.value = false;
     }
   }
 
-  function loginWithSteam() {
-    // Docker/nginx prod: same-origin /api/auth/steam (OpenID return_to = API_PUBLIC_URL)
-    // Local Vite: set VITE_API_ORIGIN=http://localhost:3001 (Vite proxy breaks OpenID)
-    const apiOrigin = (import.meta.env.VITE_API_ORIGIN as string | undefined)?.replace(
-      /\/$/,
-      "",
-    );
-    window.location.href = apiOrigin
-      ? `${apiOrigin}/auth/steam`
-      : "/api/auth/steam";
+  async function login(username: string, password: string) {
+    loading.value = true;
+    try {
+      const session = await api.login(username, password);
+      setToken(session.token);
+      user.value = session.user;
+      return session.user;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function linkSteamId(steamId: string) {
+    loading.value = true;
+    try {
+      const { user: updated } = await api.linkSteamId(steamId);
+      user.value = updated;
+      return updated;
+    } finally {
+      loading.value = false;
+    }
   }
 
   function logout() {
     clearToken();
     user.value = null;
+    bootstrapped.value = false;
   }
 
   return {
     user,
     loading,
     isAuthenticated,
+    hasSteamId,
     bootstrap,
-    acceptToken,
-    loginWithSteam,
+    register,
+    login,
+    linkSteamId,
     logout,
   };
 }

@@ -1,36 +1,57 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { getToken } from "../auth/token";
-import AuthCallbackView from "../views/AuthCallbackView.vue";
+import { useAuth } from "../composables/useAuth";
 import GameDetailView from "../views/GameDetailView.vue";
 import GamesListView from "../views/GamesListView.vue";
+import LinkSteamView from "../views/LinkSteamView.vue";
 import LoginView from "../views/LoginView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", name: "login", component: LoginView },
-    { path: "/auth/callback", name: "auth-callback", component: AuthCallbackView },
+    {
+      path: "/link-steam",
+      name: "link-steam",
+      component: LinkSteamView,
+      meta: { requiresAuth: true },
+    },
     {
       path: "/games",
       name: "games",
       component: GamesListView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresSteam: true },
     },
     {
       path: "/games/:appId",
       name: "game-detail",
       component: GameDetailView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresSteam: true },
     },
   ],
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+  const { bootstrap, user, isAuthenticated, hasSteamId } = useAuth();
+  await bootstrap();
+
   if (to.meta.requiresAuth && !getToken()) {
     return { name: "login" };
   }
-  if (to.name === "login" && getToken()) {
+
+  if (to.name === "login" && isAuthenticated.value) {
+    return { name: hasSteamId.value ? "games" : "link-steam" };
+  }
+
+  if (to.meta.requiresSteam && isAuthenticated.value && !hasSteamId.value) {
+    return { name: "link-steam" };
+  }
+
+  if (to.name === "link-steam" && isAuthenticated.value && hasSteamId.value) {
     return { name: "games" };
   }
+
+  // silence unused if user not loaded yet
+  void user;
   return true;
 });

@@ -14,6 +14,9 @@ export async function syncGameForUser(userId: number, appId: number) {
   if (!user) {
     throw new Error("User not found");
   }
+  if (!user.steamId) {
+    throw new Error("Link a Steam ID before syncing games");
+  }
 
   const ownedGames = await getOwnedGames(user.steamId);
   const owned = ownedGames.find((g) => g.appId === appId);

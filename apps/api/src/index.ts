@@ -22,11 +22,11 @@ const app = new Elysia()
           title: "Steam Achievement Tracker API",
           version: "0.1.0",
           description:
-            "MVP API for tracking Steam achievements. Authenticate via Steam OpenID, then use the JWT as Bearer token.",
+            "MVP API for tracking Steam achievements. Register/login with username + password, link a Steam ID, then use the JWT as Bearer token.",
         },
         tags: [
           { name: "Health", description: "Service health" },
-          { name: "Auth", description: "Steam OpenID + JWT" },
+          { name: "Auth", description: "Username/password + Steam ID linking" },
           { name: "Dashboard", description: "Overview stats" },
           { name: "Games", description: "Tracked games + sync + achievements" },
         ],
@@ -36,7 +36,7 @@ const app = new Elysia()
               type: "http",
               scheme: "bearer",
               bearerFormat: "JWT",
-              description: "JWT from Steam login redirect (?token=...)",
+              description: "JWT from /auth/login or /auth/register",
             },
           },
         },

@@ -5,7 +5,23 @@ import { db } from "../db";
 import { users, type User } from "../db/schema";
 import { env } from "../env";
 
-export type AuthUser = Pick<User, "id" | "steamId" | "personaName" | "avatarUrl">;
+export type AuthUser = {
+  id: number;
+  username: string;
+  steamId: string | null;
+  personaName: string;
+  avatarUrl: string;
+};
+
+function toAuthUser(user: User): AuthUser {
+  return {
+    id: user.id,
+    username: user.username,
+    steamId: user.steamId,
+    personaName: user.personaName,
+    avatarUrl: user.avatarUrl,
+  };
+}
 
 export const authPlugin = new Elysia({ name: "auth" })
   .use(
@@ -37,14 +53,7 @@ export const authPlugin = new Elysia({ name: "auth" })
       return { user: null as AuthUser | null };
     }
 
-    return {
-      user: {
-        id: user.id,
-        steamId: user.steamId,
-        personaName: user.personaName,
-        avatarUrl: user.avatarUrl,
-      } satisfies AuthUser,
-    };
+    return { user: toAuthUser(user) };
   });
 
 export function requireUser(user: AuthUser | null): AuthUser {
@@ -53,3 +62,12 @@ export function requireUser(user: AuthUser | null): AuthUser {
   }
   return user;
 }
+
+export function requireSteamId(user: AuthUser): string {
+  if (!user.steamId) {
+    throw new Error("STEAM_ID_REQUIRED");
+  }
+  return user.steamId;
+}
+
+export { toAuthUser };

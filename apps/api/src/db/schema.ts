@@ -14,12 +14,18 @@ export const users = pgTable(
   "users",
   {
     id: serial("id").primaryKey(),
-    steamId: varchar("steam_id", { length: 32 }).notNull(),
+    username: varchar("username", { length: 64 }).notNull(),
+    passwordHash: text("password_hash").notNull(),
+    /** SteamID64 — optional until onboarding after login */
+    steamId: varchar("steam_id", { length: 32 }),
     personaName: text("persona_name").notNull().default(""),
     avatarUrl: text("avatar_url").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [unique("users_steam_id_unique").on(table.steamId)],
+  (table) => [
+    unique("users_username_unique").on(table.username),
+    unique("users_steam_id_unique").on(table.steamId),
+  ],
 );
 
 export const trackedGames = pgTable(

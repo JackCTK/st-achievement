@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, type AchievementItem, type TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
+import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 import {
   formatCompletion,
@@ -123,7 +124,11 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto min-h-screen max-w-5xl px-6 pb-16">
-    <div class="py-6">
+    <div class="pt-10">
+      <AppNav />
+    </div>
+
+    <div class="pb-6">
       <RouterLink
         :to="{ name: 'games' }"
         class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"

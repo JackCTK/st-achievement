@@ -25,9 +25,6 @@ copy .env.docker.example .env
 # แก้ค่าอย่างน้อย:
 #   STEAM_API_KEY=...
 #   JWT_SECRET=... (ยาวๆ)
-#   FRONTEND_URL=https://YOUR_DOMAIN/auth/callback
-#   API_PUBLIC_URL=https://YOUR_DOMAIN/api
-
 # 2) build + start
 docker compose up -d --build
 ```
@@ -66,25 +63,25 @@ cd apps/api && bun run db:push && cd ../..
 bun run dev
 ```
 
-- Web Vite: `http://localhost:3000` (`VITE_API_ORIGIN=http://localhost:3001`)
+- Web Vite: `http://localhost:3000`
 - API: `http://localhost:3001`
 - Swagger: `http://localhost:3001/swagger`
 
 ---
 
-## Auth flow (prod)
+## Auth flow
 
-1. กด Login → `/api/auth/steam` (ผ่าน nginx)
-2. Steam callback → `API_PUBLIC_URL/auth/steam/callback`
-3. Redirect → `FRONTEND_URL?token=...`
-4. FE เก็บ JWT แล้วเรียก `/api/...`
+1. Register / Login ด้วย username + password → ได้ JWT
+2. ถ้ายังไม่มี Steam ID → หน้า `/link-steam` ให้กรอก SteamID64 / profile URL
+3. API ดึง Steam profile (ชื่อ + รูป) แล้วเข้าหน้า Games
 
 ## API (MVP)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/auth/steam` | เริ่ม Steam OpenID |
-| GET | `/auth/steam/callback` | Steam callback |
+| POST | `/auth/register` | สมัคร `{ username, password }` |
+| POST | `/auth/login` | เข้าสู่ระบบ |
+| POST | `/auth/steam-id` | ผูก Steam ID + โหลดโปรไฟล์ |
 | GET | `/auth/me` | user ปัจจุบัน |
 | GET | `/dashboard` | สรุป dashboard |
 | GET | `/games/search?q=` | ค้นหาเกมจาก owned games |
