@@ -13,51 +13,51 @@ function onLogout() {
 
 <template>
   <nav
-    class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--color-line)] pb-5"
+    class="mb-6 flex items-center justify-between gap-3 border-b border-[color:var(--color-line)] pb-4 sm:mb-8 sm:gap-4 sm:pb-5"
   >
-    <div class="flex items-center gap-6">
+    <div class="flex min-w-0 items-center gap-3 sm:gap-5">
       <RouterLink
         :to="{ name: 'games' }"
-        class="font-[family-name:var(--font-display)] text-lg tracking-tight text-[color:var(--color-foam)] transition hover:text-[color:var(--color-signal)]"
+        class="min-w-0 font-[family-name:var(--font-display)] text-base tracking-tight text-[color:var(--color-foam)] transition hover:text-[color:var(--color-signal)] sm:text-lg"
       >
-        Steam Achievement Tracker
+        <span class="sm:hidden">Achievements</span>
+        <span class="hidden sm:inline">Steam Achievement Tracker</span>
       </RouterLink>
       <RouterLink
         :to="{ name: 'games' }"
-        class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
+        class="hidden text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)] sm:inline"
         active-class="!text-[color:var(--color-signal)]"
       >
         Games
       </RouterLink>
     </div>
 
-    <div class="flex items-center gap-3">
-      <div v-if="user" class="flex items-center gap-3">
+    <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div v-if="user" class="flex max-w-[42vw] items-center gap-2 sm:max-w-none sm:gap-3">
         <img
           v-if="user.avatarUrl"
           :src="user.avatarUrl"
           :alt="user.personaName || user.username"
-          class="h-10 w-10 rounded-full border border-[color:var(--color-line)] object-cover"
+          class="h-9 w-9 rounded-full border border-[color:var(--color-line)] object-cover sm:h-10 sm:w-10"
         />
         <div
           v-else
-          class="flex h-10 w-10 items-center justify-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-sm text-[color:var(--color-mist)]"
+          class="flex h-9 w-9 items-center justify-center rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-sm text-[color:var(--color-mist)] sm:h-10 sm:w-10"
         >
           {{ (user.personaName || user.username).slice(0, 1).toUpperCase() }}
         </div>
-        <div class="min-w-0">
+        <div class="hidden min-w-0 sm:block">
           <p class="truncate text-sm text-[color:var(--color-foam)]">
             {{ user.personaName || user.username }}
           </p>
           <p class="truncate text-xs text-[color:var(--color-mist)]">
             @{{ user.username }}
-            <span v-if="user.steamId"> · {{ user.steamId }}</span>
           </p>
         </div>
       </div>
       <button
         type="button"
-        class="rounded-full border border-[color:var(--color-line)] px-4 py-2 text-sm text-[color:var(--color-foam)] transition hover:border-[color:var(--color-ember)]"
+        class="rounded-full border border-[color:var(--color-line)] px-3 py-2 text-xs text-[color:var(--color-foam)] transition hover:border-[color:var(--color-ember)] sm:px-4 sm:text-sm"
         @click="onLogout"
       >
         Log out

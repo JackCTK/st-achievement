@@ -123,12 +123,12 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-5xl px-6 pb-16">
-    <div class="pt-10">
+  <div class="mx-auto min-h-screen max-w-5xl px-4 pb-12 sm:px-6 sm:pb-16">
+    <div class="pt-6 sm:pt-10">
       <AppNav />
     </div>
 
-    <div class="pb-6">
+    <div class="pb-4 sm:pb-6">
       <RouterLink
         :to="{ name: 'games' }"
         class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
@@ -141,29 +141,43 @@ onMounted(async () => {
     <p v-else-if="error && !game" class="text-[color:var(--color-ember)]">{{ error }}</p>
 
     <template v-else-if="game">
-      <section class="relative overflow-hidden rounded-[2rem] border border-[color:var(--color-line)]">
+      <section
+        class="relative overflow-hidden rounded-[1.25rem] border border-[color:var(--color-line)] sm:rounded-[2rem]"
+      >
         <img
           :src="game.headerImage"
           :alt="game.name"
-          class="h-48 w-full object-cover sm:h-64"
+          class="h-44 w-full object-cover sm:h-64"
         />
-        <div class="absolute inset-0 bg-gradient-to-t from-[color:var(--color-ink)] via-[color:var(--color-ink)]/70 to-transparent" />
-        <div class="absolute inset-x-0 bottom-0 p-6 sm:p-8">
-          <p class="font-[family-name:var(--font-display)] text-sm uppercase tracking-[0.3em] text-[color:var(--color-signal)]">
+        <div
+          class="absolute inset-0 bg-gradient-to-t from-[color:var(--color-ink)] via-[color:var(--color-ink)]/70 to-transparent"
+        />
+        <div class="absolute inset-x-0 bottom-0 p-4 sm:p-8">
+          <p
+            class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.25em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.3em]"
+          >
             Game detail
           </p>
-          <h1 class="mt-2 font-[family-name:var(--font-display)] text-3xl text-[color:var(--color-foam)] sm:text-5xl">
+          <h1
+            class="mt-2 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-5xl"
+          >
             {{ game.name }}
           </h1>
-          <div class="mt-4 flex flex-wrap items-center gap-4 text-sm text-[color:var(--color-mist)]">
+          <div
+            class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[color:var(--color-mist)] sm:mt-4 sm:gap-4 sm:text-sm"
+          >
             <span>{{ formatPlaytime(game.playtimeMinutes) }} played</span>
             <span>{{ game.achievementsUnlocked }}/{{ game.achievementsTotal }} unlocked</span>
             <span>Last played {{ formatLastPlayed(game.lastPlayedAt) }}</span>
           </div>
-          <div class="mt-4 max-w-md">
-            <div class="mb-2 flex justify-between font-[family-name:var(--font-display)] text-[color:var(--color-foam)]">
+          <div class="mt-3 max-w-md sm:mt-4">
+            <div
+              class="mb-2 flex justify-between font-[family-name:var(--font-display)] text-sm text-[color:var(--color-foam)] sm:text-base"
+            >
               <span>Progress</span>
-              <span class="text-[color:var(--color-signal)]">{{ formatCompletion(game.completionPercent) }}</span>
+              <span class="text-[color:var(--color-signal)]">{{
+                formatCompletion(game.completionPercent)
+              }}</span>
             </div>
             <div class="h-2 overflow-hidden rounded-full bg-black/40">
               <div
@@ -175,9 +189,9 @@ onMounted(async () => {
         </div>
       </section>
 
-      <div class="mt-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="mt-6 flex flex-col gap-4 sm:mt-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 class="font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)]">
+          <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)] sm:text-2xl">
             Achievements
           </h2>
           <p class="mt-1 text-sm text-[color:var(--color-mist)]">
@@ -187,7 +201,7 @@ onMounted(async () => {
         </div>
         <button
           type="button"
-          class="rounded-full bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60"
+          class="w-full rounded-full bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
           :disabled="syncing"
           @click="sync"
         >
@@ -197,12 +211,14 @@ onMounted(async () => {
 
       <p v-if="error" class="mt-4 text-sm text-[color:var(--color-ember)]">{{ error }}</p>
 
-      <div class="mt-6 flex flex-col gap-3 rounded-[1.5rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 p-4 sm:flex-row sm:flex-wrap sm:items-center">
+      <div
+        class="mt-5 flex flex-col gap-3 rounded-[1.25rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 p-3 sm:mt-6 sm:rounded-[1.5rem] sm:p-4 sm:flex-row sm:flex-wrap sm:items-center"
+      >
         <input
           v-model="searchQuery"
           type="search"
           placeholder="Search achievements…"
-          class="min-w-[12rem] flex-1 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)]"
+          class="w-full min-w-0 flex-1 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)] sm:min-w-[12rem]"
         />
         <div class="flex flex-wrap gap-2">
           <button
@@ -213,7 +229,7 @@ onMounted(async () => {
             ] as const)"
             :key="option[0]"
             type="button"
-            class="rounded-full px-4 py-2 text-sm transition"
+            class="rounded-full px-3 py-2 text-sm transition sm:px-4"
             :class="
               statusFilter === option[0]
                 ? 'bg-[color:var(--color-signal)] text-[color:var(--color-ink)]'
@@ -225,7 +241,7 @@ onMounted(async () => {
           </button>
           <button
             type="button"
-            class="rounded-full px-4 py-2 text-sm transition"
+            class="rounded-full px-3 py-2 text-sm transition sm:px-4"
             :class="
               rareOnly
                 ? 'bg-[color:var(--color-ember)] text-[color:var(--color-ink)]'
@@ -237,7 +253,7 @@ onMounted(async () => {
           </button>
           <button
             type="button"
-            class="rounded-full px-4 py-2 text-sm transition"
+            class="rounded-full px-3 py-2 text-sm transition sm:px-4"
             :class="
               hiddenOnly
                 ? 'bg-[color:var(--color-foam)] text-[color:var(--color-ink)]'
@@ -252,26 +268,28 @@ onMounted(async () => {
 
       <p v-if="listLoading" class="mt-6 text-sm text-[color:var(--color-mist)]">Updating list…</p>
 
-      <ul v-else-if="achievements.length" class="mt-6 space-y-3">
+      <ul v-else-if="achievements.length" class="mt-5 space-y-3 sm:mt-6">
         <li
           v-for="item in achievements"
           :key="item.apiName"
-          class="flex gap-4 rounded-[1.25rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/60 p-4"
+          class="flex gap-3 rounded-[1.1rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/60 p-3 sm:gap-4 sm:rounded-[1.25rem] sm:p-4"
           :class="item.unlocked ? 'opacity-100' : 'opacity-80'"
         >
           <img
             :src="item.icon || (item.unlocked ? item.iconUrl : item.iconGrayUrl)"
             :alt="item.displayName"
-            class="h-14 w-14 shrink-0 rounded-xl object-cover"
+            class="h-12 w-12 shrink-0 rounded-xl object-cover sm:h-14 sm:w-14"
             :class="item.unlocked ? '' : 'grayscale'"
           />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-start justify-between gap-2">
-              <h3 class="font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)]">
+              <h3
+                class="font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg"
+              >
                 {{ item.displayName || item.apiName }}
               </h3>
               <span
-                class="rounded-full px-3 py-1 text-xs uppercase tracking-wide"
+                class="rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wide sm:px-3 sm:text-xs"
                 :class="
                   item.unlocked
                     ? 'bg-[color:var(--color-signal)]/20 text-[color:var(--color-signal)]'
@@ -297,7 +315,7 @@ onMounted(async () => {
 
       <div
         v-else
-        class="mt-10 rounded-[1.5rem] border border-dashed border-[color:var(--color-line)] px-6 py-12 text-center text-[color:var(--color-mist)]"
+        class="mt-8 rounded-[1.25rem] border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)] sm:mt-10 sm:rounded-[1.5rem] sm:px-6 sm:py-12 sm:text-base"
       >
         No achievements match these filters.
       </div>

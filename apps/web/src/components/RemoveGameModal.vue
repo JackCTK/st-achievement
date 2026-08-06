@@ -43,7 +43,7 @@ onUnmounted(() => {
     <Transition name="remove-modal">
       <div
         v-if="open && game"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="remove-game-title"
@@ -57,7 +57,7 @@ onUnmounted(() => {
         />
 
         <div
-          class="relative w-full max-w-md overflow-hidden rounded-[1.75rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)] shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
+          class="relative w-full max-w-md overflow-hidden rounded-t-[1.5rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)] shadow-[0_30px_80px_rgba(0,0,0,0.55)] sm:rounded-[1.75rem]"
         >
           <div class="relative h-36 overflow-hidden">
             <img
