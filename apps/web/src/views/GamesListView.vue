@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
-import {
-  api,
-  type OwnedGameSearchResult,
-  type TrackedGame,
-} from "../api/client";
+import { api, type OwnedGameSearchResult, type TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
 import { useAuth } from "../composables/useAuth";
+import { useGamesStore } from "../stores/games";
 import {
   formatCompletion,
   formatLastPlayed,
@@ -37,16 +35,20 @@ function readSortDir(): SortDir {
 
 const router = useRouter();
 const { user, isAuthenticated, bootstrap, loading: authLoading } = useAuth();
+const gamesStore = useGamesStore();
+const {
+  games,
+  listLoading,
+  listError,
+  achievementsUnlocked,
+  achievementsTotal,
+  completionPercent,
+  trackedAppIds,
+} = storeToRefs(gamesStore);
 
-const games = ref<TrackedGame[]>([]);
-const trackedCount = ref(0);
-const achievementsUnlocked = ref(0);
-const achievementsTotal = ref(0);
-const completionPercent = ref(0);
-const loading = ref(true);
-const error = ref<string | null>(null);
 const busyAppId = ref<number | null>(null);
 const removeTarget = ref<TrackedGame | null>(null);
+const error = ref<string | null>(null);
 
 const searchQuery = ref("");
 const searchResults = ref<OwnedGameSearchResult[]>([]);
@@ -58,8 +60,6 @@ const appIdError = ref<string | null>(null);
 
 const sortKey = ref<SortKey>(readSortKey());
 const sortDir = ref<SortDir>(readSortDir());
-
-const trackedAppIds = ref(new Set<number>());
 
 const sortedGames = computed(() => {
   const list = games.value.slice();
@@ -97,20 +97,11 @@ watch([sortKey, sortDir], ([key, dir]) => {
 });
 
 async function loadGames() {
-  loading.value = true;
   error.value = null;
   try {
-    const dashboard = await api.dashboard();
-    games.value = dashboard.games;
-    trackedCount.value = dashboard.trackedCount;
-    achievementsUnlocked.value = dashboard.achievementsUnlocked;
-    achievementsTotal.value = dashboard.achievementsTotal;
-    completionPercent.value = dashboard.completionPercent;
-    trackedAppIds.value = new Set(dashboard.games.map((g) => g.appId));
+    await gamesStore.fetchListOnce();
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to load games";
-  } finally {
-    loading.value = false;
   }
 }
 
@@ -142,8 +133,7 @@ async function addGame(appId: number) {
   searchError.value = null;
   appIdError.value = null;
   try {
-    await api.addGame(appId);
-    await loadGames();
+    await gamesStore.addGame(appId);
     searchResults.value = searchResults.value.filter((g) => g.appId !== appId);
     appIdInput.value = "";
   } catch (err) {
@@ -194,10 +184,7 @@ async function confirmRemove() {
   busyAppId.value = game.appId;
   error.value = null;
   try {
-    await api.removeGame(game.appId);
-    games.value = games.value.filter((g) => g.appId !== game.appId);
-    trackedCount.value = games.value.length;
-    trackedAppIds.value = new Set(games.value.map((g) => g.appId));
+    await gamesStore.removeGame(game.appId);
     removeTarget.value = null;
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to remove game";
@@ -322,10 +309,12 @@ onMounted(async () => {
       </div>
     </section>
 
-    <p v-if="authLoading || loading" class="mt-10 text-[color:var(--color-mist)] sm:mt-12">
+    <p v-if="authLoading || listLoading" class="mt-10 text-[color:var(--color-mist)] sm:mt-12">
       Loading games…
     </p>
-    <p v-else-if="error" class="mt-10 text-[color:var(--color-ember)] sm:mt-12">{{ error }}</p>
+    <p v-else-if="error || listError" class="mt-10 text-[color:var(--color-ember)] sm:mt-12">
+      {{ error || listError }}
+    </p>
 
     <template v-else-if="games.length">
       <div class="mt-8 flex flex-col gap-3 sm:mt-10 sm:flex-row sm:items-center sm:justify-between">

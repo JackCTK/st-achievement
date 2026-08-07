@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { storeToRefs } from "pinia";
 import { useRoute, useRouter } from "vue-router";
-import { api, type AchievementItem, type TrackedGame } from "../api/client";
+import type { TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
+import { useGamesStore } from "../stores/games";
 import {
   formatCompletion,
   formatLastPlayed,
@@ -14,21 +16,33 @@ import {
 const route = useRoute();
 const router = useRouter();
 const { bootstrap, isAuthenticated } = useAuth();
+const gamesStore = useGamesStore();
+const { gamesById, rareThreshold } = storeToRefs(gamesStore);
 
 const appId = computed(() => Number(route.params.appId));
 
-const game = ref<TrackedGame | null>(null);
-const achievements = ref<AchievementItem[]>([]);
-const rareThreshold = ref(10);
-const loading = ref(true);
-const listLoading = ref(false);
-const syncing = ref(false);
-const error = ref<string | null>(null);
+const game = computed<TrackedGame | null>(() => {
+  if (!Number.isFinite(appId.value) || appId.value <= 0) return null;
+  return gamesById.value[appId.value] ?? null;
+});
 
 const searchQuery = ref("");
 const statusFilter = ref<"all" | "locked" | "unlocked">("all");
 const rareOnly = ref(false);
 const hiddenOnly = ref(false);
+
+const loading = ref(true);
+const syncing = ref(false);
+const error = ref<string | null>(null);
+
+const achievements = computed(() =>
+  gamesStore.getFilteredAchievements(appId.value, {
+    q: searchQuery.value,
+    status: statusFilter.value,
+    rare: rareOnly.value,
+    hidden: hiddenOnly.value,
+  }),
+);
 
 function formatUnlockTime(iso: string | null) {
   if (!iso) return null;
@@ -48,33 +62,14 @@ function formatGlobal(percent: number | null) {
   return `${percent % 1 === 0 ? percent.toFixed(0) : percent.toFixed(1)}%`;
 }
 
-async function loadGame() {
-  const { game: detail } = await api.getGame(appId.value);
-  game.value = detail;
-}
-
-async function loadAchievements() {
-  listLoading.value = true;
-  try {
-    const data = await api.getAchievements(appId.value, {
-      q: searchQuery.value.trim() || undefined,
-      status: statusFilter.value === "all" ? undefined : statusFilter.value,
-      rare: rareOnly.value || undefined,
-      hidden: hiddenOnly.value || undefined,
-    });
-    achievements.value = data.achievements;
-    rareThreshold.value = data.rareThreshold;
-  } finally {
-    listLoading.value = false;
-  }
-}
-
 async function loadAll() {
   loading.value = true;
   error.value = null;
   try {
-    await loadGame();
-    await loadAchievements();
+    await Promise.all([
+      gamesStore.ensureGameDetail(appId.value),
+      gamesStore.ensureAchievements(appId.value),
+    ]);
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to load game";
   } finally {
@@ -86,9 +81,7 @@ async function sync() {
   syncing.value = true;
   error.value = null;
   try {
-    const { game: updated } = await api.syncGame(appId.value);
-    game.value = updated;
-    await loadAchievements();
+    await gamesStore.syncGame(appId.value);
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Sync failed";
   } finally {
@@ -96,15 +89,9 @@ async function sync() {
   }
 }
 
-let filterTimer: ReturnType<typeof setTimeout> | null = null;
-watch([searchQuery, statusFilter, rareOnly, hiddenOnly], () => {
-  if (!game.value) return;
-  if (filterTimer) clearTimeout(filterTimer);
-  filterTimer = setTimeout(() => {
-    void loadAchievements().catch((err) => {
-      error.value = err instanceof Error ? err.message : "Failed to filter";
-    });
-  }, 250);
+watch(appId, async (id) => {
+  if (!Number.isFinite(id) || id <= 0) return;
+  await loadAll();
 });
 
 onMounted(async () => {
@@ -266,9 +253,7 @@ onMounted(async () => {
         </div>
       </div>
 
-      <p v-if="listLoading" class="mt-6 text-sm text-[color:var(--color-mist)]">Updating list…</p>
-
-      <ul v-else-if="achievements.length" class="mt-5 space-y-3 sm:mt-6">
+      <ul v-if="achievements.length" class="mt-5 space-y-3 sm:mt-6">
         <li
           v-for="item in achievements"
           :key="item.apiName"

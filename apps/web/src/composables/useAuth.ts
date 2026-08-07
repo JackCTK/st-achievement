@@ -1,6 +1,7 @@
 import { computed, ref } from "vue";
 import { api, type AuthUser } from "../api/client";
 import { clearToken, getToken, setToken } from "../auth/token";
+import { useGamesStore } from "../stores/games";
 
 const user = ref<AuthUser | null>(null);
 const loading = ref(false);
@@ -70,6 +71,7 @@ export function useAuth() {
     clearToken();
     user.value = null;
     bootstrapped.value = false;
+    useGamesStore().$reset();
   }
 
   return {
