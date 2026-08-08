@@ -120,14 +120,14 @@ function onLogout() {
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <button
             type="submit"
-            class="w-full rounded-full bg-[color:var(--color-signal)] px-7 py-3.5 font-[family-name:var(--font-display)] font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
+            class="w-full rounded-lg bg-[color:var(--color-signal)] px-7 py-3.5 font-[family-name:var(--font-display)] font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
             :disabled="loading"
           >
             {{ loading ? "Linking…" : "Continue" }}
           </button>
           <button
             type="button"
-            class="w-full rounded-full border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] sm:w-auto"
+            class="w-full rounded-lg border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] sm:w-auto"
             @click="onLogout"
           >
             Log out

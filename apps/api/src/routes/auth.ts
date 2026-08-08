@@ -157,7 +157,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
     {
       detail: {
         tags: ["Auth"],
-        summary: "Link Steam ID and refresh Steam profile",
+        summary: "Link or change Steam ID and refresh Steam profile",
         security: [{ bearerAuth: [] }],
       },
       body: t.Object({
@@ -168,6 +168,65 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         400: t.Object({ error: t.String() }),
         401: t.Object({ error: t.String() }),
         409: t.Object({ error: t.String() }),
+      },
+    },
+  )
+  .post(
+    "/password",
+    async ({ user, body, set }) => {
+      try {
+        const current = requireUser(user);
+        const [row] = await db.select().from(users).where(eq(users.id, current.id)).limit(1);
+        if (!row || row.passwordHash === "!") {
+          set.status = 400;
+          return { error: "Password change is not available for this account" };
+        }
+
+        const ok = await Bun.password.verify(body.currentPassword, row.passwordHash);
+        if (!ok) {
+          set.status = 401;
+          return { error: "Current password is incorrect" };
+        }
+
+        if (body.newPassword.length < 8) {
+          set.status = 400;
+          return { error: "New password must be at least 8 characters" };
+        }
+
+        if (body.currentPassword === body.newPassword) {
+          set.status = 400;
+          return { error: "New password must be different from the current password" };
+        }
+
+        const passwordHash = await Bun.password.hash(body.newPassword, {
+          algorithm: "bcrypt",
+          cost: 10,
+        });
+
+        await db.update(users).set({ passwordHash }).where(eq(users.id, current.id));
+        return { ok: true as const };
+      } catch (error) {
+        if (error instanceof Error && error.message === "UNAUTHORIZED") {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        throw error;
+      }
+    },
+    {
+      detail: {
+        tags: ["Auth"],
+        summary: "Change password",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Object({
+        currentPassword: t.String({ minLength: 1, maxLength: 128 }),
+        newPassword: t.String({ minLength: 8, maxLength: 128 }),
+      }),
+      response: {
+        200: t.Object({ ok: t.Boolean() }),
+        400: t.Object({ error: t.String() }),
+        401: t.Object({ error: t.String() }),
       },
     },
   )

@@ -30,9 +30,22 @@ function onLogout() {
       >
         Games
       </RouterLink>
+      <RouterLink
+        :to="{ name: 'settings' }"
+        class="hidden text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)] sm:inline"
+        active-class="!text-[color:var(--color-signal)]"
+      >
+        Settings
+      </RouterLink>
     </div>
 
     <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+      <RouterLink
+        :to="{ name: 'settings' }"
+        class="sm:hidden rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-xs text-[color:var(--color-foam)]"
+      >
+        Settings
+      </RouterLink>
       <div v-if="user" class="flex max-w-[42vw] items-center gap-2 sm:max-w-none sm:gap-3">
         <img
           v-if="user.avatarUrl"
@@ -57,7 +70,7 @@ function onLogout() {
       </div>
       <button
         type="button"
-        class="rounded-full border border-[color:var(--color-line)] px-3 py-2 text-xs text-[color:var(--color-foam)] transition hover:border-[color:var(--color-ember)] sm:px-4 sm:text-sm"
+        class="rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-xs text-[color:var(--color-foam)] transition hover:border-[color:var(--color-ember)] sm:px-4 sm:text-sm"
         @click="onLogout"
       >
         Log out

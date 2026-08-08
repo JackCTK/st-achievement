@@ -62,7 +62,7 @@ async function submit() {
       <div class="mt-6 flex w-full gap-2 sm:mt-8 sm:w-auto">
         <button
           type="button"
-          class="flex-1 rounded-full px-4 py-2.5 text-sm transition sm:flex-none"
+          class="flex-1 rounded-lg px-4 py-2.5 text-sm transition sm:flex-none"
           :class="
             mode === 'login'
               ? 'bg-[color:var(--color-signal)] font-semibold text-[color:var(--color-ink)]'
@@ -74,7 +74,7 @@ async function submit() {
         </button>
         <button
           type="button"
-          class="flex-1 rounded-full px-4 py-2.5 text-sm transition sm:flex-none"
+          class="flex-1 rounded-lg px-4 py-2.5 text-sm transition sm:flex-none"
           :class="
             mode === 'register'
               ? 'bg-[color:var(--color-signal)] font-semibold text-[color:var(--color-ink)]'
@@ -122,7 +122,7 @@ async function submit() {
 
         <button
           type="submit"
-          class="inline-flex w-full items-center justify-center gap-3 rounded-full bg-[color:var(--color-signal)] px-7 py-4 font-[family-name:var(--font-display)] text-base font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 disabled:opacity-60 sm:w-auto"
+          class="inline-flex w-full items-center justify-center gap-3 rounded-lg bg-[color:var(--color-signal)] px-7 py-4 font-[family-name:var(--font-display)] text-base font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 disabled:opacity-60 sm:w-auto"
           :disabled="loading"
         >
           {{ loading ? "Please wait…" : mode === "login" ? "Log in" : "Create account" }}

@@ -4,7 +4,7 @@ import { db } from "../db";
 import { achievements, trackedGames, userAchievements } from "../db/schema";
 import { env } from "../env";
 import { authPlugin, requireSteamId, requireUser } from "../plugins/auth";
-import { searchOwnedGames } from "../services/steam";
+import { searchOwnedGames, SteamPrivateProfileError } from "../services/steam";
 import { ensureTrackedGame, syncAllGamesForUser, syncGameForUser } from "../services/sync";
 
 export const gamesRoutes = new Elysia({ prefix: "/games" })
@@ -18,6 +18,10 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
       set.status = 400;
       return { error: "Link a Steam ID before using this feature" };
     }
+    if (error instanceof SteamPrivateProfileError) {
+      set.status = 403;
+      return { error: error.message, code: error.code };
+    }
   })
   .get(
     "/search",
@@ -29,6 +33,10 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
         const results = await searchOwnedGames(steamId, q);
         return { results };
       } catch (error) {
+        if (error instanceof SteamPrivateProfileError) {
+          set.status = 403;
+          return { error: error.message, code: error.code };
+        }
         set.status = 502;
         return {
           error: "Failed to search Steam games",

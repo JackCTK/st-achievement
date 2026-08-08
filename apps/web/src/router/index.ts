@@ -5,6 +5,7 @@ import GameDetailView from "../views/GameDetailView.vue";
 import GamesListView from "../views/GamesListView.vue";
 import LinkSteamView from "../views/LinkSteamView.vue";
 import LoginView from "../views/LoginView.vue";
+import SettingsView from "../views/SettingsView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -14,6 +15,12 @@ export const router = createRouter({
       path: "/link-steam",
       name: "link-steam",
       component: LinkSteamView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: "/settings",
+      name: "settings",
+      component: SettingsView,
       meta: { requiresAuth: true },
     },
     {

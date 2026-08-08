@@ -94,7 +94,7 @@ onUnmounted(() => {
             <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                class="rounded-full border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] transition hover:border-[color:var(--color-mist)] disabled:opacity-50"
+                class="rounded-lg border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] transition hover:border-[color:var(--color-mist)] disabled:opacity-50"
                 :disabled="loading"
                 @click="emit('cancel')"
               >
@@ -102,7 +102,7 @@ onUnmounted(() => {
               </button>
               <button
                 type="button"
-                class="rounded-full bg-[color:var(--color-ember)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 disabled:opacity-60"
+                class="rounded-lg bg-[color:var(--color-ember)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 disabled:opacity-60"
                 :disabled="loading"
                 @click="emit('confirm')"
               >

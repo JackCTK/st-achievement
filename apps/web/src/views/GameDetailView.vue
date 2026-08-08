@@ -188,7 +188,7 @@ onMounted(async () => {
         </div>
         <button
           type="button"
-          class="w-full rounded-full bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
+          class="w-full rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
           :disabled="syncing"
           @click="sync"
         >
@@ -216,7 +216,7 @@ onMounted(async () => {
             ] as const)"
             :key="option[0]"
             type="button"
-            class="rounded-full px-3 py-2 text-sm transition sm:px-4"
+            class="rounded-lg px-3 py-2 text-sm transition sm:px-4"
             :class="
               statusFilter === option[0]
                 ? 'bg-[color:var(--color-signal)] text-[color:var(--color-ink)]'
@@ -228,7 +228,7 @@ onMounted(async () => {
           </button>
           <button
             type="button"
-            class="rounded-full px-3 py-2 text-sm transition sm:px-4"
+            class="rounded-lg px-3 py-2 text-sm transition sm:px-4"
             :class="
               rareOnly
                 ? 'bg-[color:var(--color-ember)] text-[color:var(--color-ink)]'
@@ -240,7 +240,7 @@ onMounted(async () => {
           </button>
           <button
             type="button"
-            class="rounded-full px-3 py-2 text-sm transition sm:px-4"
+            class="rounded-lg px-3 py-2 text-sm transition sm:px-4"
             :class="
               hiddenOnly
                 ? 'bg-[color:var(--color-foam)] text-[color:var(--color-ink)]'
@@ -274,7 +274,7 @@ onMounted(async () => {
                 {{ item.displayName || item.apiName }}
               </h3>
               <span
-                class="rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wide sm:px-3 sm:text-xs"
+                class="rounded-lg px-2.5 py-1 text-[10px] uppercase tracking-wide sm:px-3 sm:text-xs"
                 :class="
                   item.unlocked
                     ? 'bg-[color:var(--color-signal)]/20 text-[color:var(--color-signal)]'

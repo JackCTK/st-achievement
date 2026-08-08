@@ -2,10 +2,12 @@ import { clearToken, getToken } from "../auth/token";
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -97,13 +99,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     let message = res.statusText;
+    let code: string | undefined;
     try {
-      const data = (await res.json()) as { error?: string; detail?: string };
+      const data = (await res.json()) as { error?: string; detail?: string; code?: string };
       if (data.error) message = data.detail ? `${data.error}: ${data.detail}` : data.error;
+      if (data.code) code = data.code;
     } catch {
       // ignore
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code);
   }
   if (res.status === 204) {
     return undefined as T;
@@ -126,6 +130,11 @@ export const api = {
     request<{ user: AuthUser }>("/auth/steam-id", {
       method: "POST",
       body: JSON.stringify({ steamId }),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean }>("/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
     }),
   me: () => request<AuthUser>("/auth/me"),
   dashboard: () => request<DashboardSummary>("/dashboard"),

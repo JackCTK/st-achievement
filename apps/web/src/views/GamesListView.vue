@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
-import { api, type OwnedGameSearchResult, type TrackedGame } from "../api/client";
+import { api, ApiError, type OwnedGameSearchResult, type TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
 import { useAuth } from "../composables/useAuth";
 import { useGamesStore } from "../stores/games";
@@ -54,6 +54,7 @@ const searchQuery = ref("");
 const searchResults = ref<OwnedGameSearchResult[]>([]);
 const searching = ref(false);
 const searchError = ref<string | null>(null);
+const privateProfile = ref(false);
 const showAdd = ref(false);
 const appIdInput = ref("");
 const appIdError = ref<string | null>(null);
@@ -108,12 +109,22 @@ async function loadGames() {
 async function runSearch() {
   searching.value = true;
   searchError.value = null;
+  privateProfile.value = false;
   try {
     const { results } = await api.searchGames(searchQuery.value.trim());
     searchResults.value = results;
+    if (results.length === 0 && !searchQuery.value.trim()) {
+      searchError.value =
+        "No games returned from Steam. If you own games, check that Game details are Public.";
+    }
   } catch (err) {
-    searchError.value = err instanceof Error ? err.message : "Search failed";
     searchResults.value = [];
+    if (err instanceof ApiError && err.code === "STEAM_PRIVATE_PROFILE") {
+      privateProfile.value = true;
+      searchError.value = err.message;
+    } else {
+      searchError.value = err instanceof Error ? err.message : "Search failed";
+    }
   } finally {
     searching.value = false;
   }
@@ -222,7 +233,7 @@ onMounted(async () => {
       <div class="flex w-full flex-wrap items-center gap-3 md:w-auto">
         <button
           type="button"
-          class="w-full rounded-full bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 sm:w-auto"
+          class="w-full rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 sm:w-auto"
           @click="showAdd = !showAdd"
         >
           {{ showAdd ? "Close search" : "Add game" }}
@@ -245,6 +256,25 @@ onMounted(async () => {
         @focus="void runSearch()"
       />
       <p v-if="searchError" class="mt-3 text-sm text-[color:var(--color-ember)]">{{ searchError }}</p>
+      <div
+        v-if="privateProfile"
+        class="mt-4 rounded-lg border border-[color:var(--color-ember)]/40 bg-[color:var(--color-ember)]/10 px-4 py-3 text-sm text-[color:var(--color-mist)]"
+      >
+        <p class="font-[family-name:var(--font-display)] text-[color:var(--color-ember)]">
+          Steam profile looks private
+        </p>
+        <ol class="mt-2 list-decimal space-y-1 pl-5">
+          <li>Open Steam → Profile → Edit Privacy Settings</li>
+          <li>Set <strong class="text-[color:var(--color-foam)]">Game details</strong> to Public</li>
+          <li>Wait a minute, then search again</li>
+        </ol>
+        <p class="mt-2">
+          You can still add games by App ID below, or update Steam ID in
+          <RouterLink :to="{ name: 'settings' }" class="text-[color:var(--color-signal)] underline">
+            Settings
+          </RouterLink>.
+        </p>
+      </div>
       <p v-else-if="searching" class="mt-3 text-sm text-[color:var(--color-mist)]">Searching…</p>
 
       <ul
@@ -271,7 +301,7 @@ onMounted(async () => {
           <button
             v-if="!trackedAppIds.has(result.appId)"
             type="button"
-            class="shrink-0 rounded-full border border-[color:var(--color-signal)] px-3 py-2 text-sm text-[color:var(--color-signal)] disabled:opacity-50 sm:px-4"
+            class="shrink-0 rounded-lg border border-[color:var(--color-signal)] px-3 py-2 text-sm text-[color:var(--color-signal)] disabled:opacity-50 sm:px-4"
             :disabled="busyAppId === result.appId"
             @click="addGame(result.appId)"
           >
@@ -299,7 +329,7 @@ onMounted(async () => {
           />
           <button
             type="submit"
-            class="w-full rounded-full bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
+            class="w-full rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
             :disabled="busyAppId !== null"
           >
             {{ busyAppId !== null ? "Adding…" : "Track App ID" }}
@@ -328,14 +358,14 @@ onMounted(async () => {
           <select
             id="sort-key"
             v-model="sortKey"
-            class="min-w-0 flex-1 rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-2.5 text-sm text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)] sm:flex-none"
+            class="min-w-0 flex-1 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-2.5 text-sm text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)] sm:flex-none"
           >
             <option value="progress">Progress</option>
             <option value="name">Name</option>
             <option value="playtime">Playtime</option>
             <option value="lastPlayed">Last played</option>
           </select>
-          <div class="flex flex-1 overflow-hidden rounded-full border border-[color:var(--color-line)] sm:flex-none">
+          <div class="flex flex-1 overflow-hidden rounded-lg border border-[color:var(--color-line)] sm:flex-none">
             <button
               type="button"
               class="flex-1 px-3 py-2.5 text-sm transition sm:flex-none sm:px-4"
@@ -416,13 +446,13 @@ onMounted(async () => {
             >
               <RouterLink
                 :to="{ name: 'game-detail', params: { appId: String(game.appId) } }"
-                class="flex-1 rounded-full border border-[color:var(--color-signal)] px-3 py-2.5 text-center text-sm text-[color:var(--color-signal)] sm:flex-none sm:px-4"
+                class="flex-1 rounded-lg border border-[color:var(--color-signal)] px-3 py-2.5 text-center text-sm text-[color:var(--color-signal)] sm:flex-none sm:px-4"
               >
                 Details
               </RouterLink>
               <button
                 type="button"
-                class="flex-1 rounded-full border border-[color:var(--color-line)] px-3 py-2.5 text-sm text-[color:var(--color-mist)] transition hover:border-[color:var(--color-ember)] hover:text-[color:var(--color-ember)] disabled:opacity-50 sm:flex-none sm:px-4"
+                class="flex-1 rounded-lg border border-[color:var(--color-line)] px-3 py-2.5 text-sm text-[color:var(--color-mist)] transition hover:border-[color:var(--color-ember)] hover:text-[color:var(--color-ember)] disabled:opacity-50 sm:flex-none sm:px-4"
                 :disabled="busyAppId === game.appId"
                 @click="askRemoveGame(game)"
               >
@@ -446,7 +476,7 @@ onMounted(async () => {
       </p>
       <button
         type="button"
-        class="mt-8 w-full rounded-full bg-[color:var(--color-signal)] px-6 py-3 font-[family-name:var(--font-display)] font-semibold text-[color:var(--color-ink)] sm:w-auto"
+        class="mt-8 w-full rounded-lg bg-[color:var(--color-signal)] px-6 py-3 font-[family-name:var(--font-display)] font-semibold text-[color:var(--color-ink)] sm:w-auto"
         @click="showAdd = true"
       >
         Add your first game

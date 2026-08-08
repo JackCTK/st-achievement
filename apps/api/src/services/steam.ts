@@ -100,6 +100,17 @@ async function resolveVanityUrl(vanity: string): Promise<string> {
   return data.response.steamid;
 }
 
+export class SteamPrivateProfileError extends Error {
+  readonly code = "STEAM_PRIVATE_PROFILE" as const;
+
+  constructor(
+    message = "Steam game library is private. Set Game details to Public in Steam privacy settings, then try again.",
+  ) {
+    super(message);
+    this.name = "SteamPrivateProfileError";
+  }
+}
+
 export async function getPlayerSummary(steamId: string): Promise<SteamPlayer> {
   const data = await steamGet<{
     response: {
@@ -141,6 +152,11 @@ export async function getOwnedGames(steamId: string): Promise<OwnedGame[]> {
     include_free_sub: "1",
     skip_unvetted_apps: "0",
   });
+
+  // Private profiles usually omit games/game_count entirely (empty response object).
+  if (data.response.games === undefined && data.response.game_count === undefined) {
+    throw new SteamPrivateProfileError();
+  }
 
   return (data.response.games ?? [])
     .map((g) => ({

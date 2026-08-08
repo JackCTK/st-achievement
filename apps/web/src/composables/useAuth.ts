@@ -59,9 +59,22 @@ export function useAuth() {
   async function linkSteamId(steamId: string) {
     loading.value = true;
     try {
+      const previousSteamId = user.value?.steamId ?? null;
       const { user: updated } = await api.linkSteamId(steamId);
       user.value = updated;
+      if (previousSteamId && previousSteamId !== updated.steamId) {
+        useGamesStore().$reset();
+      }
       return updated;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function changePassword(currentPassword: string, newPassword: string) {
+    loading.value = true;
+    try {
+      await api.changePassword(currentPassword, newPassword);
     } finally {
       loading.value = false;
     }
@@ -83,6 +96,7 @@ export function useAuth() {
     register,
     login,
     linkSteamId,
+    changePassword,
     logout,
   };
 }
