@@ -129,7 +129,7 @@ onMounted(async () => {
 
     <template v-else-if="game">
       <section
-        class="relative overflow-hidden rounded-[1.25rem] border border-[color:var(--color-line)] sm:rounded-[2rem]"
+        class="relative overflow-hidden rounded-lg border border-[color:var(--color-line)]"
       >
         <img
           :src="game.headerImage"
@@ -199,13 +199,13 @@ onMounted(async () => {
       <p v-if="error" class="mt-4 text-sm text-[color:var(--color-ember)]">{{ error }}</p>
 
       <div
-        class="mt-5 flex flex-col gap-3 rounded-[1.25rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 p-3 sm:mt-6 sm:rounded-[1.5rem] sm:p-4 sm:flex-row sm:flex-wrap sm:items-center"
+        class="mt-5 flex flex-col gap-3 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 p-3 sm:mt-6 sm:p-4 sm:flex-row sm:flex-wrap sm:items-center"
       >
         <input
           v-model="searchQuery"
           type="search"
           placeholder="Search achievements…"
-          class="w-full min-w-0 flex-1 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)] sm:min-w-[12rem]"
+          class="w-full min-w-0 flex-1 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)] sm:min-w-[12rem]"
         />
         <div class="flex flex-wrap gap-2">
           <button
@@ -257,13 +257,13 @@ onMounted(async () => {
         <li
           v-for="item in achievements"
           :key="item.apiName"
-          class="flex gap-3 rounded-[1.1rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/60 p-3 sm:gap-4 sm:rounded-[1.25rem] sm:p-4"
+          class="flex gap-3 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/60 p-3 sm:gap-4 sm:p-4"
           :class="item.unlocked ? 'opacity-100' : 'opacity-80'"
         >
           <img
             :src="item.icon || (item.unlocked ? item.iconUrl : item.iconGrayUrl)"
             :alt="item.displayName"
-            class="h-12 w-12 shrink-0 rounded-xl object-cover sm:h-14 sm:w-14"
+            class="h-12 w-12 shrink-0 rounded-lg object-cover sm:h-14 sm:w-14"
             :class="item.unlocked ? '' : 'grayscale'"
           />
           <div class="min-w-0 flex-1">
@@ -300,7 +300,7 @@ onMounted(async () => {
 
       <div
         v-else
-        class="mt-8 rounded-[1.25rem] border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)] sm:mt-10 sm:rounded-[1.5rem] sm:px-6 sm:py-12 sm:text-base"
+        class="mt-8 rounded-lg border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)] sm:mt-10 sm:px-6 sm:py-12 sm:text-base"
       >
         No achievements match these filters.
       </div>

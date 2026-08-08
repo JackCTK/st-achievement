@@ -41,7 +41,7 @@ function onLogout() {
     class="relative mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-4 py-10 sm:px-6 sm:py-16"
   >
     <section
-      class="rounded-[1.5rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 px-5 py-8 sm:rounded-[2rem] sm:px-8 sm:py-10 md:px-12"
+      class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 px-5 py-8 sm:px-8 sm:py-10 md:px-12"
     >
       <p
         class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.3em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.35em]"
@@ -69,12 +69,12 @@ function onLogout() {
             type="text"
             required
             placeholder="7656119… or steamcommunity.com/id/yourname"
-            class="w-full rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            class="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
           />
         </div>
 
         <div
-          class="rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-ink)]/60 px-4 py-4 text-sm text-[color:var(--color-mist)] sm:px-5"
+          class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)]/60 px-4 py-4 text-sm text-[color:var(--color-mist)] sm:px-5"
         >
           <p class="font-[family-name:var(--font-display)] text-[color:var(--color-foam)]">
             How to find your Steam ID

@@ -232,7 +232,7 @@ onMounted(async () => {
 
     <section
       v-if="showAdd"
-      class="mt-6 rounded-[1.25rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-4 sm:mt-8 sm:rounded-[1.75rem] sm:p-6"
+      class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-4 sm:mt-8 sm:p-6"
     >
       <label class="block font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg">
         Search your Steam library
@@ -241,7 +241,7 @@ onMounted(async () => {
         v-model="searchQuery"
         type="search"
         placeholder="Type a game name…"
-        class="mt-3 w-full rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none ring-[color:var(--color-signal)] placeholder:text-[color:var(--color-mist)] focus:ring-2"
+        class="mt-3 w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none ring-[color:var(--color-signal)] placeholder:text-[color:var(--color-mist)] focus:ring-2"
         @focus="void runSearch()"
       />
       <p v-if="searchError" class="mt-3 text-sm text-[color:var(--color-ember)]">{{ searchError }}</p>
@@ -295,7 +295,7 @@ onMounted(async () => {
             type="text"
             inputmode="numeric"
             placeholder="App ID or Steam store URL"
-            class="w-full flex-1 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            class="w-full flex-1 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)]"
           />
           <button
             type="submit"
@@ -370,7 +370,7 @@ onMounted(async () => {
         <li
           v-for="game in sortedGames"
           :key="game.appId"
-          class="overflow-hidden rounded-[1.25rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 transition hover:border-[color:var(--color-signal)]/50 sm:rounded-[1.5rem]"
+          class="overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 transition hover:border-[color:var(--color-signal)]/50"
         >
           <div class="flex flex-col sm:grid sm:h-32 sm:grid-cols-[168px_1fr_auto]">
             <RouterLink
@@ -436,7 +436,7 @@ onMounted(async () => {
 
     <div
       v-else
-      class="mt-12 rounded-[1.5rem] border border-dashed border-[color:var(--color-line)] px-5 py-12 text-center sm:mt-16 sm:rounded-[2rem] sm:px-8 sm:py-16"
+      class="mt-12 rounded-lg border border-dashed border-[color:var(--color-line)] px-5 py-12 text-center sm:mt-16 sm:px-8 sm:py-16"
     >
       <h2 class="font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl">
         No games tracked yet

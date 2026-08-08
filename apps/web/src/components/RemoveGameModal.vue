@@ -57,7 +57,7 @@ onUnmounted(() => {
         />
 
         <div
-          class="relative w-full max-w-md overflow-hidden rounded-t-[1.5rem] border border-[color:var(--color-line)] bg-[color:var(--color-panel)] shadow-[0_30px_80px_rgba(0,0,0,0.55)] sm:rounded-[1.75rem]"
+          class="relative w-full max-w-md overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)] shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
         >
           <div class="relative h-36 overflow-hidden">
             <img
@@ -83,7 +83,7 @@ onUnmounted(() => {
               This removes the game from your list. Progress data for this title will be cleared here — you can add it again later from your Steam library.
             </p>
 
-            <div class="mt-5 flex items-center justify-between rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-ink)]/60 px-4 py-3 text-sm">
+            <div class="mt-5 flex items-center justify-between rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)]/60 px-4 py-3 text-sm">
               <span class="text-[color:var(--color-mist)]">Current progress</span>
               <span class="font-[family-name:var(--font-display)] text-[color:var(--color-signal)]">
                 {{ formatCompletion(game.completionPercent) }}
