@@ -4,6 +4,7 @@ import { Elysia, t } from "elysia";
 import { env } from "./env";
 import { authRoutes } from "./routes/auth";
 import { dashboardRoutes } from "./routes/dashboard";
+import { ebookRoutes } from "./routes/ebooks";
 import { gamesRoutes } from "./routes/games";
 
 const app = new Elysia()
@@ -29,6 +30,7 @@ const app = new Elysia()
           { name: "Auth", description: "Username/password + Steam ID linking" },
           { name: "Dashboard", description: "Overview stats" },
           { name: "Games", description: "Tracked games + sync + achievements" },
+          { name: "Ebooks", description: "PDF upload + reading progress" },
         ],
         components: {
           securitySchemes: {
@@ -57,6 +59,7 @@ const app = new Elysia()
   .use(authRoutes)
   .use(gamesRoutes)
   .use(dashboardRoutes)
+  .use(ebookRoutes)
   .listen(env.PORT);
 
 console.log(`API listening on http://localhost:${app.server?.port}`);

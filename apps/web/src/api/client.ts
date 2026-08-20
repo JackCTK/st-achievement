@@ -83,13 +83,28 @@ export type AchievementFilters = {
   hidden?: boolean;
 };
 
+export type Ebook = {
+  id: number;
+  userId: number;
+  title: string;
+  originalFilename: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  pageCount: number;
+  currentPage: number;
+  percentComplete: number;
+  lastReadAt: string | null;
+  createdAt: string;
+};
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = getToken();
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
-  if (init.body && !headers.has("Content-Type")) {
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -164,4 +179,42 @@ export const api = {
   },
   syncGame: (appId: number) =>
     request<{ game: TrackedGame }>(`/games/${appId}/sync`, { method: "POST" }),
+  listEbooks: () => request<{ ebooks: Ebook[] }>("/ebooks"),
+  getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
+  uploadEbook: (file: File, title?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (title?.trim()) form.append("title", title.trim());
+    return request<{ ebook: Ebook }>("/ebooks", {
+      method: "POST",
+      body: form,
+    });
+  },
+  updateEbookProgress: (id: number, currentPage: number, pageCount?: number) =>
+    request<{ ebook: Ebook }>(`/ebooks/${id}/progress`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        currentPage,
+        ...(typeof pageCount === "number" ? { pageCount } : {}),
+      }),
+    }),
+  deleteEbook: (id: number) => request<void>(`/ebooks/${id}`, { method: "DELETE" }),
+  fetchEbookFile: async (id: number): Promise<Blob> => {
+    const headers = new Headers();
+    const token = getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const res = await fetch(`/api/ebooks/${id}/file`, { headers });
+    if (res.status === 401) clearToken();
+    if (!res.ok) {
+      let message = res.statusText;
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data.error) message = data.error;
+      } catch {
+        // ignore
+      }
+      throw new ApiError(res.status, message);
+    }
+    return res.blob();
+  },
 };

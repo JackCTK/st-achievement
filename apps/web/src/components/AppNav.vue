@@ -125,6 +125,15 @@ onUnmounted(() => {
             Games
           </RouterLink>
           <RouterLink
+            :to="{ name: 'ebooks' }"
+            class="block px-4 py-3 text-sm text-[color:var(--color-foam)] transition hover:bg-[color:var(--color-ink)] hover:text-[color:var(--color-signal)]"
+            active-class="!text-[color:var(--color-signal)]"
+            role="menuitem"
+            @click="close"
+          >
+            E-books
+          </RouterLink>
+          <RouterLink
             :to="{ name: 'settings' }"
             class="block px-4 py-3 text-sm text-[color:var(--color-foam)] transition hover:bg-[color:var(--color-ink)] hover:text-[color:var(--color-signal)]"
             active-class="!text-[color:var(--color-signal)]"

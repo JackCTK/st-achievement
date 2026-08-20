@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
@@ -125,6 +125,12 @@ function onLogout() {
           >
             {{ loading ? "Linking…" : "Continue" }}
           </button>
+          <RouterLink
+            :to="{ name: 'ebooks' }"
+            class="inline-flex w-full items-center justify-center rounded-lg border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] transition hover:border-[color:var(--color-signal)] hover:text-[color:var(--color-signal)] sm:w-auto"
+          >
+            Skip to E-books
+          </RouterLink>
           <button
             type="button"
             class="w-full rounded-lg border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] sm:w-auto"

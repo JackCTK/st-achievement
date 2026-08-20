@@ -88,7 +88,27 @@ export const userAchievements = pgTable(
   ],
 );
 
+export const ebooks = pgTable("ebooks", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull().default(""),
+  originalFilename: text("original_filename").notNull(),
+  storageKey: text("storage_key").notNull(),
+  mimeType: varchar("mime_type", { length: 128 }).notNull().default("application/pdf"),
+  fileSizeBytes: integer("file_size_bytes").notNull().default(0),
+  pageCount: integer("page_count").notNull().default(0),
+  currentPage: integer("current_page").notNull().default(1),
+  percentComplete: numeric("percent_complete", { precision: 5, scale: 2 })
+    .notNull()
+    .default("0"),
+  lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type User = typeof users.$inferSelect;
 export type TrackedGame = typeof trackedGames.$inferSelect;
 export type Achievement = typeof achievements.$inferSelect;
 export type UserAchievement = typeof userAchievements.$inferSelect;
+export type Ebook = typeof ebooks.$inferSelect;

@@ -34,6 +34,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-steam_tracker}
       PORT: "3001"
       NODE_ENV: production
+      UPLOAD_DIR: /app/data/uploads
+    volumes:
+      - ebook_uploads:/app/data/uploads
     expose:
       - "3001"
     # Optional direct API access for debugging (Swagger etc.)
@@ -72,3 +75,4 @@ services:
 
 volumes:
   steam_tracker_pg:
+  ebook_uploads:

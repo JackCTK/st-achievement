@@ -4,6 +4,8 @@ type EnvShape = {
   JWT_SECRET: string;
   PORT: number;
   RARE_THRESHOLD: number;
+  UPLOAD_DIR: string;
+  MAX_UPLOAD_BYTES: number;
 };
 
 export function createEnv(values: EnvShape): EnvShape {
