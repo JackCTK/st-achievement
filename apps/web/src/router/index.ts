@@ -5,14 +5,29 @@ import EbookLibraryView from "../views/EbookLibraryView.vue";
 import EbookReaderView from "../views/EbookReaderView.vue";
 import GameDetailView from "../views/GameDetailView.vue";
 import GamesListView from "../views/GamesListView.vue";
+import HomeView from "../views/HomeView.vue";
 import LinkSteamView from "../views/LinkSteamView.vue";
 import LoginView from "../views/LoginView.vue";
 import SettingsView from "../views/SettingsView.vue";
 
+declare module "vue-router" {
+  interface RouteMeta {
+    requiresAuth?: boolean;
+    requiresSteam?: boolean;
+    theme?: "ebook";
+  }
+}
+
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", name: "login", component: LoginView },
+    {
+      path: "/",
+      name: "home",
+      component: HomeView,
+      meta: { requiresAuth: true },
+    },
+    { path: "/login", name: "login", component: LoginView },
     {
       path: "/link-steam",
       name: "link-steam",
@@ -29,13 +44,13 @@ export const router = createRouter({
       path: "/ebooks",
       name: "ebooks",
       component: EbookLibraryView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, theme: "ebook" },
     },
     {
       path: "/ebooks/:id",
       name: "ebook-reader",
       component: EbookReaderView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, theme: "ebook" },
     },
     {
       path: "/games",
@@ -61,7 +76,7 @@ router.beforeEach(async (to) => {
   }
 
   if (to.name === "login" && isAuthenticated.value) {
-    return { name: hasSteamId.value ? "games" : "link-steam" };
+    return { name: "home" };
   }
 
   if (to.meta.requiresSteam && isAuthenticated.value && !hasSteamId.value) {
@@ -72,7 +87,6 @@ router.beforeEach(async (to) => {
     return { name: "games" };
   }
 
-  // silence unused if user not loaded yet
   void user;
   return true;
 });

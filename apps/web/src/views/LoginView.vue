@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
-const { bootstrap, isAuthenticated, hasSteamId, login, register, loading } = useAuth();
+const { bootstrap, isAuthenticated, login, register, loading } = useAuth();
 
 const mode = ref<"login" | "register">("login");
 const username = ref("");
@@ -14,18 +14,19 @@ const error = ref<string | null>(null);
 onMounted(async () => {
   await bootstrap();
   if (isAuthenticated.value) {
-    await router.replace({ name: hasSteamId.value ? "games" : "link-steam" });
+    await router.replace({ name: "home" });
   }
 });
 
 async function submit() {
   error.value = null;
-  try {
-    const user =
-      mode.value === "login"
-        ? await login(username.value, password.value)
-        : await register(username.value, password.value);
-    await router.replace({ name: user.steamId ? "games" : "link-steam" });
+    try {
+      if (mode.value === "login") {
+        await login(username.value, password.value);
+      } else {
+        await register(username.value, password.value);
+      }
+      await router.replace({ name: "home" });
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Authentication failed";
   }
@@ -46,17 +47,17 @@ async function submit() {
       <p
         class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.3em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.35em]"
       >
-        Steam Achievement Tracker
+        Apps
       </p>
 
       <h1
         class="mt-4 max-w-xl font-[family-name:var(--font-display)] text-3xl leading-[1.05] tracking-tight text-[color:var(--color-foam)] sm:mt-5 sm:text-5xl sm:leading-[0.95] md:text-6xl"
       >
-        Track the climb to 100%.
+        One account, two tools.
       </h1>
 
       <p class="mt-4 max-w-lg text-sm text-[color:var(--color-mist)] sm:mt-5 sm:text-base md:text-lg">
-        Sign in with a username and password, then link your Steam ID to sync achievements.
+        Sign in with a username and password, then choose Steam achievements or the e-book reader.
       </p>
 
       <div class="mt-6 flex w-full gap-2 sm:mt-8 sm:w-auto">

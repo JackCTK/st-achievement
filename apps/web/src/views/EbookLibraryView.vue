@@ -28,6 +28,17 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function coverTone(id: number): string {
+  const tones = ["#d7c4a8", "#c9b8a4", "#b7c4b3", "#c2c0b6", "#d2b9a8", "#b9c3c7"];
+  return tones[Math.abs(id) % tones.length];
+}
+
+function progressWidth(ebook: Ebook): string {
+  const value = Number(ebook.percentComplete);
+  if (!Number.isFinite(value) || value <= 0) return "0%";
+  return `${Math.min(100, Math.max(0, value))}%`;
+}
+
 async function loadLibrary() {
   loading.value = true;
   error.value = null;
@@ -108,42 +119,32 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+  <div class="mx-auto min-h-screen max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
     <AppNav />
 
-    <header class="flex flex-col gap-4 sm:gap-6 md:flex-row md:items-end md:justify-between">
-      <div class="min-w-0">
-        <h1
-          class="font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl md:text-5xl"
-        >
-          E-books
-        </h1>
-        <p class="mt-2 text-sm text-[color:var(--color-mist)] sm:text-base">
-          Upload PDFs and pick up where you left off. Max 200 MB.
-        </p>
-      </div>
+    <header class="max-w-xl">
+      <h1 class="text-3xl font-semibold tracking-tight text-[#1c1917] sm:text-4xl">Library</h1>
+      <p class="mt-2 text-sm leading-relaxed text-[#6b6560] sm:text-base">
+        A quiet place for PDFs. Upload a book and continue from the last page you read.
+      </p>
     </header>
 
-    <section
-      class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-4 sm:mt-8 sm:p-6"
-    >
-      <h2 class="font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)] sm:text-xl">
-        Upload PDF
-      </h2>
-      <p class="mt-1 text-sm text-[color:var(--color-mist)]">Max 200 MB. Large files are uploaded in chunks.</p>
+    <section class="mt-8 rounded-2xl border border-dashed border-[#ddd6cb] bg-white/70 p-5 sm:p-6">
+      <h2 class="text-base font-semibold text-[#1c1917]">Add a PDF</h2>
+      <p class="mt-1 text-sm text-[#6b6560]">Up to 200 MB. Large files upload in the background in chunks.</p>
 
-      <label class="mt-4 block text-sm text-[color:var(--color-mist)]">
-        Title (optional)
+      <label class="mt-5 block text-sm font-medium text-[#44403c]">
+        Title
         <input
           v-model="titleInput"
           type="text"
           maxlength="512"
-          placeholder="Leave blank to use filename"
-          class="mt-2 w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)]"
+          placeholder="Optional — otherwise the filename is used"
+          class="mt-2 w-full rounded-xl border border-[#e6e1d8] bg-white px-4 py-3 text-base text-[#1c1917] outline-none placeholder:text-[#a8a29e] focus:border-[#c4bdb2] focus:ring-2 focus:ring-[#e8e2d8]"
         />
       </label>
 
-      <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div class="mt-4">
         <input
           ref="fileInput"
           type="file"
@@ -153,90 +154,107 @@ onMounted(async () => {
         />
         <button
           type="button"
-          class="rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 disabled:opacity-60"
+          class="rounded-xl bg-[#1c1917] px-5 py-3 text-sm font-semibold text-[#f7f4ee] transition hover:bg-[#292524] disabled:opacity-60"
           :disabled="uploading"
           @click="fileInput?.click()"
         >
           {{ uploading ? `Uploading… ${uploadPercent}%` : "Choose PDF" }}
         </button>
       </div>
-      <p v-if="uploadError" class="mt-3 text-sm text-[color:var(--color-ember)]">{{ uploadError }}</p>
+      <p v-if="uploadError" class="mt-3 text-sm text-[#b45309]">{{ uploadError }}</p>
     </section>
 
-    <p v-if="authLoading || loading" class="mt-10 text-[color:var(--color-mist)]">Loading library…</p>
-    <p v-else-if="error" class="mt-10 text-[color:var(--color-ember)]">{{ error }}</p>
-    <p v-else-if="!ebooks.length" class="mt-10 text-[color:var(--color-mist)]">
-      No PDFs yet. Upload one to start reading.
+    <p v-if="authLoading || loading" class="mt-10 text-[#6b6560]">Loading library…</p>
+    <p v-else-if="error" class="mt-10 text-[#b45309]">{{ error }}</p>
+    <p v-else-if="!ebooks.length" class="mt-10 text-[#6b6560]">
+      No books yet. Add a PDF to start reading.
     </p>
 
-    <ul v-else class="mt-8 divide-y divide-[color:var(--color-line)] border-t border-[color:var(--color-line)]">
+    <ul v-else class="mt-8 space-y-3">
       <li
         v-for="ebook in ebooks"
         :key="ebook.id"
-        class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+        class="rounded-2xl border border-[#ece7de] bg-white p-4 shadow-[0_8px_24px_rgba(28,25,23,0.04)] sm:p-5"
       >
-        <button
-          type="button"
-          class="min-w-0 flex-1 text-left"
-          @click="openReader(ebook)"
-        >
-          <p class="truncate font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)]">
-            {{ ebook.title }}
-          </p>
-          <p class="mt-1 text-sm text-[color:var(--color-mist)]">
-            {{ formatCompletion(ebook.percentComplete) }}
-            <span v-if="ebook.pageCount"> · page {{ ebook.currentPage }}/{{ ebook.pageCount }}</span>
-            <span v-else> · page {{ ebook.currentPage }}</span>
-            · {{ formatBytes(ebook.fileSizeBytes) }}
-            · last read {{ formatLastPlayed(ebook.lastReadAt) }}
-          </p>
-        </button>
-
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex gap-4">
           <button
             type="button"
-            class="rounded-lg border border-[color:var(--color-signal)] px-4 py-2 text-sm text-[color:var(--color-signal)]"
+            class="flex h-20 w-14 shrink-0 items-end justify-start rounded-lg px-2 py-2 text-left shadow-inner sm:h-24 sm:w-16"
+            :style="{ background: coverTone(ebook.id) }"
+            :aria-label="`Open ${ebook.title}`"
             @click="openReader(ebook)"
           >
-            Read
+            <span class="line-clamp-3 text-[10px] font-semibold leading-tight text-[#1c1917]/80">
+              {{ ebook.title }}
+            </span>
           </button>
-          <button
-            type="button"
-            class="rounded-lg border border-[color:var(--color-line)] px-4 py-2 text-sm text-[color:var(--color-mist)] transition hover:border-[color:var(--color-ember)] hover:text-[color:var(--color-ember)] disabled:opacity-50"
-            :disabled="busyId === ebook.id"
-            @click="deleteTarget = ebook"
-          >
-            Delete
-          </button>
+
+          <div class="min-w-0 flex-1">
+            <button type="button" class="w-full text-left" @click="openReader(ebook)">
+              <p class="truncate text-lg font-semibold tracking-tight text-[#1c1917]">
+                {{ ebook.title }}
+              </p>
+              <p class="mt-1 text-sm text-[#6b6560]">
+                <span v-if="ebook.pageCount">Page {{ ebook.currentPage }} of {{ ebook.pageCount }}</span>
+                <span v-else>Page {{ ebook.currentPage }}</span>
+                · {{ formatBytes(ebook.fileSizeBytes) }}
+                · {{ formatLastPlayed(ebook.lastReadAt) }}
+              </p>
+            </button>
+            <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-[#efebe4]">
+              <div
+                class="h-full rounded-full bg-[#1c1917]"
+                :style="{ width: progressWidth(ebook) }"
+              />
+            </div>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs text-[#8a8174]">{{ formatCompletion(ebook.percentComplete) }} complete</p>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="rounded-xl bg-[#1c1917] px-4 py-2 text-sm font-medium text-[#f7f4ee]"
+                  @click="openReader(ebook)"
+                >
+                  Read
+                </button>
+                <button
+                  type="button"
+                  class="rounded-xl border border-[#e6e1d8] px-4 py-2 text-sm text-[#6b6560] transition hover:border-[#d6d3d1] hover:text-[#9a3412] disabled:opacity-50"
+                  :disabled="busyId === ebook.id"
+                  @click="deleteTarget = ebook"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </li>
     </ul>
 
     <div
       v-if="deleteTarget"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1917]/40 p-4"
       role="dialog"
       aria-modal="true"
       @click.self="deleteTarget = null"
     >
-      <div class="w-full max-w-md rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)] p-5">
-        <h3 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
-          Delete ebook?
-        </h3>
-        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-          “{{ deleteTarget.title }}” will be removed permanently.
+      <div class="w-full max-w-md rounded-2xl border border-[#ece7de] bg-white p-6 shadow-xl">
+        <h3 class="text-xl font-semibold text-[#1c1917]">Remove this book?</h3>
+        <p class="mt-2 text-sm leading-relaxed text-[#6b6560]">
+          “{{ deleteTarget.title }}” will be deleted from your library.
         </p>
-        <div class="mt-5 flex justify-end gap-2">
+        <div class="mt-6 flex justify-end gap-2">
           <button
             type="button"
-            class="rounded-lg border border-[color:var(--color-line)] px-4 py-2 text-sm text-[color:var(--color-mist)]"
+            class="rounded-xl border border-[#e6e1d8] px-4 py-2 text-sm text-[#6b6560]"
             @click="deleteTarget = null"
           >
             Cancel
           </button>
           <button
             type="button"
-            class="rounded-lg bg-[color:var(--color-ember)] px-4 py-2 text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60"
+            class="rounded-xl bg-[#9a3412] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             :disabled="busyId === deleteTarget.id"
             @click="confirmDelete"
           >

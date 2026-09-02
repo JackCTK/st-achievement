@@ -3,6 +3,7 @@
 @theme {
   --font-display: "Syne", "Avenir Next", sans-serif;
   --font-body: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --font-ebook: "DM Sans", "Segoe UI", sans-serif;
   --color-ink: #0b0f0c;
   --color-panel: #121a14;
   --color-line: #243028;
@@ -33,6 +34,12 @@
       radial-gradient(900px 500px at 100% 0%, rgba(255, 179, 71, 0.08), transparent 50%),
       linear-gradient(180deg, #0b0f0c 0%, #101612 45%, #0b0f0c 100%);
     background-attachment: fixed;
+  }
+
+  html[data-theme="ebook"] body {
+    font-family: var(--font-ebook);
+    color: #1c1917;
+    background: #f3f0ea;
   }
 
   button,

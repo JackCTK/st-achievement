@@ -252,28 +252,24 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16">
+  <div class="mx-auto min-h-screen max-w-5xl px-4 pb-12 sm:px-6 sm:pb-16">
     <div class="pt-6 sm:pt-10">
       <AppNav />
     </div>
 
-    <div class="pb-4 sm:pb-6">
-      <RouterLink
-        :to="{ name: 'ebooks' }"
-        class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
-      >
-        ← Back to E-books
-      </RouterLink>
-    </div>
+    <RouterLink
+      :to="{ name: 'ebooks' }"
+      class="inline-flex text-sm text-[#6b6560] transition hover:text-[#1c1917]"
+    >
+      ← Library
+    </RouterLink>
 
-    <header class="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+    <header class="mt-5 mb-5 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
       <div class="min-w-0">
-        <h1
-          class="truncate font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
-        >
+        <h1 class="truncate text-2xl font-semibold tracking-tight text-[#1c1917] sm:text-3xl">
           {{ ebook?.title || "Reading…" }}
         </h1>
-        <p class="mt-1 text-sm text-[color:var(--color-mist)]">
+        <p class="mt-1 text-sm text-[#6b6560]">
           <span v-if="pageCount">Page {{ currentPage }} of {{ pageCount }}</span>
           <span v-else>Loading pages…</span>
         </p>
@@ -282,7 +278,7 @@ onUnmounted(() => {
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-sm text-[color:var(--color-foam)] disabled:opacity-40"
+          class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917] disabled:opacity-40"
           :disabled="currentPage <= 1 || loading"
           @click="prevPage"
         >
@@ -294,18 +290,18 @@ onUnmounted(() => {
             type="number"
             min="1"
             :max="pageCount || undefined"
-            class="w-20 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-2 py-2 text-center text-sm text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            class="w-20 rounded-xl border border-[#e6e1d8] bg-white px-2 py-2 text-center text-sm text-[#1c1917] outline-none focus:border-[#c4bdb2] focus:ring-2 focus:ring-[#e8e2d8]"
           />
           <button
             type="submit"
-            class="rounded-lg border border-[color:var(--color-signal)] px-3 py-2 text-sm text-[color:var(--color-signal)]"
+            class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917]"
           >
             Go
           </button>
         </form>
         <button
           type="button"
-          class="rounded-lg border border-[color:var(--color-line)] px-3 py-2 text-sm text-[color:var(--color-foam)] disabled:opacity-40"
+          class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917] disabled:opacity-40"
           :disabled="loading || (pageCount > 0 && currentPage >= pageCount)"
           @click="nextPage"
         >
@@ -313,7 +309,7 @@ onUnmounted(() => {
         </button>
         <select
           v-model.number="zoom"
-          class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-3 py-2 text-sm text-[color:var(--color-foam)]"
+          class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917]"
           aria-label="Zoom"
         >
           <option :value="0.75">75%</option>
@@ -325,16 +321,16 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <p v-if="loading" class="text-[color:var(--color-mist)]">Opening PDF…</p>
-    <p v-else-if="error" class="text-[color:var(--color-ember)]">{{ error }}</p>
+    <p v-if="loading" class="text-[#6b6560]">Opening PDF…</p>
+    <p v-else-if="error" class="text-[#b45309]">{{ error }}</p>
 
     <div
       v-show="!loading && !error"
       ref="canvasWrapRef"
-      class="overflow-auto rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/60 p-2 sm:p-4"
+      class="overflow-auto rounded-2xl border border-[#ece7de] bg-[#fffdf8] p-3 shadow-[0_16px_40px_rgba(28,25,23,0.06)] sm:p-6"
     >
       <canvas ref="canvasRef" class="mx-auto block h-auto" />
-      <p v-if="rendering" class="mt-2 text-center text-xs text-[color:var(--color-mist)]">Rendering…</p>
+      <p v-if="rendering" class="mt-3 text-center text-xs text-[#8a8174]">Rendering…</p>
     </div>
   </div>
 </template>
