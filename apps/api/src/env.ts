@@ -7,5 +7,5 @@ export const env = createEnv({
   PORT: Number(process.env.PORT ?? 3001),
   RARE_THRESHOLD: Number(process.env.RARE_THRESHOLD ?? 10),
   UPLOAD_DIR: process.env.UPLOAD_DIR ?? "./data/uploads",
-  MAX_UPLOAD_BYTES: Number(process.env.MAX_UPLOAD_BYTES ?? 52_428_800),
+  MAX_UPLOAD_BYTES: Number(process.env.MAX_UPLOAD_BYTES ?? 209_715_200),
 });

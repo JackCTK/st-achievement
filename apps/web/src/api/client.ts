@@ -104,7 +104,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set("Authorization", `Bearer ${token}`);
   }
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
-  if (init.body && !isFormData && !headers.has("Content-Type")) {
+  const isBlob = typeof Blob !== "undefined" && init.body instanceof Blob;
+  if (init.body && !isFormData && !isBlob && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -129,6 +130,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return (await res.json()) as T;
 }
+
+export const MAX_EBOOK_BYTES = 200 * 1024 * 1024;
+const EBOOK_CHUNK_BYTES = 32 * 1024 * 1024;
 
 export const api = {
   register: (username: string, password: string) =>
@@ -181,14 +185,60 @@ export const api = {
     request<{ game: TrackedGame }>(`/games/${appId}/sync`, { method: "POST" }),
   listEbooks: () => request<{ ebooks: Ebook[] }>("/ebooks"),
   getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
-  uploadEbook: (file: File, title?: string) => {
-    const form = new FormData();
-    form.append("file", file);
-    if (title?.trim()) form.append("title", title.trim());
-    return request<{ ebook: Ebook }>("/ebooks", {
+  uploadEbook: async (
+    file: File,
+    title?: string,
+    onProgress?: (percent: number) => void,
+  ) => {
+    if (file.size > MAX_EBOOK_BYTES) {
+      throw new ApiError(413, "File exceeds maximum upload size");
+    }
+
+    const report = (percent: number) => onProgress?.(Math.min(100, Math.max(0, percent)));
+
+    if (file.size <= EBOOK_CHUNK_BYTES) {
+      report(0);
+      const form = new FormData();
+      form.append("file", file);
+      if (title?.trim()) form.append("title", title.trim());
+      const result = await request<{ ebook: Ebook }>("/ebooks", {
+        method: "POST",
+        body: form,
+      });
+      report(100);
+      return result;
+    }
+
+    const { uploadId } = await request<{ uploadId: string }>("/ebooks/uploads", {
       method: "POST",
-      body: form,
+      body: JSON.stringify({
+        originalFilename: file.name || "book.pdf",
+        fileSizeBytes: file.size,
+        mimeType: file.type || "application/pdf",
+        ...(title?.trim() ? { title: title.trim() } : {}),
+      }),
     });
+
+    const totalChunks = Math.ceil(file.size / EBOOK_CHUNK_BYTES);
+    for (let index = 0; index < totalChunks; index++) {
+      const start = index * EBOOK_CHUNK_BYTES;
+      const chunk = file.slice(start, start + EBOOK_CHUNK_BYTES);
+      await request<{ receivedBytes: number; chunkCount: number }>(
+        `/ebooks/uploads/${uploadId}?index=${index}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: chunk,
+        },
+      );
+      report(Math.round(((index + 1) / (totalChunks + 1)) * 100));
+    }
+
+    const result = await request<{ ebook: Ebook }>(`/ebooks/uploads/${uploadId}/complete`, {
+      method: "POST",
+    });
+    report(100);
+    return result;
   },
   updateEbookProgress: (id: number, currentPage: number, pageCount?: number) =>
     request<{ ebook: Ebook }>(`/ebooks/${id}/progress`, {

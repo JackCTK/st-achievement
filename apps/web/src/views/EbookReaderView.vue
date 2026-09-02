@@ -25,12 +25,15 @@ let pdfDoc: pdfjs.PDFDocumentProxy | null = null;
 const currentPage = ref(1);
 const pageCount = ref(0);
 const pageInput = ref("1");
-const scale = ref(1.25);
+const zoom = ref(1);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
+const canvasWrapRef = ref<HTMLDivElement | null>(null);
 
 let blobUrl: string | null = null;
 let progressTimer: ReturnType<typeof setTimeout> | null = null;
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 let renderTask: pdfjs.RenderTask | null = null;
+let resizeObserver: ResizeObserver | null = null;
 
 function revokeBlob() {
   if (blobUrl) {
@@ -60,6 +63,26 @@ function scheduleProgressSave(page: number, total: number) {
   }, 400);
 }
 
+function pageWidth(): number {
+  const wrap = canvasWrapRef.value;
+  if (!wrap || wrap.clientWidth <= 0) {
+    return Math.max(280, window.innerWidth - 32);
+  }
+  const styles = getComputedStyle(wrap);
+  const pad =
+    (Number.parseFloat(styles.paddingLeft) || 0) +
+    (Number.parseFloat(styles.paddingRight) || 0);
+  return Math.max(120, wrap.clientWidth - pad);
+}
+
+function scheduleFitRender() {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!pdfDoc) return;
+    void renderPage(currentPage.value);
+  }, 150);
+}
+
 async function renderPage(pageNum: number) {
   const doc = pdfDoc;
   const canvas = canvasRef.value;
@@ -73,7 +96,9 @@ async function renderPage(pageNum: number) {
     }
 
     const page = await doc.getPage(pageNum);
-    const viewport = page.getViewport({ scale: scale.value });
+    const unscaled = page.getViewport({ scale: 1 });
+    const fitScale = pageWidth() / unscaled.width;
+    const viewport = page.getViewport({ scale: fitScale * zoom.value });
     const context = canvas.getContext("2d");
     if (!context) return;
 
@@ -81,7 +106,7 @@ async function renderPage(pageNum: number) {
     canvas.width = Math.floor(viewport.width * outputScale);
     canvas.height = Math.floor(viewport.height * outputScale);
     canvas.style.width = `${Math.floor(viewport.width)}px`;
-    canvas.style.height = `${Math.floor(viewport.height)}px`;
+    canvas.style.removeProperty("height");
 
     const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
     renderTask = page.render({
@@ -173,6 +198,7 @@ async function loadReader() {
     currentPage.value = startPage;
     pageInput.value = String(startPage);
 
+    loading.value = false;
     await nextTick();
     await renderPage(startPage);
 
@@ -186,7 +212,7 @@ async function loadReader() {
   }
 }
 
-watch(scale, () => {
+watch(zoom, () => {
   void renderPage(currentPage.value);
 });
 
@@ -202,11 +228,21 @@ onMounted(async () => {
     return;
   }
   window.addEventListener("keydown", onKeydown);
+  window.addEventListener("orientationchange", scheduleFitRender);
+  await nextTick();
+  if (canvasWrapRef.value && typeof ResizeObserver !== "undefined") {
+    resizeObserver = new ResizeObserver(() => scheduleFitRender());
+    resizeObserver.observe(canvasWrapRef.value);
+  }
   await loadReader();
 });
 
 onUnmounted(() => {
   window.removeEventListener("keydown", onKeydown);
+  window.removeEventListener("orientationchange", scheduleFitRender);
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (resizeTimer) clearTimeout(resizeTimer);
   if (progressTimer) clearTimeout(progressTimer);
   renderTask?.cancel();
   revokeBlob();
@@ -276,12 +312,12 @@ onUnmounted(() => {
           Next
         </button>
         <select
-          v-model.number="scale"
+          v-model.number="zoom"
           class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-3 py-2 text-sm text-[color:var(--color-foam)]"
           aria-label="Zoom"
         >
           <option :value="0.75">75%</option>
-          <option :value="1">100%</option>
+          <option :value="1">Fit width</option>
           <option :value="1.25">125%</option>
           <option :value="1.5">150%</option>
           <option :value="2">200%</option>
@@ -294,9 +330,10 @@ onUnmounted(() => {
 
     <div
       v-show="!loading && !error"
+      ref="canvasWrapRef"
       class="overflow-auto rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/60 p-2 sm:p-4"
     >
-      <canvas ref="canvasRef" class="mx-auto block max-w-full" />
+      <canvas ref="canvasRef" class="mx-auto block h-auto" />
       <p v-if="rendering" class="mt-2 text-center text-xs text-[color:var(--color-mist)]">Rendering…</p>
     </div>
   </div>

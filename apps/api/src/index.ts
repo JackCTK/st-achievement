@@ -7,7 +7,12 @@ import { dashboardRoutes } from "./routes/dashboard";
 import { ebookRoutes } from "./routes/ebooks";
 import { gamesRoutes } from "./routes/games";
 
-const app = new Elysia()
+const app = new Elysia({
+  serve: {
+    // Bun default is 128MB; must be above MAX_UPLOAD_BYTES for local/single-shot uploads
+    maxRequestBodySize: env.MAX_UPLOAD_BYTES + 1024 * 1024,
+  },
+})
   .use(
     cors({
       origin: true,

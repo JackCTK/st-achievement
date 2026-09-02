@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { api, type Ebook } from "../api/client";
+import { api, MAX_EBOOK_BYTES, type Ebook } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
@@ -14,6 +14,7 @@ const ebooks = ref<Ebook[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const uploading = ref(false);
+const uploadPercent = ref(0);
 const uploadError = ref<string | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const titleInput = ref("");
@@ -52,9 +53,18 @@ async function onFileChange(event: Event) {
     return;
   }
 
+  if (file.size > MAX_EBOOK_BYTES) {
+    uploadError.value = "File exceeds maximum upload size (200 MB).";
+    input.value = "";
+    return;
+  }
+
   uploading.value = true;
+  uploadPercent.value = 0;
   try {
-    const { ebook } = await api.uploadEbook(file, titleInput.value || undefined);
+    const { ebook } = await api.uploadEbook(file, titleInput.value || undefined, (percent) => {
+      uploadPercent.value = percent;
+    });
     ebooks.value = [ebook, ...ebooks.value.filter((item) => item.id !== ebook.id)];
     titleInput.value = "";
     await router.push({ name: "ebook-reader", params: { id: String(ebook.id) } });
@@ -62,6 +72,7 @@ async function onFileChange(event: Event) {
     uploadError.value = err instanceof Error ? err.message : "Upload failed";
   } finally {
     uploading.value = false;
+    uploadPercent.value = 0;
     input.value = "";
   }
 }
@@ -108,7 +119,7 @@ onMounted(async () => {
           E-books
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)] sm:text-base">
-          Upload PDFs and pick up where you left off.
+          Upload PDFs and pick up where you left off. Max 200 MB.
         </p>
       </div>
     </header>
@@ -119,7 +130,7 @@ onMounted(async () => {
       <h2 class="font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)] sm:text-xl">
         Upload PDF
       </h2>
-      <p class="mt-1 text-sm text-[color:var(--color-mist)]">Max 50 MB. Progress is saved to your account.</p>
+      <p class="mt-1 text-sm text-[color:var(--color-mist)]">Max 200 MB. Large files are uploaded in chunks.</p>
 
       <label class="mt-4 block text-sm text-[color:var(--color-mist)]">
         Title (optional)
@@ -146,7 +157,7 @@ onMounted(async () => {
           :disabled="uploading"
           @click="fileInput?.click()"
         >
-          {{ uploading ? "Uploading…" : "Choose PDF" }}
+          {{ uploading ? `Uploading… ${uploadPercent}%` : "Choose PDF" }}
         </button>
       </div>
       <p v-if="uploadError" class="mt-3 text-sm text-[color:var(--color-ember)]">{{ uploadError }}</p>

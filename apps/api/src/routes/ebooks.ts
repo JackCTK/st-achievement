@@ -6,9 +6,16 @@ import { env } from "../env";
 import { authPlugin, requireUser } from "../plugins/auth";
 import {
   absolutePathForKey,
+  assembleUploadChunks,
+  deleteTmpUpload,
   deleteUploadFile,
+  fileStartsWithPdf,
   makePdfStorageKey,
+  MAX_CHUNK_BYTES,
+  readUploadMeta,
+  writeUploadChunk,
   writeUploadFile,
+  writeUploadMeta,
 } from "../services/ebook-storage";
 
 function isPdfFile(file: File): boolean {
@@ -68,6 +75,10 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
     if (error instanceof Error && error.message === "FILE_TOO_LARGE") {
       set.status = 413;
       return { error: "File exceeds maximum upload size" };
+    }
+    if (error instanceof Error && error.message === "INVALID_CHUNK") {
+      set.status = 400;
+      return { error: "Invalid upload chunk" };
     }
   })
   .get(
@@ -139,9 +150,152 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       body: t.Object({
         file: t.File({
           type: ["application/pdf", "application/octet-stream"],
-          maxSize: "50m",
+          maxSize: "200m",
         }),
         title: t.Optional(t.String({ maxLength: 512 })),
+      }),
+    },
+  )
+  .post(
+    "/uploads",
+    async ({ user, body }) => {
+      const current = requireUser(user);
+      const originalFilename = body.originalFilename.trim() || "book.pdf";
+      const mimeType = (body.mimeType || "").toLowerCase();
+      if (!originalFilename.toLowerCase().endsWith(".pdf") && mimeType !== "application/pdf") {
+        throw new Error("INVALID_FILE");
+      }
+      if (body.fileSizeBytes > env.MAX_UPLOAD_BYTES) {
+        throw new Error("FILE_TOO_LARGE");
+      }
+
+      const uploadId = crypto.randomUUID();
+      await writeUploadMeta(current.id, uploadId, {
+        userId: current.id,
+        originalFilename,
+        title:
+          typeof body.title === "string" && body.title.trim()
+            ? body.title.trim()
+            : null,
+        fileSizeBytes: body.fileSizeBytes,
+        receivedBytes: 0,
+        chunkCount: 0,
+        createdAt: new Date().toISOString(),
+      });
+
+      return { uploadId };
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Start a chunked PDF upload",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Object({
+        originalFilename: t.String({ minLength: 1, maxLength: 512 }),
+        fileSizeBytes: t.Number({ minimum: 1 }),
+        title: t.Optional(t.String({ maxLength: 512 })),
+        mimeType: t.Optional(t.String({ maxLength: 128 })),
+      }),
+    },
+  )
+  .put(
+    "/uploads/:uploadId",
+    async ({ user, params, query, body }) => {
+      const current = requireUser(user);
+      const meta = await readUploadMeta(current.id, params.uploadId);
+      if (!meta) throw new Error("NOT_FOUND");
+
+      const index = Number(query.index);
+      if (!Number.isInteger(index) || index !== meta.chunkCount) {
+        throw new Error("INVALID_CHUNK");
+      }
+
+      const bytes = body instanceof Uint8Array ? body : new Uint8Array(body as ArrayBuffer);
+      if (bytes.byteLength < 1 || bytes.byteLength > MAX_CHUNK_BYTES) {
+        throw new Error("INVALID_CHUNK");
+      }
+      if (meta.receivedBytes + bytes.byteLength > meta.fileSizeBytes) {
+        throw new Error("FILE_TOO_LARGE");
+      }
+
+      await writeUploadChunk(current.id, params.uploadId, index, bytes);
+      meta.receivedBytes += bytes.byteLength;
+      meta.chunkCount += 1;
+      await writeUploadMeta(current.id, params.uploadId, meta);
+
+      return { receivedBytes: meta.receivedBytes, chunkCount: meta.chunkCount };
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Upload one PDF chunk",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        uploadId: t.String(),
+      }),
+      query: t.Object({
+        index: t.Numeric(),
+      }),
+      parse: "arrayBuffer",
+    },
+  )
+  .post(
+    "/uploads/:uploadId/complete",
+    async ({ user, params, set }) => {
+      const current = requireUser(user);
+      const meta = await readUploadMeta(current.id, params.uploadId);
+      if (!meta) throw new Error("NOT_FOUND");
+      if (meta.chunkCount < 1 || meta.receivedBytes !== meta.fileSizeBytes) {
+        throw new Error("INVALID_CHUNK");
+      }
+
+      const storageKey = makePdfStorageKey(current.id);
+      await assembleUploadChunks(
+        current.id,
+        params.uploadId,
+        storageKey,
+        meta.chunkCount,
+      );
+
+      if (!(await fileStartsWithPdf(storageKey))) {
+        await deleteUploadFile(storageKey).catch(() => undefined);
+        await deleteTmpUpload(current.id, params.uploadId).catch(() => undefined);
+        throw new Error("INVALID_FILE");
+      }
+
+      const title = meta.title?.trim() || titleFromFilename(meta.originalFilename);
+
+      try {
+        const [row] = await db
+          .insert(ebooks)
+          .values({
+            userId: current.id,
+            title,
+            originalFilename: meta.originalFilename || "book.pdf",
+            storageKey,
+            mimeType: "application/pdf",
+            fileSizeBytes: meta.fileSizeBytes,
+          })
+          .returning();
+
+        await deleteTmpUpload(current.id, params.uploadId).catch(() => undefined);
+        set.status = 201;
+        return { ebook: toEbookDto(row) };
+      } catch (error) {
+        await deleteUploadFile(storageKey).catch(() => undefined);
+        throw error;
+      }
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Finish a chunked PDF upload",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        uploadId: t.String(),
       }),
     },
   )

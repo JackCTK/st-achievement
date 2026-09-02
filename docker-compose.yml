@@ -67,6 +67,9 @@ services:
     container_name: steam-tracker-tunnel
     restart: unless-stopped
     # Token must be set in .env — without it Cloudflare shows Inactive
+    # http2: QUIC (UDP) often stalls on WSL2/Docker, leaving HTTPS requests "pending"
+    environment:
+      TUNNEL_TRANSPORT_PROTOCOL: http2
     command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
     depends_on:
       - web

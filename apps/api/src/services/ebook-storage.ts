@@ -1,6 +1,30 @@
-import { mkdir, unlink } from "node:fs/promises";
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { env } from "../env";
+
+export const MAX_CHUNK_BYTES = 40 * 1024 * 1024;
+
+export type ChunkedUploadMeta = {
+  userId: number;
+  originalFilename: string;
+  title: string | null;
+  fileSizeBytes: number;
+  receivedBytes: number;
+  chunkCount: number;
+  createdAt: string;
+};
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+export function tmpUploadPrefix(userId: number, uploadId: string): string {
+  if (!Number.isFinite(userId) || !isUuid(uploadId)) {
+    throw new Error("INVALID_STORAGE_KEY");
+  }
+  return `tmp/${userId}/${uploadId}`;
+}
 
 export function uploadRoot(): string {
   return resolve(env.UPLOAD_DIR);
@@ -44,4 +68,91 @@ export async function deleteUploadFile(storageKey: string): Promise<void> {
 
 export function joinUploadPath(...parts: string[]): string {
   return join(uploadRoot(), ...parts);
+}
+
+export async function readUploadMeta(
+  userId: number,
+  uploadId: string,
+): Promise<ChunkedUploadMeta | null> {
+  if (!Number.isFinite(userId) || !isUuid(uploadId)) return null;
+  const key = `${tmpUploadPrefix(userId, uploadId)}/meta.json`;
+  try {
+    const raw = await readFile(absolutePathForKey(key), "utf8");
+    const meta = JSON.parse(raw) as ChunkedUploadMeta;
+    if (meta.userId !== userId) return null;
+    return meta;
+  } catch (error) {
+    const code =
+      typeof error === "object" && error && "code" in error
+        ? String((error as { code: unknown }).code)
+        : "";
+    if (code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export async function writeUploadMeta(
+  userId: number,
+  uploadId: string,
+  meta: ChunkedUploadMeta,
+): Promise<void> {
+  const key = `${tmpUploadPrefix(userId, uploadId)}/meta.json`;
+  const full = await ensureUploadDir(key);
+  await writeFile(full, JSON.stringify(meta), "utf8");
+}
+
+export async function writeUploadChunk(
+  userId: number,
+  uploadId: string,
+  index: number,
+  data: Uint8Array,
+): Promise<void> {
+  const key = `${tmpUploadPrefix(userId, uploadId)}/${index}`;
+  const full = await ensureUploadDir(key);
+  await Bun.write(full, data);
+}
+
+export async function assembleUploadChunks(
+  userId: number,
+  uploadId: string,
+  destKey: string,
+  chunkCount: number,
+): Promise<void> {
+  const dest = await ensureUploadDir(destKey);
+  const out = createWriteStream(dest);
+  try {
+    for (let index = 0; index < chunkCount; index++) {
+      const chunkPath = absolutePathForKey(`${tmpUploadPrefix(userId, uploadId)}/${index}`);
+      await new Promise<void>((resolveChunk, rejectChunk) => {
+        const read = createReadStream(chunkPath);
+        const fail = (error: unknown) => {
+          read.destroy();
+          rejectChunk(error);
+        };
+        read.on("error", fail);
+        out.once("error", fail);
+        read.on("end", () => resolveChunk());
+        read.pipe(out, { end: false });
+      });
+    }
+    await new Promise<void>((resolveEnd, rejectEnd) => {
+      out.end((error) => (error ? rejectEnd(error) : resolveEnd()));
+    });
+  } catch (error) {
+    out.destroy();
+    await unlink(dest).catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function deleteTmpUpload(userId: number, uploadId: string): Promise<void> {
+  const dir = absolutePathForKey(tmpUploadPrefix(userId, uploadId));
+  await rm(dir, { recursive: true, force: true });
+}
+
+export async function fileStartsWithPdf(storageKey: string): Promise<boolean> {
+  const file = Bun.file(absolutePathForKey(storageKey));
+  if (!(await file.exists())) return false;
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  return head.length >= 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
 }
