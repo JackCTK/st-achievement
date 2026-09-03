@@ -142,7 +142,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
-export const MAX_EBOOK_BYTES = 200 * 1024 * 1024;
+export const MAX_EBOOK_BYTES = 300 * 1024 * 1024;
 export const MAX_ALBUM_IMAGES = 100;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const EBOOK_CHUNK_BYTES = 32 * 1024 * 1024;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
@@ -63,13 +63,12 @@ function onLogout() {
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="steam-id">
             Steam ID or profile URL
           </label>
-          <input
+          <InputText
             id="steam-id"
             v-model="steamInput"
-            type="text"
             required
             placeholder="7656119… or steamcommunity.com/id/yourname"
-            class="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            fluid
           />
         </div>
 
@@ -115,29 +114,31 @@ function onLogout() {
           </ol>
         </div>
 
-        <p v-if="error" class="text-sm text-[color:var(--color-ember)]">{{ error }}</p>
+        <Message v-if="error" severity="error" size="small">{{ error }}</Message>
 
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <button
+          <Button
             type="submit"
-            class="w-full rounded-lg bg-[color:var(--color-signal)] px-7 py-3.5 font-[family-name:var(--font-display)] font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
-            :disabled="loading"
-          >
-            {{ loading ? "Linking…" : "Continue" }}
-          </button>
-          <RouterLink
+            class="w-full sm:w-auto"
+            :label="loading ? 'Linking…' : 'Continue'"
+            :loading="loading"
+          />
+          <Button
+            as="router-link"
             :to="{ name: 'ebooks' }"
-            class="inline-flex w-full items-center justify-center rounded-lg border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] transition hover:border-[color:var(--color-signal)] hover:text-[color:var(--color-signal)] sm:w-auto"
-          >
-            Skip to E-books
-          </RouterLink>
-          <button
+            class="w-full sm:w-auto"
+            label="Skip to E-books"
+            severity="secondary"
+            outlined
+          />
+          <Button
             type="button"
-            class="w-full rounded-lg border border-[color:var(--color-line)] px-5 py-3 text-sm text-[color:var(--color-foam)] sm:w-auto"
+            class="w-full sm:w-auto"
+            label="Log out"
+            severity="secondary"
+            outlined
             @click="onLogout"
-          >
-            Log out
-          </button>
+          />
         </div>
       </form>
     </section>

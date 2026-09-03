@@ -42,6 +42,21 @@
     background: #f3f0ea;
   }
 
+  html.p-dark body {
+    color: var(--color-foam);
+  }
+
+  .p-password,
+  .p-select,
+  .p-inputtext,
+  .p-inputnumber {
+    width: 100%;
+  }
+
+  .p-password .p-password-input {
+    width: 100%;
+  }
+
   button,
   a,
   input,

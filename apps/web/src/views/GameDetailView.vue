@@ -30,6 +30,11 @@ const searchQuery = ref("");
 const statusFilter = ref<"all" | "locked" | "unlocked">("all");
 const rareOnly = ref(false);
 const hiddenOnly = ref(false);
+const statusOptions: { label: string; value: "all" | "locked" | "unlocked" }[] = [
+  { label: "All", value: "all" },
+  { label: "Unlocked", value: "unlocked" },
+  { label: "Locked", value: "locked" },
+];
 
 const loading = ref(true);
 const syncing = ref(false);
@@ -124,8 +129,8 @@ onMounted(async () => {
       </RouterLink>
     </div>
 
-    <p v-if="loading" class="text-[color:var(--color-mist)]">Loading game…</p>
-    <p v-else-if="error && !game" class="text-[color:var(--color-ember)]">{{ error }}</p>
+    <Message v-if="loading" severity="info" size="small">Loading game…</Message>
+    <Message v-else-if="error && !game" severity="error">{{ error }}</Message>
 
     <template v-else-if="game">
       <section
@@ -166,12 +171,10 @@ onMounted(async () => {
                 formatCompletion(game.completionPercent)
               }}</span>
             </div>
-            <div class="h-2 overflow-hidden rounded-full bg-black/40">
-              <div
-                class="h-full rounded-full bg-[color:var(--color-signal)]"
-                :style="{ width: `${Math.min(100, Number(game.completionPercent) || 0)}%` }"
-              />
-            </div>
+            <ProgressBar
+              :value="Math.min(100, Number(game.completionPercent) || 0)"
+              :showValue="false"
+            />
           </div>
         </div>
       </section>
@@ -186,70 +189,51 @@ onMounted(async () => {
             <span v-if="rareOnly"> · rare ≤ {{ rareThreshold }}%</span>
           </p>
         </div>
-        <button
+        <Button
           type="button"
-          class="w-full rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
-          :disabled="syncing"
+          class="w-full sm:w-auto"
+          icon="pi pi-sync"
+          :label="syncing ? 'Syncing…' : 'Sync from Steam'"
+          :loading="syncing"
           @click="sync"
-        >
-          {{ syncing ? "Syncing…" : "Sync from Steam" }}
-        </button>
+        />
       </div>
 
-      <p v-if="error" class="mt-4 text-sm text-[color:var(--color-ember)]">{{ error }}</p>
+      <Message v-if="error" class="mt-4" severity="error" size="small">{{ error }}</Message>
 
       <div
         class="mt-5 flex flex-col gap-3 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 p-3 sm:mt-6 sm:p-4 sm:flex-row sm:flex-wrap sm:items-center"
       >
-        <input
+        <InputText
           v-model="searchQuery"
           type="search"
           placeholder="Search achievements…"
-          class="w-full min-w-0 flex-1 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)] sm:min-w-[12rem]"
+          class="w-full min-w-0 flex-1 sm:min-w-[12rem]"
         />
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="option in ([
-              ['all', 'All'],
-              ['unlocked', 'Unlocked'],
-              ['locked', 'Locked'],
-            ] as const)"
-            :key="option[0]"
+        <div class="flex flex-wrap items-center gap-2">
+          <SelectButton
+            v-model="statusFilter"
+            :options="statusOptions"
+            optionLabel="label"
+            optionValue="value"
+            :allowEmpty="false"
+          />
+          <Button
             type="button"
-            class="rounded-lg px-3 py-2 text-sm transition sm:px-4"
-            :class="
-              statusFilter === option[0]
-                ? 'bg-[color:var(--color-signal)] text-[color:var(--color-ink)]'
-                : 'border border-[color:var(--color-line)] text-[color:var(--color-mist)] hover:text-[color:var(--color-foam)]'
-            "
-            @click="statusFilter = option[0]"
-          >
-            {{ option[1] }}
-          </button>
-          <button
-            type="button"
-            class="rounded-lg px-3 py-2 text-sm transition sm:px-4"
-            :class="
-              rareOnly
-                ? 'bg-[color:var(--color-ember)] text-[color:var(--color-ink)]'
-                : 'border border-[color:var(--color-line)] text-[color:var(--color-mist)]'
-            "
+            size="small"
+            label="Rare"
+            :severity="rareOnly ? 'warn' : 'secondary'"
+            :outlined="!rareOnly"
             @click="rareOnly = !rareOnly"
-          >
-            Rare
-          </button>
-          <button
+          />
+          <Button
             type="button"
-            class="rounded-lg px-3 py-2 text-sm transition sm:px-4"
-            :class="
-              hiddenOnly
-                ? 'bg-[color:var(--color-foam)] text-[color:var(--color-ink)]'
-                : 'border border-[color:var(--color-line)] text-[color:var(--color-mist)]'
-            "
+            size="small"
+            label="Hidden"
+            :severity="hiddenOnly ? 'contrast' : 'secondary'"
+            :outlined="!hiddenOnly"
             @click="hiddenOnly = !hiddenOnly"
-          >
-            Hidden
-          </button>
+          />
         </div>
       </div>
 

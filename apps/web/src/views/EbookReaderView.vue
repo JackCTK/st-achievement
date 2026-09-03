@@ -37,6 +37,13 @@ const canvasWrapRef = ref<HTMLDivElement | null>(null);
 const albumImages = ref<EbookImage[]>([]);
 const albumBlobs = ref<Record<number, string>>({});
 const isAlbum = computed(() => ebook.value?.kind === "album");
+const zoomOptions = [
+  { label: "75%", value: 0.75 },
+  { label: "Fit width", value: 1 },
+  { label: "125%", value: 1.25 },
+  { label: "150%", value: 1.5 },
+  { label: "200%", value: 2 },
+];
 
 let albumObserver: IntersectionObserver | null = null;
 let albumObserveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -777,57 +784,52 @@ onUnmounted(() => {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button
+          <Button
             type="button"
-            class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917] disabled:opacity-40"
+            label="Prev"
+            icon="pi pi-chevron-left"
+            severity="secondary"
+            outlined
+            size="small"
             :disabled="currentPage <= 1 || loading"
             @click="prevPage"
-          >
-            Prev
-          </button>
+          />
           <form class="flex items-center gap-2" @submit.prevent="onPageInputSubmit">
-            <input
+            <InputText
               v-model="pageInput"
-              type="number"
-              min="1"
-              :max="pageCount || undefined"
-              class="w-20 rounded-xl border border-[#e6e1d8] bg-white px-2 py-2 text-center text-sm text-[#1c1917] outline-none focus:border-[#c4bdb2] focus:ring-2 focus:ring-[#e8e2d8]"
+              class="w-20 text-center"
+              inputmode="numeric"
             />
-            <button
-              type="submit"
-              class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917]"
-            >
-              Go
-            </button>
+            <Button type="submit" label="Go" severity="secondary" outlined size="small" />
           </form>
-          <button
+          <Button
             type="button"
-            class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917] disabled:opacity-40"
+            label="Next"
+            icon="pi pi-chevron-right"
+            iconPos="right"
+            severity="secondary"
+            outlined
+            size="small"
             :disabled="loading || (pageCount > 0 && currentPage >= pageCount)"
             @click="nextPage"
-          >
-            Next
-          </button>
-          <select
+          />
+          <Select
             v-if="!isAlbum"
-            v-model.number="zoom"
-            class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917]"
+            v-model="zoom"
+            :options="zoomOptions"
+            optionLabel="label"
+            optionValue="value"
             aria-label="Zoom"
-          >
-            <option :value="0.75">75%</option>
-            <option :value="1">Fit width</option>
-            <option :value="1.25">125%</option>
-            <option :value="1.5">150%</option>
-            <option :value="2">200%</option>
-          </select>
-          <button
+            class="w-36"
+          />
+          <Button
             type="button"
-            class="rounded-xl bg-[#1c1917] px-3 py-2 text-sm font-medium text-[#f7f4ee]"
+            label="Full screen"
+            icon="pi pi-window-maximize"
+            size="small"
             :disabled="loading || Boolean(error)"
             @click="enterImmersive"
-          >
-            Full screen
-          </button>
+          />
         </div>
       </header>
     </template>
@@ -836,13 +838,7 @@ onUnmounted(() => {
       v-else-if="showChrome"
       class="absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-[#f3f0ea] via-[#f3f0ea]/95 to-transparent px-3 pb-6 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4"
     >
-      <button
-        type="button"
-        class="shrink-0 rounded-xl bg-[#1c1917] px-3 py-2 text-sm font-medium text-[#f7f4ee]"
-        @click="exitImmersive"
-      >
-        Exit
-      </button>
+      <Button type="button" label="Exit" size="small" class="shrink-0" @click="exitImmersive" />
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-semibold text-[#1c1917]">{{ ebook?.title || "Reading…" }}</p>
         <p class="text-xs text-[#6b6560]">
@@ -850,35 +846,34 @@ onUnmounted(() => {
           · double-click left / right to turn pages
         </p>
       </div>
-      <button
+      <Button
         type="button"
-        class="rounded-xl border border-[#e6e1d8] bg-white/90 px-3 py-2 text-sm text-[#1c1917] disabled:opacity-40"
+        label="Prev"
+        size="small"
+        severity="secondary"
+        outlined
         :disabled="currentPage <= 1 || loading"
         @click="prevPage"
-      >
-        Prev
-      </button>
-      <button
+      />
+      <Button
         type="button"
-        class="rounded-xl border border-[#e6e1d8] bg-white/90 px-3 py-2 text-sm text-[#1c1917] disabled:opacity-40"
+        label="Next"
+        size="small"
+        severity="secondary"
+        outlined
         :disabled="loading || (pageCount > 0 && currentPage >= pageCount)"
         @click="nextPage"
-      >
-        Next
-      </button>
-      <select
+      />
+      <Select
         v-if="!isAlbum"
-        v-model.number="zoom"
-        class="hidden rounded-xl border border-[#e6e1d8] bg-white/90 px-2 py-2 text-sm text-[#1c1917] sm:block"
+        v-model="zoom"
+        :options="zoomOptions"
+        optionLabel="label"
+        optionValue="value"
         aria-label="Zoom"
-        @change="revealChrome"
-      >
-        <option :value="0.75">75%</option>
-        <option :value="1">Fit</option>
-        <option :value="1.25">125%</option>
-        <option :value="1.5">150%</option>
-        <option :value="2">200%</option>
-      </select>
+        class="hidden w-28 sm:inline-flex"
+        @update:modelValue="revealChrome"
+      />
     </header>
 
     <p v-if="loading" class="px-4 text-[#6b6560]" :class="immersive ? 'pt-16' : ''">

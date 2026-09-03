@@ -10,6 +10,10 @@ const mode = ref<"login" | "register">("login");
 const username = ref("");
 const password = ref("");
 const error = ref<string | null>(null);
+const authModes = [
+  { label: "Log in", value: "login" },
+  { label: "Register", value: "register" },
+];
 
 onMounted(async () => {
   await bootstrap();
@@ -60,31 +64,14 @@ async function submit() {
         Sign in with a username and password, then choose Steam achievements or the e-book reader.
       </p>
 
-      <div class="mt-6 flex w-full gap-2 sm:mt-8 sm:w-auto">
-        <button
-          type="button"
-          class="flex-1 rounded-lg px-4 py-2.5 text-sm transition sm:flex-none"
-          :class="
-            mode === 'login'
-              ? 'bg-[color:var(--color-signal)] font-semibold text-[color:var(--color-ink)]'
-              : 'border border-[color:var(--color-line)] text-[color:var(--color-mist)]'
-          "
-          @click="mode = 'login'"
-        >
-          Log in
-        </button>
-        <button
-          type="button"
-          class="flex-1 rounded-lg px-4 py-2.5 text-sm transition sm:flex-none"
-          :class="
-            mode === 'register'
-              ? 'bg-[color:var(--color-signal)] font-semibold text-[color:var(--color-ink)]'
-              : 'border border-[color:var(--color-line)] text-[color:var(--color-mist)]'
-          "
-          @click="mode = 'register'"
-        >
-          Register
-        </button>
+      <div class="mt-6 sm:mt-8">
+        <SelectButton
+          v-model="mode"
+          :options="authModes"
+          optionLabel="label"
+          optionValue="value"
+          :allowEmpty="false"
+        />
       </div>
 
       <form class="mt-6 max-w-md space-y-4 sm:mt-8" @submit.prevent="submit">
@@ -92,42 +79,36 @@ async function submit() {
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="username">
             Username
           </label>
-          <input
+          <InputText
             id="username"
             v-model="username"
-            type="text"
             autocomplete="username"
             required
-            minlength="3"
-            maxlength="64"
-            class="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            fluid
           />
         </div>
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="password">
             Password
           </label>
-          <input
-            id="password"
+          <Password
+            inputId="password"
             v-model="password"
-            type="password"
+            :feedback="false"
+            toggleMask
             autocomplete="current-password"
             required
-            minlength="8"
-            maxlength="128"
-            class="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            fluid
           />
         </div>
 
-        <p v-if="error" class="text-sm text-[color:var(--color-ember)]">{{ error }}</p>
+        <Message v-if="error" severity="error" size="small">{{ error }}</Message>
 
-        <button
+        <Button
           type="submit"
-          class="inline-flex w-full items-center justify-center gap-3 rounded-lg bg-[color:var(--color-signal)] px-7 py-4 font-[family-name:var(--font-display)] text-base font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 disabled:opacity-60 sm:w-auto"
-          :disabled="loading"
-        >
-          {{ loading ? "Please wait…" : mode === "login" ? "Log in" : "Create account" }}
-        </button>
+          :label="loading ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'"
+          :loading="loading"
+        />
       </form>
     </section>
   </main>

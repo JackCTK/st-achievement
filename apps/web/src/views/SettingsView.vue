@@ -90,23 +90,20 @@ async function savePassword() {
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="settings-steam">
             SteamID64, profile URL, or vanity name
           </label>
-          <input
+          <InputText
             id="settings-steam"
             v-model="steamInput"
-            type="text"
             required
-            class="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            fluid
           />
         </div>
-        <p v-if="steamError" class="text-sm text-[color:var(--color-ember)]">{{ steamError }}</p>
-        <p v-if="steamSuccess" class="text-sm text-[color:var(--color-signal)]">{{ steamSuccess }}</p>
-        <button
+        <Message v-if="steamError" severity="error" size="small">{{ steamError }}</Message>
+        <Message v-if="steamSuccess" severity="success" size="small">{{ steamSuccess }}</Message>
+        <Button
           type="submit"
-          class="rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60"
-          :disabled="loading"
-        >
-          {{ loading ? "Saving…" : "Save Steam ID" }}
-        </button>
+          :label="loading ? 'Saving…' : 'Save Steam ID'"
+          :loading="loading"
+        />
       </form>
     </section>
 
@@ -119,52 +116,53 @@ async function savePassword() {
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="current-password">
             Current password
           </label>
-          <input
-            id="current-password"
+          <Password
+            inputId="current-password"
             v-model="currentPassword"
-            type="password"
-            required
+            :feedback="false"
+            toggleMask
             autocomplete="current-password"
-            class="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            required
+            fluid
           />
         </div>
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="new-password">
             New password
           </label>
-          <input
-            id="new-password"
+          <Password
+            inputId="new-password"
             v-model="newPassword"
-            type="password"
+            :feedback="false"
+            toggleMask
+            autocomplete="new-password"
             required
             minlength="8"
-            autocomplete="new-password"
-            class="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            fluid
           />
         </div>
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="confirm-password">
             Confirm new password
           </label>
-          <input
-            id="confirm-password"
+          <Password
+            inputId="confirm-password"
             v-model="confirmPassword"
-            type="password"
+            :feedback="false"
+            toggleMask
+            autocomplete="new-password"
             required
             minlength="8"
-            autocomplete="new-password"
-            class="w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            fluid
           />
         </div>
-        <p v-if="passwordError" class="text-sm text-[color:var(--color-ember)]">{{ passwordError }}</p>
-        <p v-if="passwordSuccess" class="text-sm text-[color:var(--color-signal)]">{{ passwordSuccess }}</p>
-        <button
+        <Message v-if="passwordError" severity="error" size="small">{{ passwordError }}</Message>
+        <Message v-if="passwordSuccess" severity="success" size="small">{{ passwordSuccess }}</Message>
+        <Button
           type="submit"
-          class="rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60"
-          :disabled="loading"
-        >
-          {{ loading ? "Saving…" : "Change password" }}
-        </button>
+          :label="loading ? 'Saving…' : 'Change password'"
+          :loading="loading"
+        />
       </form>
     </section>
   </div>

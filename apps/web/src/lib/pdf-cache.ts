@@ -5,7 +5,7 @@ const STORE = "files";
 const DB_VERSION = 1;
 const MAX_BOOKS = 3;
 const TOTAL_MAX_BYTES = 400 * 1024 * 1024;
-export const FULL_CACHE_MAX_BYTES = 200 * 1024 * 1024;
+export const FULL_CACHE_MAX_BYTES = 300 * 1024 * 1024;
 
 type PdfRecord = {
   id: number;

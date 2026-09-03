@@ -61,6 +61,16 @@ const appIdError = ref<string | null>(null);
 
 const sortKey = ref<SortKey>(readSortKey());
 const sortDir = ref<SortDir>(readSortDir());
+const sortKeyOptions: { label: string; value: SortKey }[] = [
+  { label: "Progress", value: "progress" },
+  { label: "Name", value: "name" },
+  { label: "Playtime", value: "playtime" },
+  { label: "Last played", value: "lastPlayed" },
+];
+const sortDirOptions: { label: string; value: SortDir }[] = [
+  { label: "Low → High", value: "asc" },
+  { label: "High → Low", value: "desc" },
+];
 
 const sortedGames = computed(() => {
   const list = games.value.slice();
@@ -231,13 +241,13 @@ onMounted(async () => {
       </div>
 
       <div class="flex w-full flex-wrap items-center gap-3 md:w-auto">
-        <button
+        <Button
           type="button"
-          class="w-full rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] transition hover:brightness-110 sm:w-auto"
+          class="w-full sm:w-auto"
+          :label="showAdd ? 'Close search' : 'Add game'"
+          :icon="showAdd ? 'pi pi-times' : 'pi pi-plus'"
           @click="showAdd = !showAdd"
-        >
-          {{ showAdd ? "Close search" : "Add game" }}
-        </button>
+        />
       </div>
     </header>
 
@@ -248,14 +258,15 @@ onMounted(async () => {
       <label class="block font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg">
         Search your Steam library
       </label>
-      <input
+      <InputText
         v-model="searchQuery"
         type="search"
         placeholder="Type a game name…"
-        class="mt-3 w-full rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none ring-[color:var(--color-signal)] placeholder:text-[color:var(--color-mist)] focus:ring-2"
+        class="mt-3"
+        fluid
         @focus="void runSearch()"
       />
-      <p v-if="searchError" class="mt-3 text-sm text-[color:var(--color-ember)]">{{ searchError }}</p>
+      <Message v-if="searchError" class="mt-3" severity="error" size="small">{{ searchError }}</Message>
       <div
         v-if="privateProfile"
         class="mt-4 rounded-lg border border-[color:var(--color-ember)]/40 bg-[color:var(--color-ember)]/10 px-4 py-3 text-sm text-[color:var(--color-mist)]"
@@ -298,15 +309,17 @@ onMounted(async () => {
               {{ formatPlaytime(result.playtimeMinutes) }} · {{ result.appId }}
             </p>
           </div>
-          <button
+          <Button
             v-if="!trackedAppIds.has(result.appId)"
             type="button"
-            class="shrink-0 rounded-lg border border-[color:var(--color-signal)] px-3 py-2 text-sm text-[color:var(--color-signal)] disabled:opacity-50 sm:px-4"
-            :disabled="busyAppId === result.appId"
+            class="shrink-0"
+            size="small"
+            severity="secondary"
+            outlined
+            :label="busyAppId === result.appId ? '…' : 'Track'"
+            :loading="busyAppId === result.appId"
             @click="addGame(result.appId)"
-          >
-            {{ busyAppId === result.appId ? "…" : "Track" }}
-          </button>
+          />
           <span v-else class="shrink-0 text-sm text-[color:var(--color-mist)]">Tracked</span>
         </li>
       </ul>
@@ -319,32 +332,30 @@ onMounted(async () => {
           Paste App ID or store URL
           (e.g. <code class="break-all text-[color:var(--color-signal)]">1245620</code>).
         </p>
-        <form class="mt-3 flex flex-col gap-3 sm:flex-row" @submit.prevent="addByAppId">
-          <input
+        <form class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-stretch" @submit.prevent="addByAppId">
+          <InputText
             v-model="appIdInput"
-            type="text"
             inputmode="numeric"
             placeholder="App ID or Steam store URL"
-            class="w-full flex-1 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-3 text-base text-[color:var(--color-foam)] outline-none placeholder:text-[color:var(--color-mist)] focus:ring-2 focus:ring-[color:var(--color-signal)]"
+            class="w-full flex-1"
           />
-          <button
+          <Button
             type="submit"
-            class="w-full rounded-lg bg-[color:var(--color-signal)] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-semibold text-[color:var(--color-ink)] disabled:opacity-60 sm:w-auto"
-            :disabled="busyAppId !== null"
-          >
-            {{ busyAppId !== null ? "Adding…" : "Track App ID" }}
-          </button>
+            class="w-full sm:w-auto"
+            :label="busyAppId !== null ? 'Adding…' : 'Track App ID'"
+            :loading="busyAppId !== null"
+          />
         </form>
-        <p v-if="appIdError" class="mt-3 text-sm text-[color:var(--color-ember)]">{{ appIdError }}</p>
+        <Message v-if="appIdError" class="mt-3" severity="error" size="small">{{ appIdError }}</Message>
       </div>
     </section>
 
-    <p v-if="authLoading || listLoading" class="mt-10 text-[color:var(--color-mist)] sm:mt-12">
+    <Message v-if="authLoading || listLoading" class="mt-10 sm:mt-12" severity="info" size="small">
       Loading games…
-    </p>
-    <p v-else-if="error || listError" class="mt-10 text-[color:var(--color-ember)] sm:mt-12">
+    </Message>
+    <Message v-else-if="error || listError" class="mt-10 sm:mt-12" severity="error">
       {{ error || listError }}
-    </p>
+    </Message>
 
     <template v-else-if="games.length">
       <div class="mt-8 flex flex-col gap-3 sm:mt-10 sm:flex-row sm:items-center sm:justify-between">
@@ -355,44 +366,21 @@ onMounted(async () => {
         </p>
         <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <label class="sr-only" for="sort-key">Sort by</label>
-          <select
-            id="sort-key"
+          <Select
+            inputId="sort-key"
             v-model="sortKey"
-            class="min-w-0 flex-1 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)] px-4 py-2.5 text-sm text-[color:var(--color-foam)] outline-none focus:ring-2 focus:ring-[color:var(--color-signal)] sm:flex-none"
-          >
-            <option value="progress">Progress</option>
-            <option value="name">Name</option>
-            <option value="playtime">Playtime</option>
-            <option value="lastPlayed">Last played</option>
-          </select>
-          <div class="flex flex-1 overflow-hidden rounded-lg border border-[color:var(--color-line)] sm:flex-none">
-            <button
-              type="button"
-              class="flex-1 px-3 py-2.5 text-sm transition sm:flex-none sm:px-4"
-              :class="
-                sortDir === 'asc'
-                  ? 'bg-[color:var(--color-signal)] text-[color:var(--color-ink)]'
-                  : 'bg-[color:var(--color-ink)] text-[color:var(--color-mist)] hover:text-[color:var(--color-foam)]'
-              "
-              @click="sortDir = 'asc'"
-            >
-              <span class="sm:hidden">Asc</span>
-              <span class="hidden sm:inline">Low → High</span>
-            </button>
-            <button
-              type="button"
-              class="flex-1 px-3 py-2.5 text-sm transition sm:flex-none sm:px-4"
-              :class="
-                sortDir === 'desc'
-                  ? 'bg-[color:var(--color-signal)] text-[color:var(--color-ink)]'
-                  : 'bg-[color:var(--color-ink)] text-[color:var(--color-mist)] hover:text-[color:var(--color-foam)]'
-              "
-              @click="sortDir = 'desc'"
-            >
-              <span class="sm:hidden">Desc</span>
-              <span class="hidden sm:inline">High → Low</span>
-            </button>
-          </div>
+            :options="sortKeyOptions"
+            optionLabel="label"
+            optionValue="value"
+            class="min-w-0 flex-1 sm:flex-none sm:w-44"
+          />
+          <SelectButton
+            v-model="sortDir"
+            :options="sortDirOptions"
+            optionLabel="label"
+            optionValue="value"
+            :allowEmpty="false"
+          />
         </div>
       </div>
 
@@ -426,12 +414,10 @@ onMounted(async () => {
                     {{ formatCompletion(game.completionPercent) }}
                   </span>
                 </div>
-                <div class="h-2 overflow-hidden rounded-full bg-[color:var(--color-ink)]">
-                  <div
-                    class="h-full rounded-full bg-[color:var(--color-signal)] transition-all"
-                    :style="{ width: `${Math.min(100, Number(game.completionPercent) || 0)}%` }"
-                  />
-                </div>
+                <ProgressBar
+                  :value="Math.min(100, Number(game.completionPercent) || 0)"
+                  :showValue="false"
+                />
                 <p class="text-sm text-[color:var(--color-mist)]">
                   {{ game.achievementsUnlocked }}/{{ game.achievementsTotal }} unlocked
                   · {{ formatPlaytime(game.playtimeMinutes) }}
@@ -444,20 +430,25 @@ onMounted(async () => {
             <div
               class="flex items-center gap-2 border-t border-[color:var(--color-line)] px-4 py-3 sm:border-t-0 sm:justify-end sm:pr-5 sm:pl-0"
             >
-              <RouterLink
+              <Button
+                as="router-link"
                 :to="{ name: 'game-detail', params: { appId: String(game.appId) } }"
-                class="flex-1 rounded-lg border border-[color:var(--color-signal)] px-3 py-2.5 text-center text-sm text-[color:var(--color-signal)] sm:flex-none sm:px-4"
-              >
-                Details
-              </RouterLink>
-              <button
+                class="flex-1 sm:flex-none"
+                size="small"
+                severity="secondary"
+                outlined
+                label="Details"
+              />
+              <Button
                 type="button"
-                class="flex-1 rounded-lg border border-[color:var(--color-line)] px-3 py-2.5 text-sm text-[color:var(--color-mist)] transition hover:border-[color:var(--color-ember)] hover:text-[color:var(--color-ember)] disabled:opacity-50 sm:flex-none sm:px-4"
+                class="flex-1 sm:flex-none"
+                size="small"
+                severity="danger"
+                outlined
+                label="Remove"
                 :disabled="busyAppId === game.appId"
                 @click="askRemoveGame(game)"
-              >
-                Remove
-              </button>
+              />
             </div>
           </div>
         </li>
@@ -474,13 +465,13 @@ onMounted(async () => {
       <p class="mt-3 text-sm text-[color:var(--color-mist)] sm:text-base">
         Add a game from your Steam library to start tracking achievements.
       </p>
-      <button
+      <Button
         type="button"
-        class="mt-8 w-full rounded-lg bg-[color:var(--color-signal)] px-6 py-3 font-[family-name:var(--font-display)] font-semibold text-[color:var(--color-ink)] sm:w-auto"
+        class="mt-8 w-full sm:w-auto"
+        label="Add your first game"
+        icon="pi pi-plus"
         @click="showAdd = true"
-      >
-        Add your first game
-      </button>
+      />
     </div>
 
     <RemoveGameModal

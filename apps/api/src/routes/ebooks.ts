@@ -433,7 +433,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       body: t.Object({
         file: t.File({
           type: ["application/pdf", "application/octet-stream"],
-          maxSize: "200m",
+          maxSize: "300m",
         }),
         title: t.Optional(t.String({ maxLength: 512 })),
       }),

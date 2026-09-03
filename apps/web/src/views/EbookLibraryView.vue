@@ -111,7 +111,6 @@ async function loadLibrary() {
     revokeCovers();
     ebooks.value = data.ebooks;
     void Promise.all(data.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
-    void Promise.all(data.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to load ebooks";
   } finally {
@@ -150,7 +149,7 @@ async function onFileChange(event: Event) {
     if (pdfs.length === 1) {
       const file = pdfs[0];
       if (file.size > MAX_EBOOK_BYTES) {
-        throw new Error("File exceeds maximum upload size (200 MB).");
+        throw new Error("File exceeds maximum upload size (300 MB).");
       }
       ({ ebook } = await api.uploadEbook(file, titleInput.value || undefined, (percent) => {
         uploadPercent.value = percent;
@@ -234,14 +233,6 @@ async function openClearCache() {
   clearCacheOpen.value = true;
 }
 
-function toggleCacheId(id: number) {
-  if (selectedCacheIds.value.includes(id)) {
-    selectedCacheIds.value = selectedCacheIds.value.filter((item) => item !== id);
-    return;
-  }
-  selectedCacheIds.value = [...selectedCacheIds.value, id];
-}
-
 function toggleSelectAllCache() {
   if (allCacheSelected.value) {
     selectedCacheIds.value = [];
@@ -292,34 +283,37 @@ onUnmounted(() => {
           A quiet place for PDFs and image albums. Upload a book or photos and continue from the last page you read.
         </p>
       </div>
-      <button
+      <Button
         type="button"
-        class="shrink-0 self-start rounded-xl border border-[#e6e1d8] px-4 py-2 text-sm text-[#6b6560] transition hover:border-[#d6d3d1] hover:text-[#1c1917] disabled:opacity-40 sm:self-auto"
+        severity="secondary"
+        outlined
+        class="shrink-0 self-start sm:self-auto"
+        :label="cacheCount > 0 ? `Clear cache (${cacheCount})` : 'Clear cache'"
         :disabled="cacheCount <= 0"
+        icon="pi pi-database"
         @click="openClearCache"
-      >
-        {{ cacheCount > 0 ? `Clear cache (${cacheCount})` : "Clear cache" }}
-      </button>
+      />
     </header>
 
     <section class="mt-8 rounded-2xl border border-dashed border-[#ddd6cb] bg-white/70 p-5 sm:p-6">
       <h2 class="text-base font-semibold text-[#1c1917]">Add a PDF</h2>
       <p class="mt-1 text-sm text-[#6b6560]">
-        PDF up to 200 MB, or multiple JPG / PNG / WEBP / GIF as one album (100 images, 20 MB each).
+        PDF up to 300 MB, or multiple JPG / PNG / WEBP / GIF as one album (100 images, 20 MB each).
       </p>
 
-      <label class="mt-5 block text-sm font-medium text-[#44403c]">
+      <label class="mt-5 block text-sm font-medium text-[#44403c]" for="ebook-title">
         Title
-        <input
-          v-model="titleInput"
-          type="text"
-          maxlength="512"
-          placeholder="Optional — otherwise the filename is used"
-          class="mt-2 w-full rounded-xl border border-[#e6e1d8] bg-white px-4 py-3 text-base text-[#1c1917] outline-none placeholder:text-[#a8a29e] focus:border-[#c4bdb2] focus:ring-2 focus:ring-[#e8e2d8]"
-        />
       </label>
+      <InputText
+        id="ebook-title"
+        v-model="titleInput"
+        maxlength="512"
+        placeholder="Optional — otherwise the filename is used"
+        class="mt-2"
+        fluid
+      />
 
-      <div class="mt-4">
+      <div class="mt-4 flex flex-col gap-3">
         <input
           ref="fileInput"
           type="file"
@@ -328,20 +322,22 @@ onUnmounted(() => {
           class="hidden"
           @change="onFileChange"
         />
-        <button
+        <Button
           type="button"
-          class="rounded-xl bg-[#1c1917] px-5 py-3 text-sm font-semibold text-[#f7f4ee] transition hover:bg-[#292524] disabled:opacity-60"
-          :disabled="uploading"
+          icon="pi pi-upload"
+          :label="uploading ? `Uploading… ${uploadPercent}%` : 'Choose PDF or images'"
+          :loading="uploading"
           @click="fileInput?.click()"
-        >
-          {{ uploading ? `Uploading… ${uploadPercent}%` : "Choose PDF or images" }}
-        </button>
+        />
+        <ProgressBar v-if="uploading" :value="uploadPercent" />
       </div>
-      <p v-if="uploadError" class="mt-3 text-sm text-[#b45309]">{{ uploadError }}</p>
+      <Message v-if="uploadError" class="mt-3" severity="error" size="small">{{ uploadError }}</Message>
     </section>
 
-    <p v-if="authLoading || loading" class="mt-10 text-[#6b6560]">Loading library…</p>
-    <p v-else-if="error" class="mt-10 text-[#b45309]">{{ error }}</p>
+    <Message v-if="authLoading || loading" class="mt-10" severity="info" size="small">
+      Loading library…
+    </Message>
+    <Message v-else-if="error" class="mt-10" severity="error">{{ error }}</Message>
     <p v-else-if="!ebooks.length" class="mt-10 text-[#6b6560]">
       No books yet. Add a PDF to start reading.
     </p>
@@ -400,24 +396,20 @@ onUnmounted(() => {
                 :style="{ width: progressWidth(ebook) }"
               />
             </div>
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
               <p class="text-xs text-[#8a8174]">{{ formatCompletion(ebook.percentComplete) }} complete</p>
               <div class="flex items-center gap-2">
-                <button
+                <Button type="button" size="small" label="Read" icon="pi pi-book" @click="openReader(ebook)" />
+                <Button
                   type="button"
-                  class="rounded-xl bg-[#1c1917] px-4 py-2 text-sm font-medium text-[#f7f4ee]"
-                  @click="openReader(ebook)"
-                >
-                  Read
-                </button>
-                <button
-                  type="button"
-                  class="rounded-xl border border-[#e6e1d8] px-4 py-2 text-sm text-[#6b6560] transition hover:border-[#d6d3d1] hover:text-[#9a3412] disabled:opacity-50"
+                  size="small"
+                  severity="danger"
+                  outlined
+                  label="Delete"
+                  icon="pi pi-trash"
                   :disabled="busyId === ebook.id"
                   @click="deleteTarget = ebook"
-                >
-                  Delete
-                </button>
+                />
               </div>
             </div>
           </div>
@@ -425,112 +417,81 @@ onUnmounted(() => {
       </li>
     </ul>
 
-    <div
-      v-if="deleteTarget"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1917]/40 p-4"
-      role="dialog"
-      aria-modal="true"
-      @click.self="deleteTarget = null"
+    <Dialog
+      :visible="Boolean(deleteTarget)"
+      modal
+      header="Remove this book?"
+      @update:visible="(value: boolean) => { if (!value) deleteTarget = null }"
     >
-      <div class="w-full max-w-md rounded-2xl border border-[#ece7de] bg-white p-6 shadow-xl">
-        <h3 class="text-xl font-semibold text-[#1c1917]">Remove this book?</h3>
-        <p class="mt-2 text-sm leading-relaxed text-[#6b6560]">
-          “{{ deleteTarget.title }}” will be deleted from your library.
-        </p>
-        <div class="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            class="rounded-xl border border-[#e6e1d8] px-4 py-2 text-sm text-[#6b6560]"
-            @click="deleteTarget = null"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            class="rounded-xl bg-[#9a3412] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-            :disabled="busyId === deleteTarget.id"
-            @click="confirmDelete"
-          >
-            {{ busyId === deleteTarget.id ? "Deleting…" : "Delete" }}
-          </button>
-        </div>
-      </div>
-    </div>
-    <div
-      v-if="clearCacheOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1917]/40 p-4"
-      role="dialog"
-      aria-modal="true"
-      @click.self="clearCacheOpen = false"
-    >
-      <div class="w-full max-w-md rounded-2xl border border-[#ece7de] bg-white p-6 shadow-xl">
-        <h3 class="text-xl font-semibold text-[#1c1917]">Clear offline cache?</h3>
-        <p class="mt-2 text-sm leading-relaxed text-[#6b6560]">
-          This removes PDFs saved on this device. Books in your library stay. The next open will download again.
-        </p>
+      <p class="m-0 text-sm leading-relaxed">
+        “{{ deleteTarget?.title }}” will be deleted from your library.
+      </p>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" outlined @click="deleteTarget = null" />
+        <Button
+          label="Delete"
+          icon="pi pi-trash"
+          severity="danger"
+          :loading="busyId === deleteTarget?.id"
+          @click="confirmDelete"
+        />
+      </template>
+    </Dialog>
 
-        <label
-          v-if="cacheEntries.length > 1"
-          class="mt-4 flex cursor-pointer items-center gap-2 text-sm text-[#44403c]"
-        >
-          <input
-            type="checkbox"
-            class="h-4 w-4 accent-[#1c1917]"
-            :checked="allCacheSelected"
-            @change="toggleSelectAllCache"
+    <Dialog
+      v-model:visible="clearCacheOpen"
+      modal
+      header="Clear offline cache?"
+    >
+      <p class="m-0 text-sm leading-relaxed">
+        This removes PDFs saved on this device. Books in your library stay. The next open will download again.
+      </p>
+
+      <div v-if="cacheEntries.length > 1" class="mt-4 flex items-center gap-2">
+        <Checkbox
+          inputId="cache-select-all"
+          binary
+          :modelValue="allCacheSelected"
+          @update:modelValue="toggleSelectAllCache"
+        />
+        <label for="cache-select-all">Select all</label>
+      </div>
+
+      <ul v-if="cacheEntries.length" class="mt-3 max-h-64 space-y-2 overflow-auto p-0">
+        <li v-for="entry in cacheEntries" :key="entry.id" class="flex items-start gap-3 rounded-xl border border-[var(--p-content-border-color)] p-3">
+          <Checkbox
+            v-if="cacheEntries.length > 1"
+            :inputId="`cache-${entry.id}`"
+            v-model="selectedCacheIds"
+            :value="entry.id"
           />
-          Select all
-        </label>
+          <label :for="`cache-${entry.id}`" class="min-w-0 flex-1">
+            <span class="block truncate font-medium">{{ entry.title }}</span>
+            <span v-if="entry.size" class="text-xs opacity-70">{{ formatBytes(entry.size) }}</span>
+          </label>
+        </li>
+      </ul>
 
-        <ul
-          v-if="cacheEntries.length"
-          class="mt-3 max-h-64 space-y-2 overflow-auto"
-          :class="cacheEntries.length > 1 ? '' : 'mt-4'"
-        >
-          <li v-for="entry in cacheEntries" :key="entry.id">
-            <label
-              class="flex cursor-pointer items-start gap-3 rounded-xl border border-[#ece7de] bg-[#faf8f4] px-3 py-2.5"
-            >
-              <input
-                v-if="cacheEntries.length > 1"
-                type="checkbox"
-                class="mt-1 h-4 w-4 shrink-0 accent-[#1c1917]"
-                :checked="selectedCacheIds.includes(entry.id)"
-                @change="toggleCacheId(entry.id)"
-              />
-              <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium text-[#1c1917]">{{ entry.title }}</span>
-                <span v-if="entry.size" class="text-xs text-[#8a8174]">{{ formatBytes(entry.size) }}</span>
-              </span>
-            </label>
-          </li>
-        </ul>
-
-        <div class="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            class="rounded-xl border border-[#e6e1d8] px-4 py-2 text-sm text-[#6b6560]"
-            :disabled="clearingCache"
-            @click="clearCacheOpen = false"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            class="rounded-xl bg-[#1c1917] px-4 py-2 text-sm font-semibold text-[#f7f4ee] disabled:opacity-60"
-            :disabled="clearingCache || (cacheEntries.length > 1 && selectedCacheCount === 0)"
-            @click="confirmClearCache"
-          >
-            {{
-              clearingCache
-                ? "Clearing…"
-                : cacheEntries.length > 1
-                  ? `Clear selected (${selectedCacheCount})`
-                  : "Clear cache"
-            }}
-          </button>
-        </div>
-      </div>
-    </div>
+      <template #footer>
+        <Button
+          label="Cancel"
+          severity="secondary"
+          outlined
+          :disabled="clearingCache"
+          @click="clearCacheOpen = false"
+        />
+        <Button
+          :label="
+            cacheEntries.length > 1
+              ? `Clear selected (${selectedCacheCount})`
+              : 'Clear cache'
+          "
+          icon="pi pi-trash"
+          :loading="clearingCache"
+          :disabled="cacheEntries.length > 1 && selectedCacheCount === 0"
+          @click="confirmClearCache"
+        />
+      </template>
+    </Dialog>
   </div>
 </template>
