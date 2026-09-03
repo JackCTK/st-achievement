@@ -183,3 +183,49 @@ export async function removeCachedPdf(id: number): Promise<void> {
     // ignore
   }
 }
+
+export async function getCachedPdfCount(): Promise<number> {
+  const ids = await listCachedPdfIds();
+  return ids.length;
+}
+
+export async function listCachedPdfIds(): Promise<number[]> {
+  const db = await openDb();
+  if (!db) return [];
+  try {
+    const tx = db.transaction(STORE, "readonly");
+    const keys = await idbRequest<IDBValidKey[]>(tx.objectStore(STORE).getAllKeys());
+    await txDone(tx).catch(() => undefined);
+    return keys.map((key) => Number(key)).filter((id) => Number.isFinite(id) && id > 0);
+  } catch {
+    return [];
+  }
+}
+
+export async function removeCachedPdfs(ids: number[]): Promise<void> {
+  const unique = [...new Set(ids)].filter((id) => Number.isFinite(id) && id > 0);
+  if (!unique.length) return;
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    for (const id of unique) store.delete(id);
+    await txDone(tx);
+  } catch {
+    // ignore
+  }
+}
+
+export async function clearAllCachedPdfs(): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).clear();
+    await txDone(tx);
+  } catch {
+    // ignore
+  }
+  forgetLegacyCache();
+}

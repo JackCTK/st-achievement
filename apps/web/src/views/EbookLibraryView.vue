@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, MAX_EBOOK_BYTES, type Ebook } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 import { formatCompletion, formatLastPlayed } from "../lib/format";
+import { listCachedPdfIds, removeCachedPdfs } from "../lib/pdf-cache";
+import { discardLiveIfEbook } from "../lib/pdf-session";
 
 const router = useRouter();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
@@ -20,6 +22,22 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const titleInput = ref("");
 const busyId = ref<number | null>(null);
 const deleteTarget = ref<Ebook | null>(null);
+type CacheEntry = {
+  id: number;
+  title: string;
+  size: number;
+};
+
+const cacheCount = ref(0);
+const cacheEntries = ref<CacheEntry[]>([]);
+const selectedCacheIds = ref<number[]>([]);
+const clearingCache = ref(false);
+const clearCacheOpen = ref(false);
+
+const selectedCacheCount = computed(() => selectedCacheIds.value.length);
+const allCacheSelected = computed(
+  () => cacheEntries.value.length > 0 && selectedCacheIds.value.length === cacheEntries.value.length,
+);
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -101,6 +119,7 @@ async function confirmDelete() {
     await api.deleteEbook(target.id);
     ebooks.value = ebooks.value.filter((item) => item.id !== target.id);
     deleteTarget.value = null;
+    await refreshCacheCount();
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to delete ebook";
   } finally {
@@ -108,13 +127,72 @@ async function confirmDelete() {
   }
 }
 
+async function refreshCacheCount() {
+  const ids = await listCachedPdfIds().catch(() => [] as number[]);
+  cacheCount.value = ids.length;
+}
+
+function cacheTitle(id: number): string {
+  return ebooks.value.find((item) => item.id === id)?.title ?? `Book ${id}`;
+}
+
+function cacheSize(id: number): number {
+  return ebooks.value.find((item) => item.id === id)?.fileSizeBytes ?? 0;
+}
+
+async function openClearCache() {
+  const ids = await listCachedPdfIds().catch(() => [] as number[]);
+  cacheCount.value = ids.length;
+  cacheEntries.value = ids.map((id) => ({
+    id,
+    title: cacheTitle(id),
+    size: cacheSize(id),
+  }));
+  selectedCacheIds.value = ids.slice();
+  if (!ids.length) return;
+  clearCacheOpen.value = true;
+}
+
+function toggleCacheId(id: number) {
+  if (selectedCacheIds.value.includes(id)) {
+    selectedCacheIds.value = selectedCacheIds.value.filter((item) => item !== id);
+    return;
+  }
+  selectedCacheIds.value = [...selectedCacheIds.value, id];
+}
+
+function toggleSelectAllCache() {
+  if (allCacheSelected.value) {
+    selectedCacheIds.value = [];
+    return;
+  }
+  selectedCacheIds.value = cacheEntries.value.map((item) => item.id);
+}
+
+async function confirmClearCache() {
+  const ids =
+    cacheEntries.value.length > 1 ? selectedCacheIds.value : cacheEntries.value.map((item) => item.id);
+  if (!ids.length) return;
+  clearingCache.value = true;
+  error.value = null;
+  try {
+    for (const id of ids) discardLiveIfEbook(id);
+    await removeCachedPdfs(ids);
+    await refreshCacheCount();
+    clearCacheOpen.value = false;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to clear cache";
+  } finally {
+    clearingCache.value = false;
+  }
+}
 onMounted(async () => {
   await bootstrap();
   if (!getToken() || !isAuthenticated.value) {
     await router.replace({ name: "login" });
     return;
   }
-  await loadLibrary();
+  await Promise.all([loadLibrary(), refreshCacheCount()]);
 });
 </script>
 
@@ -122,11 +200,21 @@ onMounted(async () => {
   <div class="mx-auto min-h-screen max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
     <AppNav />
 
-    <header class="max-w-xl">
-      <h1 class="text-3xl font-semibold tracking-tight text-[#1c1917] sm:text-4xl">Library</h1>
-      <p class="mt-2 text-sm leading-relaxed text-[#6b6560] sm:text-base">
-        A quiet place for PDFs. Upload a book and continue from the last page you read.
-      </p>
+    <header class="flex max-w-xl flex-col gap-4 sm:max-w-none sm:flex-row sm:items-end sm:justify-between">
+      <div class="max-w-xl">
+        <h1 class="text-3xl font-semibold tracking-tight text-[#1c1917] sm:text-4xl">Library</h1>
+        <p class="mt-2 text-sm leading-relaxed text-[#6b6560] sm:text-base">
+          A quiet place for PDFs. Upload a book and continue from the last page you read.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="shrink-0 self-start rounded-xl border border-[#e6e1d8] px-4 py-2 text-sm text-[#6b6560] transition hover:border-[#d6d3d1] hover:text-[#1c1917] disabled:opacity-40 sm:self-auto"
+        :disabled="cacheCount <= 0"
+        @click="openClearCache"
+      >
+        {{ cacheCount > 0 ? `Clear cache (${cacheCount})` : "Clear cache" }}
+      </button>
     </header>
 
     <section class="mt-8 rounded-2xl border border-dashed border-[#ddd6cb] bg-white/70 p-5 sm:p-6">
@@ -259,6 +347,82 @@ onMounted(async () => {
             @click="confirmDelete"
           >
             {{ busyId === deleteTarget.id ? "Deleting…" : "Delete" }}
+          </button>
+        </div>
+      </div>
+    </div>
+    <div
+      v-if="clearCacheOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1917]/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      @click.self="clearCacheOpen = false"
+    >
+      <div class="w-full max-w-md rounded-2xl border border-[#ece7de] bg-white p-6 shadow-xl">
+        <h3 class="text-xl font-semibold text-[#1c1917]">Clear offline cache?</h3>
+        <p class="mt-2 text-sm leading-relaxed text-[#6b6560]">
+          This removes PDFs saved on this device. Books in your library stay. The next open will download again.
+        </p>
+
+        <label
+          v-if="cacheEntries.length > 1"
+          class="mt-4 flex cursor-pointer items-center gap-2 text-sm text-[#44403c]"
+        >
+          <input
+            type="checkbox"
+            class="h-4 w-4 accent-[#1c1917]"
+            :checked="allCacheSelected"
+            @change="toggleSelectAllCache"
+          />
+          Select all
+        </label>
+
+        <ul
+          v-if="cacheEntries.length"
+          class="mt-3 max-h-64 space-y-2 overflow-auto"
+          :class="cacheEntries.length > 1 ? '' : 'mt-4'"
+        >
+          <li v-for="entry in cacheEntries" :key="entry.id">
+            <label
+              class="flex cursor-pointer items-start gap-3 rounded-xl border border-[#ece7de] bg-[#faf8f4] px-3 py-2.5"
+            >
+              <input
+                v-if="cacheEntries.length > 1"
+                type="checkbox"
+                class="mt-1 h-4 w-4 shrink-0 accent-[#1c1917]"
+                :checked="selectedCacheIds.includes(entry.id)"
+                @change="toggleCacheId(entry.id)"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-medium text-[#1c1917]">{{ entry.title }}</span>
+                <span v-if="entry.size" class="text-xs text-[#8a8174]">{{ formatBytes(entry.size) }}</span>
+              </span>
+            </label>
+          </li>
+        </ul>
+
+        <div class="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            class="rounded-xl border border-[#e6e1d8] px-4 py-2 text-sm text-[#6b6560]"
+            :disabled="clearingCache"
+            @click="clearCacheOpen = false"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="rounded-xl bg-[#1c1917] px-4 py-2 text-sm font-semibold text-[#f7f4ee] disabled:opacity-60"
+            :disabled="clearingCache || (cacheEntries.length > 1 && selectedCacheCount === 0)"
+            @click="confirmClearCache"
+          >
+            {{
+              clearingCache
+                ? "Clearing…"
+                : cacheEntries.length > 1
+                  ? `Clear selected (${selectedCacheCount})`
+                  : "Clear cache"
+            }}
           </button>
         </div>
       </div>
