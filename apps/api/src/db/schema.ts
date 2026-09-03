@@ -97,6 +97,7 @@ export const ebooks = pgTable("ebooks", {
   originalFilename: text("original_filename").notNull(),
   storageKey: text("storage_key").notNull(),
   mimeType: varchar("mime_type", { length: 128 }).notNull().default("application/pdf"),
+  kind: varchar("kind", { length: 16 }).notNull().default("pdf"),
   fileSizeBytes: integer("file_size_bytes").notNull().default(0),
   pageCount: integer("page_count").notNull().default(0),
   currentPage: integer("current_page").notNull().default(1),
@@ -107,8 +108,25 @@ export const ebooks = pgTable("ebooks", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const ebookImages = pgTable(
+  "ebook_images",
+  {
+    id: serial("id").primaryKey(),
+    ebookId: integer("ebook_id")
+      .notNull()
+      .references(() => ebooks.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").notNull(),
+    storageKey: text("storage_key").notNull(),
+    originalFilename: text("original_filename").notNull(),
+    mimeType: varchar("mime_type", { length: 128 }).notNull(),
+    fileSizeBytes: integer("file_size_bytes").notNull().default(0),
+  },
+  (table) => [unique("ebook_images_ebook_sort_unique").on(table.ebookId, table.sortOrder)],
+);
+
 export type User = typeof users.$inferSelect;
 export type TrackedGame = typeof trackedGames.$inferSelect;
 export type Achievement = typeof achievements.$inferSelect;
 export type UserAchievement = typeof userAchievements.$inferSelect;
 export type Ebook = typeof ebooks.$inferSelect;
+export type EbookImage = typeof ebookImages.$inferSelect;

@@ -1,7 +1,7 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
-import { ebooks } from "../db/schema";
+import { ebookImages, ebooks } from "../db/schema";
 import { env } from "../env";
 import { authPlugin, requireUser } from "../plugins/auth";
 import {
@@ -9,7 +9,10 @@ import {
   assembleUploadChunks,
   deleteTmpUpload,
   deleteUploadFile,
+  deleteUploadTree,
   fileStartsWithPdf,
+  makeAlbumImageKey,
+  makeAlbumStorageKey,
   makePdfStorageKey,
   MAX_CHUNK_BYTES,
   readUploadMeta,
@@ -18,6 +21,9 @@ import {
   writeUploadMeta,
 } from "../services/ebook-storage";
 
+const MAX_ALBUM_IMAGES = 100;
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
 function isPdfFile(file: File): boolean {
   const name = file.name.toLowerCase();
   const type = (file.type || "").toLowerCase();
@@ -25,8 +31,43 @@ function isPdfFile(file: File): boolean {
 }
 
 function titleFromFilename(filename: string): string {
-  const base = filename.replace(/\.pdf$/i, "").trim();
-  return base || "Untitled PDF";
+  const base = filename.replace(/\.(pdf|jpe?g|png|webp|gif)$/i, "").trim();
+  return base || "Untitled";
+}
+
+function sniffImage(bytes: Uint8Array): { mime: string; ext: string } | null {
+  const name = filename.toLowerCase();
+  const type = declaredType.toLowerCase();
+  const jpeg =
+    bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const png =
+    bytes.length >= 4 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47;
+  const gif =
+    bytes.length >= 4 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38;
+  const webp =
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50;
+
+  if (jpeg) return { mime: "image/jpeg", ext: "jpg" };
+  if (png) return { mime: "image/png", ext: "png" };
+  if (gif) return { mime: "image/gif", ext: "gif" };
+  if (webp) return { mime: "image/webp", ext: "webp" };
+  return null;
 }
 
 function clampPage(page: number, pageCount: number): number {
@@ -48,6 +89,7 @@ function toEbookDto(row: typeof ebooks.$inferSelect) {
     title: row.title,
     originalFilename: row.originalFilename,
     mimeType: row.mimeType,
+    kind: row.kind === "album" ? "album" : "pdf",
     fileSizeBytes: row.fileSizeBytes,
     pageCount: row.pageCount,
     currentPage: row.currentPage,
@@ -70,7 +112,11 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
     }
     if (error instanceof Error && error.message === "INVALID_FILE") {
       set.status = 400;
-      return { error: "Only PDF files are allowed" };
+      return { error: "Only PDF and image files are allowed" };
+    }
+    if (error instanceof Error && error.message === "INVALID_ALBUM") {
+      set.status = 400;
+      return { error: "Invalid image album" };
     }
     if (error instanceof Error && error.message === "FILE_TOO_LARGE") {
       set.status = 413;
@@ -98,6 +144,242 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         summary: "List uploaded ebooks",
         security: [{ bearerAuth: [] }],
       },
+    },
+  )
+  .post(
+    "/albums",
+    async ({ user, body, set }) => {
+      const current = requireUser(user);
+      const imageCount = Math.floor(body.imageCount);
+      if (!Number.isFinite(imageCount) || imageCount < 1 || imageCount > MAX_ALBUM_IMAGES) {
+        throw new Error("INVALID_ALBUM");
+      }
+
+      const title =
+        typeof body.title === "string" && body.title.trim()
+          ? body.title.trim()
+          : "Image album";
+      const storageKey = makeAlbumStorageKey(current.id);
+
+      const [row] = await db
+        .insert(ebooks)
+        .values({
+          userId: current.id,
+          title,
+          originalFilename: title,
+          storageKey,
+          mimeType: "image/album",
+          kind: "album",
+          fileSizeBytes: 0,
+          pageCount: 0,
+        })
+        .returning();
+
+      set.status = 201;
+      return { ebook: toEbookDto(row), imageCount };
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Create an image album",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Object({
+        imageCount: t.Number({ minimum: 1, maximum: MAX_ALBUM_IMAGES }),
+        title: t.Optional(t.String({ maxLength: 512 })),
+      }),
+    },
+  )
+  .put(
+    "/albums/:id/images",
+    async ({ user, params, query, body }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      const index = Number(query.index);
+      if (!Number.isFinite(id) || !Number.isFinite(index) || index < 0 || index >= MAX_ALBUM_IMAGES) {
+        throw new Error("INVALID_ALBUM");
+      }
+
+      const [row] = await db
+        .select()
+        .from(ebooks)
+        .where(and(eq(ebooks.id, id), eq(ebooks.userId, current.id)))
+        .limit(1);
+      if (!row) throw new Error("NOT_FOUND");
+      if (row.kind !== "album") throw new Error("INVALID_ALBUM");
+
+      const file = body.file;
+      if (!(file instanceof File)) throw new Error("INVALID_FILE");
+      if (file.size > MAX_IMAGE_BYTES) throw new Error("FILE_TOO_LARGE");
+      if (row.fileSizeBytes + file.size > env.MAX_UPLOAD_BYTES) throw new Error("FILE_TOO_LARGE");
+
+      const [existing] = await db
+        .select({ id: ebookImages.id })
+        .from(ebookImages)
+        .where(and(eq(ebookImages.ebookId, row.id), eq(ebookImages.sortOrder, index)))
+        .limit(1);
+      if (existing) throw new Error("INVALID_ALBUM");
+
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const sniffed = sniffImage(bytes);
+      if (!sniffed) throw new Error("INVALID_FILE");
+
+      const storageKey = makeAlbumImageKey(row.storageKey, index, sniffed.ext);
+      await writeUploadFile(storageKey, bytes);
+
+      try {
+        await db.insert(ebookImages).values({
+          ebookId: row.id,
+          sortOrder: index,
+          storageKey,
+          originalFilename: file.name || `image-${index + 1}.${sniffed.ext}`,
+          mimeType: sniffed.mime,
+          fileSizeBytes: file.size,
+        });
+      } catch (error) {
+        await deleteUploadFile(storageKey).catch(() => undefined);
+        throw error;
+      }
+
+      const [{ n }] = await db
+        .select({ n: count() })
+        .from(ebookImages)
+        .where(eq(ebookImages.ebookId, row.id));
+
+      const [updated] = await db
+        .update(ebooks)
+        .set({
+          pageCount: Number(n) || 0,
+          fileSizeBytes: row.fileSizeBytes + file.size,
+          lastReadAt: new Date(),
+        })
+        .where(eq(ebooks.id, row.id))
+        .returning();
+
+      return { ebook: toEbookDto(updated) };
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Add an image to an album",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        id: t.String(),
+      }),
+      query: t.Object({
+        index: t.Numeric(),
+      }),
+      body: t.Object({
+        file: t.File({
+          type: [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+            "image/jpg",
+            "application/octet-stream",
+          ],
+          maxSize: "20m",
+        }),
+      }),
+    },
+  )
+  .get(
+    "/:id/images",
+    async ({ user, params }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
+
+      const [row] = await db
+        .select()
+        .from(ebooks)
+        .where(and(eq(ebooks.id, id), eq(ebooks.userId, current.id)))
+        .limit(1);
+      if (!row) throw new Error("NOT_FOUND");
+      if (row.kind !== "album") throw new Error("INVALID_ALBUM");
+
+      const images = await db
+        .select()
+        .from(ebookImages)
+        .where(eq(ebookImages.ebookId, row.id))
+        .orderBy(asc(ebookImages.sortOrder));
+
+      return {
+        images: images.map((image) => ({
+          id: image.id,
+          sortOrder: image.sortOrder,
+          originalFilename: image.originalFilename,
+          mimeType: image.mimeType,
+          fileSizeBytes: image.fileSizeBytes,
+        })),
+      };
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "List images in an album",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        id: t.String(),
+      }),
+    },
+  )
+  .get(
+    "/:id/images/:imageId/file",
+    async ({ user, params, set, request }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      const imageId = Number(params.imageId);
+      if (!Number.isFinite(id) || !Number.isFinite(imageId)) throw new Error("NOT_FOUND");
+
+      const [row] = await db
+        .select()
+        .from(ebooks)
+        .where(and(eq(ebooks.id, id), eq(ebooks.userId, current.id)))
+        .limit(1);
+      if (!row) throw new Error("NOT_FOUND");
+
+      const [image] = await db
+        .select()
+        .from(ebookImages)
+        .where(and(eq(ebookImages.id, imageId), eq(ebookImages.ebookId, row.id)))
+        .limit(1);
+      if (!image) throw new Error("NOT_FOUND");
+
+      const path = absolutePathForKey(image.storageKey);
+      const file = Bun.file(path);
+      if (!(await file.exists())) {
+        set.status = 404;
+        return { error: "File missing on disk" };
+      }
+
+      const etag = `"${image.storageKey}:${image.fileSizeBytes}"`;
+      if (request.headers.get("if-none-match") === etag) {
+        return new Response(null, { status: 304, headers: { ETag: etag } });
+      }
+
+      return new Response(file, {
+        headers: {
+          "Content-Type": image.mimeType,
+          "Content-Length": String(file.size),
+          "Cache-Control": "private, max-age=31536000, immutable",
+          ETag: etag,
+        },
+      });
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Download an album image",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        id: t.String(),
+        imageId: t.String(),
+      }),
     },
   )
   .post(
@@ -130,6 +412,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
             originalFilename: file.name || "book.pdf",
             storageKey,
             mimeType: "application/pdf",
+            kind: "pdf",
             fileSizeBytes: file.size,
           })
           .returning();
@@ -276,6 +559,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
             originalFilename: meta.originalFilename || "book.pdf",
             storageKey,
             mimeType: "application/pdf",
+            kind: "pdf",
             fileSizeBytes: meta.fileSizeBytes,
           })
           .returning();
@@ -339,6 +623,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         .where(and(eq(ebooks.id, id), eq(ebooks.userId, current.id)))
         .limit(1);
       if (!row) throw new Error("NOT_FOUND");
+      if (row.kind === "album") throw new Error("INVALID_ALBUM");
 
       const path = absolutePathForKey(row.storageKey);
       const file = Bun.file(path);
@@ -480,7 +765,11 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       if (!row) throw new Error("NOT_FOUND");
 
       await db.delete(ebooks).where(eq(ebooks.id, row.id));
-      await deleteUploadFile(row.storageKey);
+      if (row.kind === "album") {
+        await deleteUploadTree(row.storageKey);
+      } else {
+        await deleteUploadFile(row.storageKey);
+      }
 
       set.status = 204;
       return;

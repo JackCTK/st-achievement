@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { api, MAX_EBOOK_BYTES, type Ebook } from "../api/client";
+import { api, MAX_ALBUM_IMAGES, MAX_EBOOK_BYTES, MAX_IMAGE_BYTES, type Ebook } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
@@ -19,6 +19,7 @@ const uploading = ref(false);
 const uploadPercent = ref(0);
 const uploadError = ref<string | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
+const covers = ref<Record<number, string>>({});
 const titleInput = ref("");
 const busyId = ref<number | null>(null);
 const deleteTarget = ref<Ebook | null>(null);
@@ -38,6 +39,51 @@ const selectedCacheCount = computed(() => selectedCacheIds.value.length);
 const allCacheSelected = computed(
   () => cacheEntries.value.length > 0 && selectedCacheIds.value.length === cacheEntries.value.length,
 );
+
+function isPdfFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+}
+
+function isImageFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return (
+    type.startsWith("image/") ||
+    name.endsWith(".jpg") ||
+    name.endsWith(".jpeg") ||
+    name.endsWith(".png") ||
+    name.endsWith(".webp") ||
+    name.endsWith(".gif")
+  );
+}
+
+function isAlbum(ebook: Ebook): boolean {
+  return ebook.kind === "album";
+}
+
+function revokeCovers() {
+  for (const url of Object.values(covers.value)) {
+    URL.revokeObjectURL(url);
+  }
+  covers.value = {};
+}
+
+async function loadAlbumCover(ebook: Ebook) {
+  if (!isAlbum(ebook) || covers.value[ebook.id]) return;
+  try {
+    const { images } = await api.listEbookImages(ebook.id);
+    const first = images[0];
+    if (!first) return;
+    const res = await fetch(`/api/ebooks/${ebook.id}/images/${first.id}/file`, {
+      headers: api.ebookFileHeaders(),
+    });
+    if (!res.ok) return;
+    const url = URL.createObjectURL(await res.blob());
+    covers.value = { ...covers.value, [ebook.id]: url };
+  } catch {
+    // Cover is optional.
+  }
+}
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -62,7 +108,10 @@ async function loadLibrary() {
   error.value = null;
   try {
     const data = await api.listEbooks();
+    revokeCovers();
     ebooks.value = data.ebooks;
+    void Promise.all(data.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
+    void Promise.all(data.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to load ebooks";
   } finally {
@@ -72,18 +121,24 @@ async function loadLibrary() {
 
 async function onFileChange(event: Event) {
   const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
+  const files = [...(input.files ?? [])];
   uploadError.value = null;
-  if (!file) return;
+  if (!files.length) return;
 
-  if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
-    uploadError.value = "Only PDF files are allowed.";
+  const pdfs = files.filter(isPdfFile);
+  const images = files.filter(isImageFile);
+  if (pdfs.length && images.length) {
+    uploadError.value = "Choose either one PDF or one or more images.";
     input.value = "";
     return;
   }
-
-  if (file.size > MAX_EBOOK_BYTES) {
-    uploadError.value = "File exceeds maximum upload size (200 MB).";
+  if (pdfs.length > 1) {
+    uploadError.value = "Upload one PDF at a time.";
+    input.value = "";
+    return;
+  }
+  if (!pdfs.length && !images.length) {
+    uploadError.value = "Only PDF, JPG, PNG, WEBP, and GIF files are allowed.";
     input.value = "";
     return;
   }
@@ -91,9 +146,29 @@ async function onFileChange(event: Event) {
   uploading.value = true;
   uploadPercent.value = 0;
   try {
-    const { ebook } = await api.uploadEbook(file, titleInput.value || undefined, (percent) => {
-      uploadPercent.value = percent;
-    });
+    let ebook: Ebook;
+    if (pdfs.length === 1) {
+      const file = pdfs[0];
+      if (file.size > MAX_EBOOK_BYTES) {
+        throw new Error("File exceeds maximum upload size (200 MB).");
+      }
+      ({ ebook } = await api.uploadEbook(file, titleInput.value || undefined, (percent) => {
+        uploadPercent.value = percent;
+      }));
+    } else {
+      if (images.length > MAX_ALBUM_IMAGES) {
+        throw new Error(`Albums can have at most ${MAX_ALBUM_IMAGES} images.`);
+      }
+      if (images.some((file) => file.size > MAX_IMAGE_BYTES)) {
+        throw new Error("Each image must be 20 MB or smaller.");
+      }
+      const sorted = [...images].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+      );
+      ({ ebook } = await api.uploadAlbum(sorted, titleInput.value || undefined, (percent) => {
+        uploadPercent.value = percent;
+      }));
+    }
     ebooks.value = [ebook, ...ebooks.value.filter((item) => item.id !== ebook.id)];
     titleInput.value = "";
     await router.push({ name: "ebook-reader", params: { id: String(ebook.id) } });
@@ -117,6 +192,12 @@ async function confirmDelete() {
   error.value = null;
   try {
     await api.deleteEbook(target.id);
+    if (covers.value[target.id]) {
+      URL.revokeObjectURL(covers.value[target.id]);
+      const next = { ...covers.value };
+      delete next[target.id];
+      covers.value = next;
+    }
     ebooks.value = ebooks.value.filter((item) => item.id !== target.id);
     deleteTarget.value = null;
     await refreshCacheCount();
@@ -194,6 +275,10 @@ onMounted(async () => {
   }
   await Promise.all([loadLibrary(), refreshCacheCount()]);
 });
+
+onUnmounted(() => {
+  revokeCovers();
+});
 </script>
 
 <template>
@@ -204,7 +289,7 @@ onMounted(async () => {
       <div class="max-w-xl">
         <h1 class="text-3xl font-semibold tracking-tight text-[#1c1917] sm:text-4xl">Library</h1>
         <p class="mt-2 text-sm leading-relaxed text-[#6b6560] sm:text-base">
-          A quiet place for PDFs. Upload a book and continue from the last page you read.
+          A quiet place for PDFs and image albums. Upload a book or photos and continue from the last page you read.
         </p>
       </div>
       <button
@@ -219,7 +304,9 @@ onMounted(async () => {
 
     <section class="mt-8 rounded-2xl border border-dashed border-[#ddd6cb] bg-white/70 p-5 sm:p-6">
       <h2 class="text-base font-semibold text-[#1c1917]">Add a PDF</h2>
-      <p class="mt-1 text-sm text-[#6b6560]">Up to 200 MB. Large files upload in the background in chunks.</p>
+      <p class="mt-1 text-sm text-[#6b6560]">
+        PDF up to 200 MB, or multiple JPG / PNG / WEBP / GIF as one album (100 images, 20 MB each).
+      </p>
 
       <label class="mt-5 block text-sm font-medium text-[#44403c]">
         Title
@@ -236,7 +323,8 @@ onMounted(async () => {
         <input
           ref="fileInput"
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+          multiple
           class="hidden"
           @change="onFileChange"
         />
@@ -246,7 +334,7 @@ onMounted(async () => {
           :disabled="uploading"
           @click="fileInput?.click()"
         >
-          {{ uploading ? `Uploading… ${uploadPercent}%` : "Choose PDF" }}
+          {{ uploading ? `Uploading… ${uploadPercent}%` : "Choose PDF or images" }}
         </button>
       </div>
       <p v-if="uploadError" class="mt-3 text-sm text-[#b45309]">{{ uploadError }}</p>
@@ -267,12 +355,21 @@ onMounted(async () => {
         <div class="flex gap-4">
           <button
             type="button"
-            class="flex h-20 w-14 shrink-0 items-end justify-start rounded-lg px-2 py-2 text-left shadow-inner sm:h-24 sm:w-16"
+            class="relative flex h-20 w-14 shrink-0 items-end justify-start overflow-hidden rounded-lg px-2 py-2 text-left shadow-inner sm:h-24 sm:w-16"
             :style="{ background: coverTone(ebook.id) }"
             :aria-label="`Open ${ebook.title}`"
             @click="openReader(ebook)"
           >
-            <span class="line-clamp-3 text-[10px] font-semibold leading-tight text-[#1c1917]/80">
+            <img
+              v-if="covers[ebook.id]"
+              :src="covers[ebook.id]"
+              alt=""
+              class="absolute inset-0 h-full w-full object-cover"
+            />
+            <span
+              class="relative line-clamp-3 text-[10px] font-semibold leading-tight text-[#1c1917]/80"
+              :class="covers[ebook.id] ? 'text-white drop-shadow' : ''"
+            >
               {{ ebook.title }}
             </span>
           </button>
@@ -283,8 +380,16 @@ onMounted(async () => {
                 {{ ebook.title }}
               </p>
               <p class="mt-1 text-sm text-[#6b6560]">
-                <span v-if="ebook.pageCount">Page {{ ebook.currentPage }} of {{ ebook.pageCount }}</span>
-                <span v-else>Page {{ ebook.currentPage }}</span>
+                <template v-if="isAlbum(ebook)">
+                  <span v-if="ebook.pageCount">
+                    Image {{ ebook.currentPage }} of {{ ebook.pageCount }}
+                  </span>
+                  <span v-else>Image album</span>
+                </template>
+                <template v-else>
+                  <span v-if="ebook.pageCount">Page {{ ebook.currentPage }} of {{ ebook.pageCount }}</span>
+                  <span v-else>Page {{ ebook.currentPage }}</span>
+                </template>
                 · {{ formatBytes(ebook.fileSizeBytes) }}
                 · {{ formatLastPlayed(ebook.lastReadAt) }}
               </p>

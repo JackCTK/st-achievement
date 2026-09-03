@@ -72,7 +72,7 @@ onMounted(async () => {
           E-book Reader
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[#6b6560]">
-          A calm library for PDFs. Upload a book and pick up exactly where you left off.
+        A calm library for PDFs and photo albums. Upload a book or images and pick up exactly where you left off.
         </p>
         <span class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#1c1917]">
           Open library

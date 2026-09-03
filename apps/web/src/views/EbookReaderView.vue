@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import * as pdfjs from "pdfjs-dist";
-import { api, type Ebook } from "../api/client";
+import { api, type Ebook, type EbookImage } from "../api/client";
 import { getToken } from "../auth/token";
 import { fillCacheFromNetwork, FULL_CACHE_MAX_BYTES, readCachedPdfBlob } from "../lib/pdf-cache";
 import { parkLiveSession, takeLiveSession } from "../lib/pdf-session";
@@ -34,6 +34,12 @@ const pageInput = ref("1");
 const zoom = ref(1);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const canvasWrapRef = ref<HTMLDivElement | null>(null);
+const albumImages = ref<EbookImage[]>([]);
+const albumBlobs = ref<Record<number, string>>({});
+const isAlbum = computed(() => ebook.value?.kind === "album");
+
+let albumObserver: IntersectionObserver | null = null;
+let albumObserveTimer: ReturnType<typeof setTimeout> | null = null;
 
 let blobUrl: string | null = null;
 let progressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -127,6 +133,23 @@ function revokeBlob() {
   }
 }
 
+function revokeAlbumBlobs() {
+  for (const url of Object.values(albumBlobs.value)) {
+    URL.revokeObjectURL(url);
+  }
+  albumBlobs.value = {};
+  albumImages.value = [];
+}
+
+function disconnectAlbumObserver() {
+  albumObserver?.disconnect();
+  albumObserver = null;
+  if (albumObserveTimer) {
+    clearTimeout(albumObserveTimer);
+    albumObserveTimer = null;
+  }
+}
+
 function releaseCurrentToSession() {
   if (openTask) {
     void openTask.destroy().catch(() => undefined);
@@ -179,6 +202,7 @@ function pageWidth(): number {
 }
 
 function scheduleFitRender() {
+  if (isAlbum.value) return;
   if (resizeTimer) clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     if (!pdfDoc) return;
@@ -352,11 +376,96 @@ async function renderPage(pageNum: number) {
   }
 }
 
+async function loadAlbumBlob(image: EbookImage) {
+  if (albumBlobs.value[image.id]) return;
+  const res = await fetch(`/api/ebooks/${ebookId.value}/images/${image.id}/file`, {
+    headers: api.ebookFileHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to load image");
+  const url = URL.createObjectURL(await res.blob());
+  albumBlobs.value = { ...albumBlobs.value, [image.id]: url };
+}
+
+async function ensureAlbumRange(page: number) {
+  const images = albumImages.value;
+  const offsets = [0, 1, -1, 2, -2];
+  for (const offset of offsets) {
+    const image = images[page - 1 + offset];
+    if (!image) continue;
+    try {
+      await loadAlbumBlob(image);
+    } catch {
+      // Keep showing neighbors even if one image fails.
+    }
+  }
+}
+
+function scrollToAlbumPage(page: number, smooth = true) {
+  const node = document.getElementById(`album-page-${page}`);
+  node?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+}
+
+function bindAlbumObserver() {
+  disconnectAlbumObserver();
+  const root = canvasWrapRef.value;
+  if (!root || typeof IntersectionObserver === "undefined") return;
+  albumObserver = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (!visible) return;
+      const page = Number((visible.target as HTMLElement).dataset.page);
+      if (!Number.isFinite(page) || page === currentPage.value) return;
+      if (albumObserveTimer) clearTimeout(albumObserveTimer);
+      albumObserveTimer = setTimeout(() => {
+        currentPage.value = page;
+        pageInput.value = String(page);
+        scheduleProgressSave(page, pageCount.value);
+        void ensureAlbumRange(page);
+      }, 120);
+    },
+    { root, threshold: [0.35, 0.55, 0.75] },
+  );
+  for (const node of root.querySelectorAll("[data-album-page]")) {
+    albumObserver.observe(node);
+  }
+}
+
+async function loadAlbum(meta: Ebook) {
+  disconnectAlbumObserver();
+  revokeAlbumBlobs();
+  const { images } = await api.listEbookImages(meta.id);
+  albumImages.value = images;
+  pageCount.value = images.length;
+  loadFromCache.value = false;
+  loadPercent.value = 100;
+  const startPage = Math.min(Math.max(1, meta.currentPage || 1), images.length || 1);
+  currentPage.value = startPage;
+  pageInput.value = String(startPage);
+  loading.value = false;
+  await nextTick();
+  bindAlbumObserver();
+  await ensureAlbumRange(startPage);
+  await nextTick();
+  scrollToAlbumPage(startPage, false);
+  if (meta.pageCount !== images.length || meta.currentPage !== startPage) {
+    scheduleProgressSave(startPage, images.length);
+  }
+}
+
 async function goToPage(page: number) {
   const total = pageCount.value;
   const next = Math.min(Math.max(1, Math.floor(page)), total || 1);
   currentPage.value = next;
   pageInput.value = String(next);
+  if (isAlbum.value) {
+    await ensureAlbumRange(next);
+    await nextTick();
+    scrollToAlbumPage(next);
+    scheduleProgressSave(next, total);
+    return;
+  }
   cancelPrefetch();
   await nextTick();
   await renderPage(next);
@@ -454,6 +563,8 @@ async function loadReader() {
   error.value = null;
   cancelPrefetch();
   clearPageBitmaps();
+  disconnectAlbumObserver();
+  revokeAlbumBlobs();
   releaseCurrentToSession();
 
   try {
@@ -462,12 +573,21 @@ async function loadReader() {
       throw new Error("Invalid ebook id");
     }
 
-    const metaPromise = api.getEbook(id);
     const parked = takeLiveSession(id);
+    const { ebook: meta } = await api.getEbook(id);
+    ebook.value = meta;
+
+    if (meta.kind === "album") {
+      if (parked) {
+        parked.doc.cleanup().catch(() => undefined);
+        parked.doc.destroy().catch(() => undefined);
+        if (parked.blobUrl) URL.revokeObjectURL(parked.blobUrl);
+      }
+      await loadAlbum(meta);
+      return;
+    }
 
     if (parked) {
-      const { ebook: meta } = await metaPromise;
-      ebook.value = meta;
       if (parked.fileSizeBytes === meta.fileSizeBytes) {
         pdfDoc = parked.doc;
         blobUrl = parked.blobUrl;
@@ -504,8 +624,7 @@ async function loadReader() {
     });
     openTask = networkTask;
 
-    const [{ ebook: meta }, cached] = await Promise.all([metaPromise, cachePromise]);
-    ebook.value = meta;
+    const cached = await cachePromise;
 
     let loadingTask = networkTask;
     let openedFromCache = false;
@@ -561,7 +680,7 @@ async function loadReader() {
       err instanceof Error &&
       (err.name === "AbortException" || err.name === "RenderingCancelledException");
     if (!cancelled) {
-      error.value = err instanceof Error ? err.message : "Failed to open PDF";
+      error.value = err instanceof Error ? err.message : "Failed to open file";
     }
   } finally {
     loading.value = false;
@@ -569,13 +688,18 @@ async function loadReader() {
 }
 
 watch(zoom, () => {
+  if (isAlbum.value) return;
   cancelPrefetch();
   clearPageBitmaps();
   void renderPage(currentPage.value);
 });
 
-watch(immersive, (on) => {
+watch(immersive, async (on) => {
   document.body.style.overflow = on ? "hidden" : "";
+  if (!isAlbum.value) return;
+  await nextTick();
+  bindAlbumObserver();
+  scrollToAlbumPage(currentPage.value, false);
 });
 
 watch(ebookId, async (id) => {
@@ -612,6 +736,8 @@ onUnmounted(() => {
   cancelPrefetch();
   renderTask?.cancel();
   clearPageBitmaps();
+  disconnectAlbumObserver();
+  revokeAlbumBlobs();
   releaseCurrentToSession();
 });
 </script>
@@ -642,7 +768,9 @@ onUnmounted(() => {
             {{ ebook?.title || "Reading…" }}
           </h1>
           <p class="mt-1 text-sm text-[#6b6560]">
-            <span v-if="pageCount">Page {{ currentPage }} of {{ pageCount }}</span>
+            <span v-if="pageCount">
+              {{ isAlbum ? "Image" : "Page" }} {{ currentPage }} of {{ pageCount }}
+            </span>
             <span v-else>Loading pages…</span>
             <span> · double-click left or right to turn pages</span>
           </p>
@@ -681,6 +809,7 @@ onUnmounted(() => {
             Next
           </button>
           <select
+            v-if="!isAlbum"
             v-model.number="zoom"
             class="rounded-xl border border-[#e6e1d8] bg-white px-3 py-2 text-sm text-[#1c1917]"
             aria-label="Zoom"
@@ -738,6 +867,7 @@ onUnmounted(() => {
         Next
       </button>
       <select
+        v-if="!isAlbum"
         v-model.number="zoom"
         class="hidden rounded-xl border border-[#e6e1d8] bg-white/90 px-2 py-2 text-sm text-[#1c1917] sm:block"
         aria-label="Zoom"
@@ -752,7 +882,8 @@ onUnmounted(() => {
     </header>
 
     <p v-if="loading" class="px-4 text-[#6b6560]" :class="immersive ? 'pt-16' : ''">
-      <span v-if="loadFromCache">Opening cached PDF…</span>
+      <span v-if="isAlbum">Opening album…</span>
+      <span v-else-if="loadFromCache">Opening cached PDF…</span>
       <span v-else-if="loadPercent != null">Opening PDF… {{ loadPercent }}%</span>
       <span v-else>Opening PDF…</span>
     </p>
@@ -771,7 +902,28 @@ onUnmounted(() => {
       @click="onPageClick"
       @dblclick.prevent="onPageDblClick"
     >
-      <canvas ref="canvasRef" class="block h-auto w-full max-w-none select-none" />
+      <template v-if="isAlbum">
+        <div
+          v-for="(image, index) in albumImages"
+          :id="`album-page-${index + 1}`"
+          :key="image.id"
+          :data-page="index + 1"
+          data-album-page
+          class="w-full bg-[#fffdf8]"
+        >
+          <img
+            v-if="albumBlobs[image.id]"
+            :src="albumBlobs[image.id]"
+            :alt="image.originalFilename"
+            class="block h-auto w-full max-w-none select-none"
+            draggable="false"
+          />
+          <div v-else class="flex min-h-[40vh] items-center justify-center text-sm text-[#8a8174]">
+            Loading image {{ index + 1 }}…
+          </div>
+        </div>
+      </template>
+      <canvas v-else ref="canvasRef" class="block h-auto w-full max-w-none select-none" />
       <p
         v-if="rendering"
         class="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs text-[#8a8174]"

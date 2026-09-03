@@ -49,14 +49,41 @@ export function makePdfStorageKey(userId: number): string {
   return `${userId}/${crypto.randomUUID()}.pdf`;
 }
 
+export function makeAlbumStorageKey(userId: number): string {
+  return `${userId}/albums/${crypto.randomUUID()}`;
+}
+
+export function makeAlbumImageKey(albumKey: string, index: number, ext: string): string {
+  const safeExt = ext.replace(/[^a-z0-9]/gi, "").toLowerCase() || "img";
+  return `${albumKey}/${String(index).padStart(4, "0")}.${safeExt}`;
+}
+
 export async function writeUploadFile(storageKey: string, data: Uint8Array): Promise<void> {
   const full = await ensureUploadDir(storageKey);
   await Bun.write(full, data);
 }
 
 export async function deleteUploadFile(storageKey: string): Promise<void> {
+  const full = absolutePathForKey(storageKey);
   try {
-    await unlink(absolutePathForKey(storageKey));
+    await unlink(full);
+  } catch (error) {
+    const code =
+      typeof error === "object" && error && "code" in error
+        ? String((error as { code: unknown }).code)
+        : "";
+    if (code === "ENOENT") return;
+    if (code === "EISDIR" || code === "EPERM") {
+      await rm(full, { recursive: true, force: true });
+      return;
+    }
+    throw error;
+  }
+}
+
+export async function deleteUploadTree(storageKey: string): Promise<void> {
+  try {
+    await rm(absolutePathForKey(storageKey), { recursive: true, force: true });
   } catch (error) {
     const code =
       typeof error === "object" && error && "code" in error

@@ -91,12 +91,21 @@ export type Ebook = {
   title: string;
   originalFilename: string;
   mimeType: string;
+  kind: "pdf" | "album";
   fileSizeBytes: number;
   pageCount: number;
   currentPage: number;
   percentComplete: number;
   lastReadAt: string | null;
   createdAt: string;
+};
+
+export type EbookImage = {
+  id: number;
+  sortOrder: number;
+  originalFilename: string;
+  mimeType: string;
+  fileSizeBytes: number;
 };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -134,6 +143,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const MAX_EBOOK_BYTES = 200 * 1024 * 1024;
+export const MAX_ALBUM_IMAGES = 100;
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const EBOOK_CHUNK_BYTES = 32 * 1024 * 1024;
 
 export const api = {
@@ -187,6 +198,57 @@ export const api = {
     request<{ game: TrackedGame }>(`/games/${appId}/sync`, { method: "POST" }),
   listEbooks: () => request<{ ebooks: Ebook[] }>("/ebooks"),
   getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
+  listEbookImages: (id: number) => request<{ images: EbookImage[] }>(`/ebooks/${id}/images`),
+  uploadAlbum: async (
+    files: File[],
+    title?: string,
+    onProgress?: (percent: number) => void,
+  ) => {
+    if (!files.length) {
+      throw new ApiError(400, "Select at least one image");
+    }
+    if (files.length > MAX_ALBUM_IMAGES) {
+      throw new ApiError(400, `Albums can have at most ${MAX_ALBUM_IMAGES} images`);
+    }
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    if (total > MAX_EBOOK_BYTES) {
+      throw new ApiError(413, "Album exceeds maximum upload size");
+    }
+    for (const file of files) {
+      if (file.size > MAX_IMAGE_BYTES) {
+        throw new ApiError(413, "Each image must be 20 MB or smaller");
+      }
+    }
+
+    const report = (percent: number) => onProgress?.(Math.min(100, Math.max(0, percent)));
+    report(0);
+    const { ebook } = await request<{ ebook: Ebook }>("/ebooks/albums", {
+      method: "POST",
+      body: JSON.stringify({
+        imageCount: files.length,
+        ...(title?.trim() ? { title: title.trim() } : {}),
+      }),
+    });
+
+    try {
+      for (let index = 0; index < files.length; index++) {
+        const form = new FormData();
+        form.append("file", files[index]);
+        await request<{ ebook: Ebook }>(`/ebooks/albums/${ebook.id}/images?index=${index}`, {
+          method: "PUT",
+          body: form,
+        });
+        report(Math.round(((index + 1) / files.length) * 100));
+      }
+    } catch (error) {
+      await request<void>(`/ebooks/${ebook.id}`, { method: "DELETE" }).catch(() => undefined);
+      throw error;
+    }
+
+    const latest = await request<{ ebook: Ebook }>(`/ebooks/${ebook.id}`);
+    report(100);
+    return latest;
+  },
   uploadEbook: async (
     file: File,
     title?: string,
