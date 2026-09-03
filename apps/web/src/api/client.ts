@@ -1,4 +1,6 @@
 import { clearToken, getToken } from "../auth/token";
+import { removeCachedPdf } from "../lib/pdf-cache";
+import { discardLiveIfEbook } from "../lib/pdf-session";
 
 export class ApiError extends Error {
   status: number;
@@ -248,23 +250,15 @@ export const api = {
         ...(typeof pageCount === "number" ? { pageCount } : {}),
       }),
     }),
-  deleteEbook: (id: number) => request<void>(`/ebooks/${id}`, { method: "DELETE" }),
-  fetchEbookFile: async (id: number): Promise<Blob> => {
-    const headers = new Headers();
+  deleteEbook: async (id: number) => {
+    await request<void>(`/ebooks/${id}`, { method: "DELETE" });
+    discardLiveIfEbook(id);
+    await removeCachedPdf(id).catch(() => undefined);
+  },
+  ebookFileHeaders: () => {
+    const headers: Record<string, string> = {};
     const token = getToken();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-    const res = await fetch(`/api/ebooks/${id}/file`, { headers });
-    if (res.status === 401) clearToken();
-    if (!res.ok) {
-      let message = res.statusText;
-      try {
-        const data = (await res.json()) as { error?: string };
-        if (data.error) message = data.error;
-      } catch {
-        // ignore
-      }
-      throw new ApiError(res.status, message);
-    }
-    return res.blob();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return headers;
   },
 };

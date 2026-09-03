@@ -4,6 +4,8 @@ import { useRoute, useRouter } from "vue-router";
 import * as pdfjs from "pdfjs-dist";
 import { api, type Ebook } from "../api/client";
 import { getToken } from "../auth/token";
+import { fillCacheFromNetwork, FULL_CACHE_MAX_BYTES, readCachedPdfBlob } from "../lib/pdf-cache";
+import { parkLiveSession, takeLiveSession } from "../lib/pdf-session";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 
@@ -17,6 +19,8 @@ const { bootstrap, isAuthenticated } = useAuth();
 const ebookId = computed(() => Number(route.params.id));
 const ebook = ref<Ebook | null>(null);
 const loading = ref(true);
+const loadPercent = ref<number | null>(null);
+const loadFromCache = ref(false);
 const error = ref<string | null>(null);
 const rendering = ref(false);
 const immersive = ref(false);
@@ -37,17 +41,112 @@ let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 let chromeTimer: ReturnType<typeof setTimeout> | null = null;
 let renderTask: pdfjs.RenderTask | null = null;
 let resizeObserver: ResizeObserver | null = null;
-let swipeConsumed = false;
-let touchStartX = 0;
-let touchStartY = 0;
-let touchStartScrollLeft = 0;
-let trackingTouch = false;
+let lastTapAt = 0;
+let lastTapX = 0;
+let lastTapY = 0;
+let chromeClickTimer: ReturnType<typeof setTimeout> | null = null;
+let prefetchToken = 0;
+let prefetchRenderTask: pdfjs.RenderTask | null = null;
+let openTask: ReturnType<typeof pdfjs.getDocument> | null = null;
+
+type PageBitmap = {
+  page: number;
+  zoom: number;
+  layoutWidth: number;
+  cssW: number;
+  cssH: number;
+  bitmap: ImageBitmap;
+};
+
+const pageBitmaps = new Map<number, PageBitmap>();
+
+function cacheMatch(page: number): PageBitmap | null {
+  const hit = pageBitmaps.get(page);
+  if (!hit) return null;
+  if (hit.zoom !== zoom.value) return null;
+  if (Math.abs(hit.layoutWidth - pageWidth()) > 2) return null;
+  return hit;
+}
+
+function clearPageBitmaps() {
+  for (const item of pageBitmaps.values()) {
+    item.bitmap.close();
+  }
+  pageBitmaps.clear();
+}
+
+function pruneBitmaps(around: number) {
+  for (const [page, item] of pageBitmaps) {
+    if (Math.abs(page - around) > 3) {
+      item.bitmap.close();
+      pageBitmaps.delete(page);
+    }
+  }
+}
+
+function blitBitmap(canvas: HTMLCanvasElement, hit: PageBitmap) {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  canvas.width = hit.bitmap.width;
+  canvas.height = hit.bitmap.height;
+  canvas.style.width = `${hit.cssW}px`;
+  canvas.style.removeProperty("height");
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(hit.bitmap, 0, 0);
+}
+
+async function storeCanvasBitmap(
+  pageNum: number,
+  canvas: HTMLCanvasElement,
+  layoutWidth: number,
+  cssW: number,
+  cssH: number,
+) {
+  if (typeof createImageBitmap !== "function") return;
+  try {
+    const bitmap = await createImageBitmap(canvas);
+    const prev = pageBitmaps.get(pageNum);
+    prev?.bitmap.close();
+    pageBitmaps.set(pageNum, {
+      page: pageNum,
+      zoom: zoom.value,
+      layoutWidth,
+      cssW,
+      cssH,
+      bitmap,
+    });
+  } catch {
+    // Bitmap snapshot is optional.
+  }
+}
 
 function revokeBlob() {
   if (blobUrl) {
     URL.revokeObjectURL(blobUrl);
     blobUrl = null;
   }
+}
+
+function releaseCurrentToSession() {
+  if (openTask) {
+    void openTask.destroy().catch(() => undefined);
+    openTask = null;
+  }
+  if (pdfDoc && ebook.value) {
+    parkLiveSession({
+      id: ebook.value.id,
+      fileSizeBytes: ebook.value.fileSizeBytes,
+      doc: pdfDoc,
+      blobUrl,
+    });
+    pdfDoc = null;
+    blobUrl = null;
+    return;
+  }
+  revokeBlob();
+  pdfDoc?.cleanup().catch(() => undefined);
+  pdfDoc?.destroy().catch(() => undefined);
+  pdfDoc = null;
 }
 
 async function saveProgress(page: number, total: number) {
@@ -74,19 +173,19 @@ function scheduleProgressSave(page: number, total: number) {
 function pageWidth(): number {
   const wrap = canvasWrapRef.value;
   if (!wrap || wrap.clientWidth <= 0) {
-    return Math.max(280, window.innerWidth - 32);
+    return Math.max(280, window.innerWidth);
   }
-  const styles = getComputedStyle(wrap);
-  const pad =
-    (Number.parseFloat(styles.paddingLeft) || 0) +
-    (Number.parseFloat(styles.paddingRight) || 0);
-  return Math.max(120, wrap.clientWidth - pad);
+  return Math.max(120, wrap.clientWidth);
 }
 
 function scheduleFitRender() {
   if (resizeTimer) clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     if (!pdfDoc) return;
+    if (!cacheMatch(currentPage.value)) {
+      cancelPrefetch();
+      clearPageBitmaps();
+    }
     void renderPage(currentPage.value);
   }, 150);
 }
@@ -135,10 +234,81 @@ async function exitImmersive() {
   scheduleFitRender();
 }
 
+async function renderPageToBitmap(pageNum: number, token: number): Promise<void> {
+  const doc = pdfDoc;
+  if (!doc || token !== prefetchToken) return;
+  if (cacheMatch(pageNum)) return;
+
+  const layoutWidth = pageWidth();
+  const page = await doc.getPage(pageNum);
+  if (token !== prefetchToken) return;
+
+  const unscaled = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: (layoutWidth / unscaled.width) * zoom.value });
+  const outputScale = window.devicePixelRatio || 1;
+  const cssW = Math.floor(viewport.width);
+  const cssH = Math.floor(viewport.height);
+
+  const offscreen = document.createElement("canvas");
+  offscreen.width = Math.floor(viewport.width * outputScale);
+  offscreen.height = Math.floor(viewport.height * outputScale);
+  const context = offscreen.getContext("2d");
+  if (!context) return;
+
+  const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
+  prefetchRenderTask = page.render({
+    canvasContext: context,
+    viewport,
+    transform,
+    canvas: offscreen,
+  });
+  try {
+    await prefetchRenderTask.promise;
+  } finally {
+    prefetchRenderTask = null;
+  }
+  if (token !== prefetchToken) return;
+  await storeCanvasBitmap(pageNum, offscreen, layoutWidth, cssW, cssH);
+}
+
+function cancelPrefetch() {
+  prefetchToken += 1;
+  prefetchRenderTask?.cancel();
+  prefetchRenderTask = null;
+}
+
+function queuePrefetch(around: number) {
+  const token = ++prefetchToken;
+  const total = pageCount.value;
+  const offsets = [1, -1, 2, -2];
+  void (async () => {
+    for (const offset of offsets) {
+      if (token !== prefetchToken) return;
+      const pageNum = around + offset;
+      if (pageNum < 1 || pageNum > total) continue;
+      if (cacheMatch(pageNum)) continue;
+      try {
+        await renderPageToBitmap(pageNum, token);
+      } catch (err) {
+        if (err instanceof Error && err.name === "RenderingCancelledException") return;
+      }
+    }
+    if (token === prefetchToken) pruneBitmaps(around);
+  })();
+}
+
 async function renderPage(pageNum: number) {
   const doc = pdfDoc;
   const canvas = canvasRef.value;
   if (!doc || !canvas) return;
+
+  const hit = cacheMatch(pageNum);
+  if (hit) {
+    blitBitmap(canvas, hit);
+    rendering.value = false;
+    queuePrefetch(pageNum);
+    return;
+  }
 
   rendering.value = true;
   try {
@@ -147,17 +317,19 @@ async function renderPage(pageNum: number) {
       renderTask = null;
     }
 
+    const layoutWidth = pageWidth();
     const page = await doc.getPage(pageNum);
     const unscaled = page.getViewport({ scale: 1 });
-    const fitScale = pageWidth() / unscaled.width;
-    const viewport = page.getViewport({ scale: fitScale * zoom.value });
+    const viewport = page.getViewport({ scale: (layoutWidth / unscaled.width) * zoom.value });
     const context = canvas.getContext("2d");
     if (!context) return;
 
     const outputScale = window.devicePixelRatio || 1;
+    const cssW = Math.floor(viewport.width);
+    const cssH = Math.floor(viewport.height);
     canvas.width = Math.floor(viewport.width * outputScale);
     canvas.height = Math.floor(viewport.height * outputScale);
-    canvas.style.width = `${Math.floor(viewport.width)}px`;
+    canvas.style.width = `${cssW}px`;
     canvas.style.removeProperty("height");
 
     const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
@@ -169,6 +341,9 @@ async function renderPage(pageNum: number) {
     });
     await renderTask.promise;
     renderTask = null;
+    if (currentPage.value !== pageNum) return;
+    await storeCanvasBitmap(pageNum, canvas, layoutWidth, cssW, cssH);
+    queuePrefetch(pageNum);
   } catch (err) {
     if (err instanceof Error && err.name === "RenderingCancelledException") return;
     error.value = err instanceof Error ? err.message : "Failed to render page";
@@ -182,6 +357,7 @@ async function goToPage(page: number) {
   const next = Math.min(Math.max(1, Math.floor(page)), total || 1);
   currentPage.value = next;
   pageInput.value = String(next);
+  cancelPrefetch();
   await nextTick();
   await renderPage(next);
   scheduleProgressSave(next, total);
@@ -206,69 +382,48 @@ function onPageInputSubmit() {
   void goToPage(n);
 }
 
-function onTouchStart(event: TouchEvent) {
-  if (event.touches.length !== 1) {
-    trackingTouch = false;
-    return;
+function clearChromeClickTimer() {
+  if (chromeClickTimer) {
+    clearTimeout(chromeClickTimer);
+    chromeClickTimer = null;
   }
-  const wrap = canvasWrapRef.value;
-  trackingTouch = true;
-  touchStartX = event.touches[0].clientX;
-  touchStartY = event.touches[0].clientY;
-  touchStartScrollLeft = wrap?.scrollLeft ?? 0;
-}
-
-function onTouchEnd(event: TouchEvent) {
-  if (!trackingTouch) return;
-  trackingTouch = false;
-  const touch = event.changedTouches[0];
-  if (!touch) return;
-
-  const dx = touch.clientX - touchStartX;
-  const dy = touch.clientY - touchStartY;
-  const wrap = canvasWrapRef.value;
-  const threshold = Math.max(48, Math.min(88, window.innerWidth * 0.14));
-
-  if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.15) return;
-
-  if (wrap && zoom.value > 1) {
-    const atLeft = wrap.scrollLeft <= 2;
-    const atRight = wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2;
-    const panned = Math.abs(wrap.scrollLeft - touchStartScrollLeft) > 8;
-    if (panned) return;
-    if (dx < 0 && !atRight) return;
-    if (dx > 0 && !atLeft) return;
-  }
-
-  swipeConsumed = true;
-  if (dx < 0) nextPage();
-  else prevPage();
-  if (immersive.value) revealChrome();
 }
 
 function onPageClick(event: MouseEvent) {
-  if (swipeConsumed) {
-    swipeConsumed = false;
-    return;
-  }
   const target = event.target as HTMLElement | null;
   if (target?.closest("button, a, input, select, form")) return;
 
   const wrap = event.currentTarget as HTMLElement;
   const rect = wrap.getBoundingClientRect();
-  const x = (event.clientX - rect.left) / rect.width;
+  const x = event.clientX;
+  const y = event.clientY;
+  const now = Date.now();
+  const isDouble =
+    now - lastTapAt < 320 && Math.hypot(x - lastTapX, y - lastTapY) < 28;
 
-  if (x < 0.28) {
-    prevPage();
+  lastTapAt = now;
+  lastTapX = x;
+  lastTapY = y;
+
+  if (isDouble) {
+    clearChromeClickTimer();
+    lastTapAt = 0;
+    if ((x - rect.left) / rect.width < 0.5) prevPage();
+    else nextPage();
     if (immersive.value) revealChrome();
     return;
   }
-  if (x > 0.72) {
-    nextPage();
-    if (immersive.value) revealChrome();
-    return;
-  }
-  if (immersive.value) toggleChrome();
+
+  if (!immersive.value) return;
+  clearChromeClickTimer();
+  chromeClickTimer = setTimeout(() => {
+    chromeClickTimer = null;
+    toggleChrome();
+  }, 320);
+}
+
+function onPageDblClick(event: MouseEvent) {
+  event.preventDefault();
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -294,10 +449,12 @@ function onKeydown(event: KeyboardEvent) {
 
 async function loadReader() {
   loading.value = true;
+  loadPercent.value = null;
+  loadFromCache.value = false;
   error.value = null;
-  revokeBlob();
-  pdfDoc?.cleanup().catch(() => undefined);
-  pdfDoc = null;
+  cancelPrefetch();
+  clearPageBitmaps();
+  releaseCurrentToSession();
 
   try {
     const id = ebookId.value;
@@ -305,17 +462,81 @@ async function loadReader() {
       throw new Error("Invalid ebook id");
     }
 
-    const [{ ebook: meta }, blob] = await Promise.all([
-      api.getEbook(id),
-      api.fetchEbookFile(id),
-    ]);
+    const metaPromise = api.getEbook(id);
+    const parked = takeLiveSession(id);
+
+    if (parked) {
+      const { ebook: meta } = await metaPromise;
+      ebook.value = meta;
+      if (parked.fileSizeBytes === meta.fileSizeBytes) {
+        pdfDoc = parked.doc;
+        blobUrl = parked.blobUrl;
+        loadFromCache.value = true;
+        loadPercent.value = 100;
+        pageCount.value = parked.doc.numPages;
+        const startPage = Math.min(
+          Math.max(1, meta.currentPage || 1),
+          parked.doc.numPages || 1,
+        );
+        currentPage.value = startPage;
+        pageInput.value = String(startPage);
+        loading.value = false;
+        await nextTick();
+        await renderPage(startPage);
+        if (meta.pageCount !== parked.doc.numPages || meta.currentPage !== startPage) {
+          scheduleProgressSave(startPage, parked.doc.numPages);
+        }
+        return;
+      }
+      parked.doc.cleanup().catch(() => undefined);
+      parked.doc.destroy().catch(() => undefined);
+      if (parked.blobUrl) URL.revokeObjectURL(parked.blobUrl);
+    }
+
+    const cachePromise = readCachedPdfBlob(id);
+    const networkTask = pdfjs.getDocument({
+      url: `/api/ebooks/${id}/file`,
+      httpHeaders: api.ebookFileHeaders(),
+      disableRange: false,
+      disableStream: false,
+      disableAutoFetch: true,
+      rangeChunkSize: 512 * 1024,
+    });
+    openTask = networkTask;
+
+    const [{ ebook: meta }, cached] = await Promise.all([metaPromise, cachePromise]);
     ebook.value = meta;
 
-    blobUrl = URL.createObjectURL(blob);
-    const loadingTask = pdfjs.getDocument({ url: blobUrl });
+    let loadingTask = networkTask;
+    let openedFromCache = false;
+    if (cached && cached.size === meta.fileSizeBytes) {
+      openedFromCache = true;
+      loadFromCache.value = true;
+      loadPercent.value = 100;
+      void networkTask.destroy().catch(() => undefined);
+      blobUrl = URL.createObjectURL(cached.blob);
+      loadingTask = pdfjs.getDocument({
+        url: blobUrl,
+        disableRange: false,
+        disableStream: false,
+        disableAutoFetch: true,
+        rangeChunkSize: 512 * 1024,
+      });
+      openTask = loadingTask;
+    } else if (meta.fileSizeBytes > 0) {
+      loadingTask.onProgress = (progress) => {
+        const total = progress.total || meta.fileSizeBytes;
+        if (total > 0) {
+          loadPercent.value = Math.min(99, Math.round((progress.loaded / total) * 100));
+        }
+      };
+    }
+
     const doc = await loadingTask.promise;
+    openTask = null;
     pdfDoc = doc;
     pageCount.value = doc.numPages;
+    loadPercent.value = 100;
 
     const startPage = Math.min(
       Math.max(1, meta.currentPage || 1),
@@ -328,17 +549,28 @@ async function loadReader() {
     await nextTick();
     await renderPage(startPage);
 
+    if (!openedFromCache && meta.fileSizeBytes > 0 && meta.fileSizeBytes <= FULL_CACHE_MAX_BYTES) {
+      void fillCacheFromNetwork(id, meta.fileSizeBytes);
+    }
+
     if (meta.pageCount !== doc.numPages || meta.currentPage !== startPage) {
       scheduleProgressSave(startPage, doc.numPages);
     }
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to open PDF";
+    const cancelled =
+      err instanceof Error &&
+      (err.name === "AbortException" || err.name === "RenderingCancelledException");
+    if (!cancelled) {
+      error.value = err instanceof Error ? err.message : "Failed to open PDF";
+    }
   } finally {
     loading.value = false;
   }
 }
 
 watch(zoom, () => {
+  cancelPrefetch();
+  clearPageBitmaps();
   void renderPage(currentPage.value);
 });
 
@@ -376,10 +608,11 @@ onUnmounted(() => {
   if (resizeTimer) clearTimeout(resizeTimer);
   if (progressTimer) clearTimeout(progressTimer);
   clearChromeTimer();
+  clearChromeClickTimer();
+  cancelPrefetch();
   renderTask?.cancel();
-  revokeBlob();
-  pdfDoc?.cleanup().catch(() => undefined);
-  pdfDoc = null;
+  clearPageBitmaps();
+  releaseCurrentToSession();
 });
 </script>
 
@@ -388,22 +621,22 @@ onUnmounted(() => {
     :class="
       immersive
         ? 'fixed inset-0 z-50 flex h-dvh flex-col bg-[#f3f0ea]'
-        : 'mx-auto min-h-screen max-w-5xl px-4 pb-12 sm:px-6 sm:pb-16'
+        : 'mx-auto min-h-screen max-w-5xl px-0 pb-12 sm:px-6 sm:pb-16'
     "
   >
     <template v-if="!immersive">
-      <div class="pt-6 sm:pt-10">
+      <div class="px-4 pt-6 sm:px-0 sm:pt-10">
         <AppNav />
       </div>
 
       <RouterLink
         :to="{ name: 'ebooks' }"
-        class="inline-flex text-sm text-[#6b6560] transition hover:text-[#1c1917]"
+        class="ml-4 inline-flex text-sm text-[#6b6560] transition hover:text-[#1c1917] sm:ml-0"
       >
         ← Library
       </RouterLink>
 
-      <header class="mt-5 mb-5 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+      <header class="mt-5 mb-5 flex flex-col gap-4 px-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between sm:px-0">
         <div class="min-w-0">
           <h1 class="truncate text-2xl font-semibold tracking-tight text-[#1c1917] sm:text-3xl">
             {{ ebook?.title || "Reading…" }}
@@ -411,7 +644,7 @@ onUnmounted(() => {
           <p class="mt-1 text-sm text-[#6b6560]">
             <span v-if="pageCount">Page {{ currentPage }} of {{ pageCount }}</span>
             <span v-else>Loading pages…</span>
-            <span class="hidden sm:inline"> · swipe or tap the sides to turn pages</span>
+            <span> · double-click left or right to turn pages</span>
           </p>
         </div>
 
@@ -485,7 +718,7 @@ onUnmounted(() => {
         <p class="truncate text-sm font-semibold text-[#1c1917]">{{ ebook?.title || "Reading…" }}</p>
         <p class="text-xs text-[#6b6560]">
           <span v-if="pageCount">{{ currentPage }} / {{ pageCount }}</span>
-          · tap center for controls
+          · double-click left / right to turn pages
         </p>
       </div>
       <button
@@ -518,25 +751,33 @@ onUnmounted(() => {
       </select>
     </header>
 
-    <p v-if="loading" class="px-4 text-[#6b6560]" :class="immersive ? 'pt-16' : ''">Opening PDF…</p>
+    <p v-if="loading" class="px-4 text-[#6b6560]" :class="immersive ? 'pt-16' : ''">
+      <span v-if="loadFromCache">Opening cached PDF…</span>
+      <span v-else-if="loadPercent != null">Opening PDF… {{ loadPercent }}%</span>
+      <span v-else>Opening PDF…</span>
+    </p>
     <p v-else-if="error" class="px-4 text-[#b45309]" :class="immersive ? 'pt-16' : ''">{{ error }}</p>
 
     <div
       v-show="!loading && !error"
       ref="canvasWrapRef"
-      class="overflow-auto overscroll-contain"
+      class="relative overflow-auto overscroll-contain select-none"
       :class="
         immersive
-          ? 'min-h-0 flex-1 bg-[#fffdf8] px-2 py-[max(0.5rem,env(safe-area-inset-top))] sm:px-4'
-          : 'rounded-2xl border border-[#ece7de] bg-[#fffdf8] p-3 shadow-[0_16px_40px_rgba(28,25,23,0.06)] sm:p-6'
+          ? 'min-h-0 flex-1 bg-[#fffdf8]'
+          : 'rounded-none border-y border-[#ece7de] bg-[#fffdf8] sm:rounded-2xl sm:border sm:shadow-[0_16px_40px_rgba(28,25,23,0.06)]'
       "
-      :style="{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'pan-y' }"
-      @touchstart.passive="onTouchStart"
-      @touchend="onTouchEnd"
+      :style="{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'manipulation' }"
       @click="onPageClick"
+      @dblclick.prevent="onPageDblClick"
     >
-      <canvas ref="canvasRef" class="mx-auto block h-auto select-none" />
-      <p v-if="rendering" class="mt-3 text-center text-xs text-[#8a8174]">Rendering…</p>
+      <canvas ref="canvasRef" class="block h-auto w-full max-w-none select-none" />
+      <p
+        v-if="rendering"
+        class="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs text-[#8a8174]"
+      >
+        Rendering…
+      </p>
     </div>
   </div>
 </template>

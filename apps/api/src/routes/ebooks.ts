@@ -328,7 +328,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
   )
   .get(
     "/:id/file",
-    async ({ user, params, set }) => {
+    async ({ user, params, set, request }) => {
       const current = requireUser(user);
       const id = Number(params.id);
       if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
@@ -347,11 +347,62 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         return { error: "File missing on disk" };
       }
 
+      const size = file.size;
+      const etag = `"${row.storageKey}:${row.fileSizeBytes}"`;
+      const ifNoneMatch = request.headers.get("if-none-match");
+      const rangeHeader = request.headers.get("range");
+
+      const baseHeaders: Record<string, string> = {
+        "Content-Type": row.mimeType || "application/pdf",
+        "Content-Disposition": `inline; filename="${encodeURIComponent(row.originalFilename)}"`,
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "Accept-Ranges": "bytes",
+        ETag: etag,
+      };
+
+      if (!rangeHeader && ifNoneMatch === etag) {
+        return new Response(null, { status: 304, headers: { ETag: etag, "Accept-Ranges": "bytes" } });
+      }
+
+      if (rangeHeader) {
+        const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+        if (!match) {
+          set.status = 416;
+          return new Response(null, {
+            status: 416,
+            headers: { ...baseHeaders, "Content-Range": `bytes */${size}` },
+          });
+        }
+        const start = match[1] ? Number(match[1]) : 0;
+        const end = match[2] ? Number(match[2]) : size - 1;
+        if (
+          !Number.isFinite(start) ||
+          !Number.isFinite(end) ||
+          start < 0 ||
+          end < start ||
+          start >= size
+        ) {
+          set.status = 416;
+          return new Response(null, {
+            status: 416,
+            headers: { ...baseHeaders, "Content-Range": `bytes */${size}` },
+          });
+        }
+        const safeEnd = Math.min(end, size - 1);
+        return new Response(file.slice(start, safeEnd + 1), {
+          status: 206,
+          headers: {
+            ...baseHeaders,
+            "Content-Range": `bytes ${start}-${safeEnd}/${size}`,
+            "Content-Length": String(safeEnd - start + 1),
+          },
+        });
+      }
+
       return new Response(file, {
         headers: {
-          "Content-Type": row.mimeType || "application/pdf",
-          "Content-Disposition": `inline; filename="${encodeURIComponent(row.originalFilename)}"`,
-          "Cache-Control": "private, no-store",
+          ...baseHeaders,
+          "Content-Length": String(size),
         },
       });
     },
