@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Syne", "Avenir Next", sans-serif;
-  --font-body: "IBM Plex Sans", "Segoe UI", sans-serif;
-  --font-ebook: "DM Sans", "Segoe UI", sans-serif;
+  --font-display: "Syne", "Sarabun", "Avenir Next", sans-serif;
+  --font-body: "IBM Plex Sans", "Sarabun", "Segoe UI", sans-serif;
+  --font-ebook: "DM Sans", "Sarabun", "Segoe UI", sans-serif;
   --color-ink: #0b0f0c;
   --color-panel: #121a14;
   --color-line: #243028;
@@ -11,6 +11,15 @@
   --color-foam: #e8f2ea;
   --color-signal: #7dff9a;
   --color-ember: #ffb347;
+}
+
+:root,
+html {
+  --p-font-family: var(--font-body);
+}
+
+html[data-theme="ebook"] {
+  --p-font-family: var(--font-ebook);
 }
 
 @layer base {
