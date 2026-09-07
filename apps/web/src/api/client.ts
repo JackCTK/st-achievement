@@ -69,6 +69,7 @@ export type AchievementItem = {
   globalPercent: number | null;
   unlocked: boolean;
   unlockTime: string | null;
+  manualOverride: boolean;
   icon: string;
 };
 
@@ -83,6 +84,19 @@ export type AchievementFilters = {
   status?: "locked" | "unlocked";
   rare?: boolean;
   hidden?: boolean;
+};
+
+export type AchievementPatch = {
+  apiName: string;
+  displayName?: string;
+  description?: string;
+  followSteam?: boolean;
+  resetUnlockedIcon?: boolean;
+  resetLockedIcon?: boolean;
+};
+
+export type AchievementPatchResponse = {
+  achievement: AchievementItem;
 };
 
 export type Ebook = {
@@ -145,6 +159,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const MAX_EBOOK_BYTES = 300 * 1024 * 1024;
 export const MAX_ALBUM_IMAGES = 100;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+export const MAX_ACHIEVEMENT_ICON_BYTES = 2 * 1024 * 1024;
 const EBOOK_CHUNK_BYTES = 32 * 1024 * 1024;
 
 export const api = {
@@ -196,6 +211,26 @@ export const api = {
   },
   syncGame: (appId: number) =>
     request<{ game: TrackedGame }>(`/games/${appId}/sync`, { method: "POST" }),
+  patchAchievement: (appId: number, patch: AchievementPatch) =>
+    request<AchievementPatchResponse>(`/games/${appId}/achievements`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  uploadAchievementIcon: (
+    appId: number,
+    apiName: string,
+    kind: "unlocked" | "locked",
+    file: File,
+  ) => {
+    const form = new FormData();
+    form.append("apiName", apiName);
+    form.append("kind", kind);
+    form.append("file", file);
+    return request<AchievementPatchResponse>(`/games/${appId}/achievements/icon`, {
+      method: "POST",
+      body: form,
+    });
+  },
   listEbooks: () => request<{ ebooks: Ebook[] }>("/ebooks"),
   getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
   listEbookImages: (id: number) => request<{ images: EbookImage[] }>(`/ebooks/${id}/images`),

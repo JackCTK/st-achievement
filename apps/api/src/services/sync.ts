@@ -9,6 +9,32 @@ import {
   getSchemaForGame,
 } from "./steam";
 
+export async function computeAchievementProgress(userId: number, appId: number) {
+  const rows = await db
+    .select({ unlocked: userAchievements.unlocked })
+    .from(userAchievements)
+    .where(and(eq(userAchievements.userId, userId), eq(userAchievements.appId, appId)));
+
+  const total = rows.length;
+  const unlocked = rows.filter((row) => row.unlocked).length;
+  const completionPercent = total > 0 ? ((unlocked / total) * 100).toFixed(2) : "0";
+  return { total, unlocked, completionPercent };
+}
+
+export async function refreshTrackedGameProgress(userId: number, appId: number) {
+  const progress = await computeAchievementProgress(userId, appId);
+  const [game] = await db
+    .update(trackedGames)
+    .set({
+      achievementsUnlocked: progress.unlocked,
+      achievementsTotal: progress.total,
+      completionPercent: progress.completionPercent,
+    })
+    .where(and(eq(trackedGames.userId, userId), eq(trackedGames.appId, appId)))
+    .returning();
+  return game ?? null;
+}
+
 export async function syncGameForUser(userId: number, appId: number) {
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) {
@@ -86,6 +112,7 @@ export async function syncGameForUser(userId: number, appId: number) {
         apiName: item.apiName,
         unlocked: progress?.unlocked ?? false,
         unlockTime: progress?.unlockTime ?? null,
+        manualOverride: false,
       })
       .onConflictDoUpdate({
         target: [
@@ -100,8 +127,11 @@ export async function syncGameForUser(userId: number, appId: number) {
       });
   }
 
-  const unlocked = playerAchievements.filter((a) => a.unlocked).length;
-  const total = schema.length || playerAchievements.length;
+  const progress = await computeAchievementProgress(userId, appId);
+  const total = progress.total || schema.length || playerAchievements.length;
+  const unlocked = progress.total
+    ? progress.unlocked
+    : playerAchievements.filter((a) => a.unlocked).length;
   const completion = total > 0 ? ((unlocked / total) * 100).toFixed(2) : "0";
   const name = details?.name ?? owned?.name ?? `App ${appId}`;
   const headerImage =

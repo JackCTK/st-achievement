@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import {
   api,
   type AchievementItem,
+  type AchievementPatch,
   type TrackedGame,
 } from "../api/client";
 
@@ -110,8 +111,8 @@ export const useGamesStore = defineStore("games", () => {
     return game;
   }
 
-  async function ensureAchievements(appId: number) {
-    if (achievementsByAppId.value[appId]) {
+  async function ensureAchievements(appId: number, options: { force?: boolean } = {}) {
+    if (achievementsByAppId.value[appId] && !options.force) {
       return achievementsByAppId.value[appId]!;
     }
     const data = await api.getAchievements(appId);
@@ -159,6 +160,34 @@ export const useGamesStore = defineStore("games", () => {
     achievementsByAppId.value = rest;
     await ensureAchievements(appId);
     return game;
+  }
+
+  async function applyAchievement(appId: number, achievement: AchievementItem) {
+    const list = achievementsByAppId.value[appId];
+    if (!list) return;
+    achievementsByAppId.value = {
+      ...achievementsByAppId.value,
+      [appId]: list.map((item) =>
+        item.apiName === achievement.apiName ? { ...item, ...achievement } : item,
+      ),
+    };
+  }
+
+  async function patchAchievement(appId: number, patch: AchievementPatch) {
+    const data = await api.patchAchievement(appId, patch);
+    await applyAchievement(appId, data.achievement);
+    return data;
+  }
+
+  async function uploadAchievementIcon(
+    appId: number,
+    apiName: string,
+    kind: "unlocked" | "locked",
+    file: File,
+  ) {
+    const data = await api.uploadAchievementIcon(appId, apiName, kind, file);
+    await applyAchievement(appId, data.achievement);
+    return data;
   }
 
   async function addGame(appId: number) {
@@ -209,6 +238,8 @@ export const useGamesStore = defineStore("games", () => {
     ensureAchievements,
     getFilteredAchievements,
     syncGame,
+    patchAchievement,
+    uploadAchievementIcon,
     addGame,
     removeGame,
     $reset,

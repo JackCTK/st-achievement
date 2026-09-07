@@ -58,7 +58,8 @@ html[data-theme="ebook"] {
   .p-password,
   .p-select,
   .p-inputtext,
-  .p-inputnumber {
+  .p-inputnumber,
+  .p-textarea {
     width: 100%;
   }
 
@@ -69,7 +70,8 @@ html[data-theme="ebook"] {
   button,
   a,
   input,
-  select {
+  select,
+  textarea {
     touch-action: manipulation;
   }
 }

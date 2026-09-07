@@ -189,14 +189,25 @@ onMounted(async () => {
             <span v-if="rareOnly"> · rare ≤ {{ rareThreshold }}%</span>
           </p>
         </div>
-        <Button
-          type="button"
-          class="w-full sm:w-auto"
-          icon="pi pi-sync"
-          :label="syncing ? 'Syncing…' : 'Sync from Steam'"
-          :loading="syncing"
-          @click="sync"
-        />
+        <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button
+            type="button"
+            class="w-full sm:w-auto"
+            severity="secondary"
+            outlined
+            icon="pi pi-pencil"
+            label="Edit achievements"
+            @click="router.push({ name: 'game-achievements-edit', params: { appId: game.appId } })"
+          />
+          <Button
+            type="button"
+            class="w-full sm:w-auto"
+            icon="pi pi-sync"
+            :label="syncing ? 'Syncing…' : 'Sync from Steam'"
+            :loading="syncing"
+            @click="sync"
+          />
+        </div>
       </div>
 
       <Message v-if="error" class="mt-4" severity="error" size="small">{{ error }}</Message>
@@ -248,7 +259,6 @@ onMounted(async () => {
             :src="item.icon || (item.unlocked ? item.iconUrl : item.iconGrayUrl)"
             :alt="item.displayName"
             class="h-12 w-12 shrink-0 rounded-lg object-cover sm:h-14 sm:w-14"
-            :class="item.unlocked ? '' : 'grayscale'"
           />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-start justify-between gap-2">
@@ -274,6 +284,7 @@ onMounted(async () => {
             <p class="mt-2 text-xs text-[color:var(--color-mist)]">
               Global {{ formatGlobal(item.globalPercent) }}
               <span v-if="item.hidden"> · Hidden</span>
+              <span v-if="item.manualOverride"> · Edited locally</span>
               <span v-if="item.unlocked && formatUnlockTime(item.unlockTime)">
                 · Unlocked {{ formatUnlockTime(item.unlockTime) }}
               </span>

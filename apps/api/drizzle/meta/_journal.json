@@ -29,6 +29,20 @@
       "when": 1788400000000,
       "tag": "0003_ebook_albums",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1788752400000,
+      "tag": "0004_manual_achievement_override",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1788753000000,
+      "tag": "0005_achievement_custom_metadata",
+      "breakpoints": true
     }
   ]
 }

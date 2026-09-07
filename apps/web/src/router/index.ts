@@ -4,6 +4,7 @@ import { useAuth } from "../composables/useAuth";
 import EbookLibraryView from "../views/EbookLibraryView.vue";
 import EbookReaderView from "../views/EbookReaderView.vue";
 import GameDetailView from "../views/GameDetailView.vue";
+import AchievementEditView from "../views/AchievementEditView.vue";
 import GamesListView from "../views/GamesListView.vue";
 import HomeView from "../views/HomeView.vue";
 import LinkSteamView from "../views/LinkSteamView.vue";
@@ -62,6 +63,12 @@ export const router = createRouter({
       path: "/games/:appId",
       name: "game-detail",
       component: GameDetailView,
+      meta: { requiresAuth: true, requiresSteam: true },
+    },
+    {
+      path: "/games/:appId/edit",
+      name: "game-achievements-edit",
+      component: AchievementEditView,
       meta: { requiresAuth: true, requiresSteam: true },
     },
   ],

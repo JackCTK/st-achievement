@@ -78,6 +78,12 @@ export const userAchievements = pgTable(
     apiName: varchar("api_name", { length: 255 }).notNull(),
     unlocked: boolean("unlocked").notNull().default(false),
     unlockTime: timestamp("unlock_time", { withTimezone: true }),
+    /** When true, Steam sync leaves unlocked / unlockTime unchanged. */
+    manualOverride: boolean("manual_override").notNull().default(false),
+    customDisplayName: text("custom_display_name"),
+    customDescription: text("custom_description"),
+    customIconUrl: text("custom_icon_url"),
+    customIconGrayUrl: text("custom_icon_gray_url"),
   },
   (table) => [
     unique("user_achievements_user_app_api_unique").on(

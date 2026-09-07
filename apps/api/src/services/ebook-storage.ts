@@ -58,6 +58,36 @@ export function makeAlbumImageKey(albumKey: string, index: number, ext: string):
   return `${albumKey}/${String(index).padStart(4, "0")}.${safeExt}`;
 }
 
+const ACHIEVEMENT_ICON_FILE =
+  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.(png|jpe?g|gif|webp)$/i;
+
+export function makeAchievementIconKey(ext: string): string {
+  const safeExt = ext.replace(/[^a-z0-9]/gi, "").toLowerCase() || "png";
+  return `achievement-icons/${crypto.randomUUID()}.${safeExt}`;
+}
+
+export function publicAchievementIconUrl(storageKey: string): string {
+  const filename = storageKey.split("/").pop() ?? "";
+  if (!ACHIEVEMENT_ICON_FILE.test(filename)) {
+    throw new Error("INVALID_STORAGE_KEY");
+  }
+  return `/api/games/icons/${filename}`;
+}
+
+export function isAchievementIconFilename(filename: string): boolean {
+  return ACHIEVEMENT_ICON_FILE.test(filename);
+}
+
+export function storageKeyFromPublicIconUrl(url: string): string | null {
+  try {
+    const path = url.startsWith("http") ? new URL(url).pathname : url;
+    const match = path.match(/\/(?:api\/)?games\/icons\/([\da-f-]{36}\.(?:png|jpe?g|gif|webp))$/i);
+    return match ? `achievement-icons/${match[1]}` : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function writeUploadFile(storageKey: string, data: Uint8Array): Promise<void> {
   const full = await ensureUploadDir(storageKey);
   await Bun.write(full, data);

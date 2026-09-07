@@ -14,6 +14,7 @@ import Message from "primevue/message";
 import Menu from "primevue/menu";
 import Avatar from "primevue/avatar";
 import InputNumber from "primevue/inputnumber";
+import Textarea from "primevue/textarea";
 import "primeicons/primeicons.css";
 
 const AppPreset = definePreset(Aura, {
@@ -58,4 +59,5 @@ export function setupPrimeVue(app: App) {
   app.component("Menu", Menu);
   app.component("Avatar", Avatar);
   app.component("InputNumber", InputNumber);
+  app.component("Textarea", Textarea);
 }
