@@ -256,9 +256,10 @@ onMounted(async () => {
           :class="item.unlocked ? 'opacity-100' : 'opacity-80'"
         >
           <img
-            :src="item.icon || (item.unlocked ? item.iconUrl : item.iconGrayUrl)"
+            :src="item.iconUrl || item.icon"
             :alt="item.displayName"
             class="h-12 w-12 shrink-0 rounded-lg object-cover sm:h-14 sm:w-14"
+            :class="item.unlocked ? '' : 'grayscale'"
           />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-start justify-between gap-2">

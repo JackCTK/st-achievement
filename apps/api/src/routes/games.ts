@@ -76,7 +76,7 @@ function serializeAchievement(row: {
       row.customDescription !== null ||
       row.customIconUrl !== null ||
       row.customIconGrayUrl !== null,
-    icon: row.unlocked ? iconUrl : iconGrayUrl,
+    icon: iconUrl,
   };
 }
 
@@ -115,6 +115,29 @@ async function deleteLocalIcon(url: string | null | undefined) {
   if (!url) return;
   const key = storageKeyFromPublicIconUrl(url);
   if (key) await deleteUploadFile(key);
+}
+
+function parseIconUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error("INVALID_ICON_URL");
+  }
+  if (trimmed.length > 2048) {
+    throw new Error("INVALID_ICON_URL");
+  }
+  if (trimmed.startsWith("/api/games/icons/")) {
+    return trimmed;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("INVALID_ICON_URL");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("INVALID_ICON_URL");
+  }
+  return trimmed;
 }
 
 async function loadAchievementDto(userId: number, appId: number, apiName: string) {
@@ -432,6 +455,7 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
         body.followSteam !== true &&
         body.displayName === undefined &&
         body.description === undefined &&
+        body.iconUrl === undefined &&
         body.resetUnlockedIcon !== true &&
         body.resetLockedIcon !== true
       ) {
@@ -493,6 +517,21 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
         if (body.description !== undefined) {
           updates.customDescription = body.description;
         }
+        try {
+          if (body.iconUrl !== undefined) {
+            const nextUrl = body.iconUrl.trim() === "" ? null : parseIconUrl(body.iconUrl);
+            if (nextUrl !== row.customIconUrl) {
+              await deleteLocalIcon(row.customIconUrl);
+            }
+            updates.customIconUrl = nextUrl;
+          }
+        } catch (error) {
+          if (error instanceof Error && error.message === "INVALID_ICON_URL") {
+            set.status = 400;
+            return { error: "Image URL must be a valid http(s) link" };
+          }
+          throw error;
+        }
         if (body.resetUnlockedIcon) {
           await deleteLocalIcon(row.customIconUrl);
           updates.customIconUrl = null;
@@ -516,7 +555,7 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
     {
       detail: {
         tags: ["Games"],
-        summary: "Edit achievement name, description, or reset custom icons",
+        summary: "Edit achievement name, description, or image URL",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ appId: t.String() }),
@@ -524,6 +563,7 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
         apiName: t.String({ minLength: 1 }),
         displayName: t.Optional(t.String()),
         description: t.Optional(t.String()),
+        iconUrl: t.Optional(t.String()),
         followSteam: t.Optional(t.Boolean()),
         resetUnlockedIcon: t.Optional(t.Boolean()),
         resetLockedIcon: t.Optional(t.Boolean()),

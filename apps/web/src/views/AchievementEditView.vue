@@ -9,7 +9,7 @@ import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 import { useGamesStore } from "../stores/games";
 
-type Draft = { displayName: string; description: string };
+type Draft = { displayName: string; description: string; iconUrl: string };
 
 const route = useRoute();
 const router = useRouter();
@@ -40,11 +40,22 @@ function isSaving(apiName: string) {
   return Boolean(saving.value[apiName]);
 }
 
+function isUsableImageUrl(value: string) {
+  if (value.startsWith("/api/games/icons/")) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function draftFor(item: AchievementItem): Draft {
   if (!drafts[item.apiName]) {
     drafts[item.apiName] = {
       displayName: item.displayName,
       description: item.description,
+      iconUrl: item.iconUrl,
     };
   }
   return drafts[item.apiName]!;
@@ -53,13 +64,18 @@ function draftFor(item: AchievementItem): Draft {
 function isDirty(item: AchievementItem) {
   const draft = drafts[item.apiName];
   if (!draft) return false;
-  return draft.displayName !== item.displayName || draft.description !== item.description;
+  return (
+    draft.displayName !== item.displayName ||
+    draft.description !== item.description ||
+    draft.iconUrl.trim() !== item.iconUrl
+  );
 }
 
 function syncDraft(item: AchievementItem) {
   drafts[item.apiName] = {
     displayName: item.displayName,
     description: item.description,
+    iconUrl: item.iconUrl,
   };
 }
 
@@ -78,11 +94,17 @@ async function withSaving(item: AchievementItem, work: () => Promise<void>) {
 
 async function saveText(item: AchievementItem) {
   const draft = draftFor(item);
+  const nextIconUrl = draft.iconUrl.trim();
+  if (nextIconUrl && !isUsableImageUrl(nextIconUrl)) {
+    error.value = "Image URL must be a valid http(s) link";
+    return;
+  }
   await withSaving(item, async () => {
     const data = await gamesStore.patchAchievement(appId.value, {
       apiName: item.apiName,
       displayName: draft.displayName,
       description: draft.description,
+      iconUrl: nextIconUrl === item.iconUrl ? undefined : nextIconUrl,
     });
     syncDraft(data.achievement);
   });
@@ -98,7 +120,7 @@ async function resetToSteam(item: AchievementItem) {
   });
 }
 
-async function onIconFile(item: AchievementItem, kind: "unlocked" | "locked", event: Event) {
+async function onIconFile(item: AchievementItem, event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
@@ -108,7 +130,13 @@ async function onIconFile(item: AchievementItem, kind: "unlocked" | "locked", ev
     return;
   }
   await withSaving(item, async () => {
-    await gamesStore.uploadAchievementIcon(appId.value, item.apiName, kind, file);
+    const data = await gamesStore.uploadAchievementIcon(
+      appId.value,
+      item.apiName,
+      "unlocked",
+      file,
+    );
+    draftFor(item).iconUrl = data.achievement.iconUrl;
   });
 }
 
@@ -124,6 +152,7 @@ async function loadAll() {
       drafts[item.apiName] = {
         displayName: item.displayName,
         description: item.description,
+        iconUrl: item.iconUrl,
       };
     }
   } catch (err) {
@@ -192,7 +221,8 @@ onMounted(async () => {
           {{ game.name }}
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-          Change the name, description, and locked / unlocked images. Steam sync keeps these edits.
+          Change the name, description, and unlocked image. Paste an image URL or upload a file.
+          The locked image is a grayscale of that picture.
         </p>
       </header>
 
@@ -230,12 +260,12 @@ onMounted(async () => {
                 class="flex items-center gap-3 rounded-lg border border-dashed border-[color:var(--color-line)] bg-black/20 p-3 transition hover:border-[color:var(--color-signal)]/50"
               >
                 <img
-                  :src="item.iconUrl"
+                  :src="draftFor(item).iconUrl || item.iconUrl"
                   :alt="`${item.displayName} unlocked`"
                   class="h-14 w-14 shrink-0 rounded-lg object-cover"
                 />
                 <span class="text-sm text-[color:var(--color-mist)]">
-                  {{ isSaving(item.apiName) ? "Uploading…" : "Click to replace" }}
+                  {{ isSaving(item.apiName) ? "Uploading…" : "Click to upload a file" }}
                 </span>
               </span>
               <input
@@ -243,37 +273,45 @@ onMounted(async () => {
                 accept="image/png,image/jpeg,image/webp,image/gif"
                 class="sr-only"
                 :disabled="isSaving(item.apiName)"
-                @change="onIconFile(item, 'unlocked', $event)"
+                @change="onIconFile(item, $event)"
               />
             </label>
 
-            <label class="block cursor-pointer">
+            <div>
               <span class="mb-2 block text-xs uppercase tracking-wide text-[color:var(--color-mist)]">
                 Locked image
               </span>
               <span
-                class="flex items-center gap-3 rounded-lg border border-dashed border-[color:var(--color-line)] bg-black/20 p-3 transition hover:border-[color:var(--color-signal)]/50"
+                class="flex items-center gap-3 rounded-lg border border-[color:var(--color-line)] bg-black/20 p-3"
               >
                 <img
-                  :src="item.iconGrayUrl"
+                  :src="draftFor(item).iconUrl || item.iconUrl"
                   :alt="`${item.displayName} locked`"
-                  class="h-14 w-14 shrink-0 rounded-lg object-cover"
+                  class="h-14 w-14 shrink-0 rounded-lg object-cover grayscale"
                 />
                 <span class="text-sm text-[color:var(--color-mist)]">
-                  {{ isSaving(item.apiName) ? "Uploading…" : "Click to replace" }}
+                  Grayscale of the unlocked image
                 </span>
               </span>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                class="sr-only"
-                :disabled="isSaving(item.apiName)"
-                @change="onIconFile(item, 'locked', $event)"
-              />
-            </label>
+            </div>
           </div>
 
           <div class="mt-4 space-y-3">
+            <div>
+              <label
+                class="mb-2 block text-sm text-[color:var(--color-mist)]"
+                :for="`icon-${item.apiName}`"
+              >
+                Image URL
+              </label>
+              <InputText
+                :id="`icon-${item.apiName}`"
+                v-model="draftFor(item).iconUrl"
+                placeholder="https://example.com/icon.png"
+                fluid
+                :disabled="isSaving(item.apiName)"
+              />
+            </div>
             <div>
               <label
                 class="mb-2 block text-sm text-[color:var(--color-mist)]"

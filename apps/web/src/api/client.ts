@@ -90,6 +90,7 @@ export type AchievementPatch = {
   apiName: string;
   displayName?: string;
   description?: string;
+  iconUrl?: string;
   followSteam?: boolean;
   resetUnlockedIcon?: boolean;
   resetLockedIcon?: boolean;
