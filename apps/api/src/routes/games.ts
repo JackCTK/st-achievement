@@ -3,6 +3,8 @@ import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { achievements, trackedGames, userAchievements } from "../db/schema";
 import { env } from "../env";
+import { parseIconUrl, serializeAchievement } from "../lib/achievement-helpers";
+import { sniffImage } from "../lib/image";
 import { authPlugin, requireSteamId, requireUser } from "../plugins/auth";
 import {
   absolutePathForKey,
@@ -42,102 +44,10 @@ const achievementSelect = {
   customIconGrayUrl: userAchievements.customIconGrayUrl,
 };
 
-function serializeAchievement(row: {
-  apiName: string;
-  displayName: string;
-  description: string;
-  iconUrl: string;
-  iconGrayUrl: string;
-  hidden: boolean;
-  globalPercent: string | number | null;
-  unlocked: boolean;
-  unlockTime: Date | null;
-  customDisplayName: string | null;
-  customDescription: string | null;
-  customIconUrl: string | null;
-  customIconGrayUrl: string | null;
-}) {
-  const displayName = row.customDisplayName ?? row.displayName;
-  const description = row.customDescription ?? row.description;
-  const iconUrl = row.customIconUrl ?? row.iconUrl;
-  const iconGrayUrl = row.customIconGrayUrl ?? row.iconGrayUrl;
-  return {
-    apiName: row.apiName,
-    displayName,
-    description,
-    iconUrl,
-    iconGrayUrl,
-    hidden: row.hidden,
-    globalPercent: row.globalPercent !== null ? Number(row.globalPercent) : null,
-    unlocked: row.unlocked,
-    unlockTime: row.unlockTime,
-    manualOverride:
-      row.customDisplayName !== null ||
-      row.customDescription !== null ||
-      row.customIconUrl !== null ||
-      row.customIconGrayUrl !== null,
-    icon: iconUrl,
-  };
-}
-
-function sniffImage(bytes: Uint8Array): { mime: string; ext: string } | null {
-  const jpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  const png =
-    bytes.length >= 4 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47;
-  const gif =
-    bytes.length >= 4 &&
-    bytes[0] === 0x47 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x38;
-  const webp =
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50;
-  if (jpeg) return { mime: "image/jpeg", ext: "jpg" };
-  if (png) return { mime: "image/png", ext: "png" };
-  if (gif) return { mime: "image/gif", ext: "gif" };
-  if (webp) return { mime: "image/webp", ext: "webp" };
-  return null;
-}
-
 async function deleteLocalIcon(url: string | null | undefined) {
   if (!url) return;
   const key = storageKeyFromPublicIconUrl(url);
   if (key) await deleteUploadFile(key);
-}
-
-function parseIconUrl(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error("INVALID_ICON_URL");
-  }
-  if (trimmed.length > 2048) {
-    throw new Error("INVALID_ICON_URL");
-  }
-  if (trimmed.startsWith("/api/games/icons/")) {
-    return trimmed;
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new Error("INVALID_ICON_URL");
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("INVALID_ICON_URL");
-  }
-  return trimmed;
 }
 
 async function loadAchievementDto(userId: number, appId: number, apiName: string) {

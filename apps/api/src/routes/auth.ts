@@ -3,6 +3,7 @@ import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { users } from "../db/schema";
 import { authPlugin, requireUser, toAuthUser } from "../plugins/auth";
+import { isValidUsername, normalizeUsername } from "../lib/auth-helpers";
 import { getPlayerSummary, resolveSteamIdInput } from "../services/steam";
 
 const userResponse = t.Object({
@@ -18,17 +19,13 @@ const authBody = t.Object({
   password: t.String({ minLength: 8, maxLength: 128 }),
 });
 
-function normalizeUsername(username: string) {
-  return username.trim().toLowerCase();
-}
-
 export const authRoutes = new Elysia({ prefix: "/auth" })
   .use(authPlugin)
   .post(
     "/register",
     async ({ body, jwt, set }) => {
       const username = normalizeUsername(body.username);
-      if (!/^[a-z0-9_]{3,64}$/.test(username)) {
+      if (!isValidUsername(username)) {
         set.status = 400;
         return {
           error: "Username must be 3–64 chars: lowercase letters, numbers, underscore",

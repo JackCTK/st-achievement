@@ -1,0 +1,149 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import { db } from "../db";
+import { ebooks, users } from "../db/schema";
+import {
+  deleteUser,
+  ensureDb,
+  json,
+  MINIMAL_PDF,
+  registerUser,
+  type AuthSession,
+} from "./helpers";
+
+const sessions: AuthSession[] = [];
+
+async function freshSession(prefix: string) {
+  const session = await registerUser(prefix);
+  sessions.push(session);
+  return session;
+}
+
+afterAll(async () => {
+  for (const session of sessions) {
+    await deleteUser(session.userId).catch(() => undefined);
+  }
+});
+
+describe("ebook api", () => {
+  test("rejects unauthenticated list", async () => {
+    expect(await ensureDb()).toBe(true);
+    const { status } = await json("/ebooks/");
+    expect(status).toBe(401);
+  });
+
+  test("folder crud, upload, move, progress, cascade delete", async () => {
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("ebook");
+
+    const [alive] = await db.select({ id: users.id }).from(users).where(eq(users.id, session.userId));
+    expect(alive?.id).toBe(session.userId);
+
+    const created = await json<{ folder: { id: number; name: string; ebookCount: number } }>(
+      "/ebooks/folders",
+      {
+        method: "POST",
+        token: session.token,
+        body: JSON.stringify({ name: "  Sci   Fi  " }),
+      },
+    );
+    expect(created.status).toBe(201);
+    expect(created.body.folder.name).toBe("Sci Fi");
+    expect(created.body.folder.ebookCount).toBe(0);
+    const folderId = created.body.folder.id;
+
+    const dup = await json("/ebooks/folders", {
+      method: "POST",
+      token: session.token,
+      body: JSON.stringify({ name: "Sci Fi" }),
+    });
+    expect(dup.status).toBe(409);
+
+    const renamed = await json<{ folder: { name: string } }>(`/ebooks/folders/${folderId}`, {
+      method: "PATCH",
+      token: session.token,
+      body: JSON.stringify({ name: "Fantasy" }),
+    });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.folder.name).toBe("Fantasy");
+
+    const form = new FormData();
+    form.append("file", new File([MINIMAL_PDF], "demo-book.pdf", { type: "application/pdf" }));
+    form.append("title", "Demo Book");
+    const upload = await json<{ ebook: { id: number; title: string; folderId: number | null } }>(
+      "/ebooks/",
+      {
+        method: "POST",
+        token: session.token,
+        body: form,
+      },
+    );
+    expect(upload.status).toBe(201);
+    expect(upload.body.ebook.title).toBe("Demo Book");
+    expect(upload.body.ebook.folderId).toBeNull();
+    const ebookId = upload.body.ebook.id;
+
+    const moved = await json<{ ebook: { folderId: number | null } }>(`/ebooks/${ebookId}`, {
+      method: "PATCH",
+      token: session.token,
+      body: JSON.stringify({ folderId }),
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body.ebook.folderId).toBe(folderId);
+
+    const filtered = await json<{ ebooks: { id: number }[] }>(`/ebooks/?folderId=${folderId}`, {
+      token: session.token,
+    });
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.ebooks.map((e) => e.id)).toEqual([ebookId]);
+
+    const unfiled = await json<{ ebooks: { id: number }[] }>("/ebooks/?folderId=unfiled", {
+      token: session.token,
+    });
+    expect(unfiled.body.ebooks).toHaveLength(0);
+
+    const progress = await json<{
+      ebook: { currentPage: number; pageCount: number; percentComplete: number };
+    }>(`/ebooks/${ebookId}/progress`, {
+      method: "PATCH",
+      token: session.token,
+      body: JSON.stringify({ currentPage: 5, pageCount: 10 }),
+    });
+    expect(progress.status).toBe(200);
+    expect(progress.body.ebook.currentPage).toBe(5);
+    expect(progress.body.ebook.pageCount).toBe(10);
+    expect(progress.body.ebook.percentComplete).toBe(50);
+
+    const folders = await json<{ folders: { id: number; ebookCount: number }[] }>(
+      "/ebooks/folders",
+      { token: session.token },
+    );
+    expect(folders.body.folders.find((f) => f.id === folderId)?.ebookCount).toBe(1);
+
+    const deleted = await json(`/ebooks/folders/${folderId}`, {
+      method: "DELETE",
+      token: session.token,
+    });
+    expect(deleted.status).toBe(204);
+
+    const remaining = await db.select().from(ebooks).where(eq(ebooks.userId, session.userId));
+    expect(remaining).toHaveLength(0);
+
+    const list = await json<{ ebooks: unknown[] }>("/ebooks/", { token: session.token });
+    expect(list.body.ebooks).toHaveLength(0);
+  });
+
+  test("rejects non-pdf upload", async () => {
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("ebookbad");
+    const form = new FormData();
+    form.append("file", new File(["hello"], "note.txt", { type: "text/plain" }));
+    const res = await json("/ebooks/", {
+      method: "POST",
+      token: session.token,
+      body: form,
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBeLessThan(500);
+  });
+});

@@ -74,4 +74,19 @@ html[data-theme="ebook"] {
   textarea {
     touch-action: manipulation;
   }
+
+  html[data-theme="ebook"] img {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+
+  html[data-theme="ebook"],
+  html[data-theme="ebook"] body {
+    touch-action: pan-y;
+  }
+
+  html[data-theme="ebook"] button,
+  html[data-theme="ebook"] a {
+    touch-action: manipulation;
+  }
 }

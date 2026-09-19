@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { api, MAX_ALBUM_IMAGES, MAX_EBOOK_BYTES, MAX_IMAGE_BYTES, type Ebook } from "../api/client";
+import {
+  api,
+  MAX_ALBUM_IMAGES,
+  MAX_EBOOK_BYTES,
+  MAX_IMAGE_BYTES,
+  type Ebook,
+  type EbookFolder,
+} from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
@@ -9,10 +16,14 @@ import { formatCompletion, formatLastPlayed } from "../lib/format";
 import { listCachedPdfIds, removeCachedPdfs } from "../lib/pdf-cache";
 import { discardLiveIfEbook } from "../lib/pdf-session";
 
+type FolderFilter = "all" | "unfiled" | number;
+
 const router = useRouter();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 
 const ebooks = ref<Ebook[]>([]);
+const folders = ref<EbookFolder[]>([]);
+const folderFilter = ref<FolderFilter>("all");
 const loading = ref(true);
 const error = ref<string | null>(null);
 const uploading = ref(false);
@@ -23,6 +34,15 @@ const covers = ref<Record<number, string>>({});
 const titleInput = ref("");
 const busyId = ref<number | null>(null);
 const deleteTarget = ref<Ebook | null>(null);
+
+const newFolderOpen = ref(false);
+const newFolderName = ref("");
+const renameFolderOpen = ref(false);
+const renameFolderName = ref("");
+const renameTarget = ref<EbookFolder | null>(null);
+const deleteFolderTarget = ref<EbookFolder | null>(null);
+const folderBusy = ref(false);
+
 type CacheEntry = {
   id: number;
   title: string;
@@ -38,6 +58,27 @@ const clearCacheOpen = ref(false);
 const selectedCacheCount = computed(() => selectedCacheIds.value.length);
 const allCacheSelected = computed(
   () => cacheEntries.value.length > 0 && selectedCacheIds.value.length === cacheEntries.value.length,
+);
+
+const unfiledCount = computed(() => ebooks.value.filter((item) => item.folderId === null).length);
+
+const visibleEbooks = computed(() => {
+  if (folderFilter.value === "all") return ebooks.value;
+  if (folderFilter.value === "unfiled") {
+    return ebooks.value.filter((item) => item.folderId === null);
+  }
+  return ebooks.value.filter((item) => item.folderId === folderFilter.value);
+});
+
+const moveOptions = computed(() => [
+  { label: "Unfiled", value: null as number | null },
+  ...folders.value.map((folder) => ({ label: folder.name, value: folder.id as number | null })),
+]);
+
+const activeFolder = computed(() =>
+  typeof folderFilter.value === "number"
+    ? folders.value.find((folder) => folder.id === folderFilter.value) ?? null
+    : null,
 );
 
 function isPdfFile(file: File): boolean {
@@ -103,18 +144,119 @@ function progressWidth(ebook: Ebook): string {
   return `${Math.min(100, Math.max(0, value))}%`;
 }
 
+function chipClass(active: boolean) {
+  return active
+    ? "border-[#1c1917] bg-[#1c1917] text-white"
+    : "border-[#ddd6cb] bg-white text-[#44403c] hover:border-[#cfc8bb]";
+}
+
+async function loadFolders() {
+  const data = await api.listEbookFolders();
+  folders.value = data.folders;
+}
+
 async function loadLibrary() {
   loading.value = true;
   error.value = null;
   try {
-    const data = await api.listEbooks();
+    const [ebookData] = await Promise.all([api.listEbooks(), loadFolders()]);
     revokeCovers();
-    ebooks.value = data.ebooks;
-    void Promise.all(data.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
+    ebooks.value = ebookData.ebooks;
+    void Promise.all(ebookData.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to load ebooks";
   } finally {
     loading.value = false;
+  }
+}
+
+async function createFolder() {
+  const name = newFolderName.value.trim();
+  if (!name) return;
+  folderBusy.value = true;
+  error.value = null;
+  try {
+    const { folder } = await api.createEbookFolder(name);
+    folders.value = [...folders.value, folder].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+    );
+    newFolderName.value = "";
+    newFolderOpen.value = false;
+    folderFilter.value = folder.id;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to create folder";
+  } finally {
+    folderBusy.value = false;
+  }
+}
+
+function openRenameFolder(folder: EbookFolder) {
+  renameTarget.value = folder;
+  renameFolderName.value = folder.name;
+  renameFolderOpen.value = true;
+}
+
+async function confirmRenameFolder() {
+  const target = renameTarget.value;
+  const name = renameFolderName.value.trim();
+  if (!target || !name) return;
+  folderBusy.value = true;
+  error.value = null;
+  try {
+    const { folder } = await api.updateEbookFolder(target.id, { name });
+    folders.value = folders.value.map((item) => (item.id === folder.id ? folder : item));
+    renameFolderOpen.value = false;
+    renameTarget.value = null;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to rename folder";
+  } finally {
+    folderBusy.value = false;
+  }
+}
+
+async function confirmDeleteFolder() {
+  const target = deleteFolderTarget.value;
+  if (!target) return;
+  folderBusy.value = true;
+  error.value = null;
+  try {
+    await api.deleteEbookFolder(target.id);
+    const removedIds = new Set(
+      ebooks.value.filter((item) => item.folderId === target.id).map((item) => item.id),
+    );
+    for (const id of removedIds) {
+      if (covers.value[id]) {
+        URL.revokeObjectURL(covers.value[id]);
+      }
+      discardLiveIfEbook(id);
+    }
+    covers.value = Object.fromEntries(
+      Object.entries(covers.value).filter(([id]) => !removedIds.has(Number(id))),
+    );
+    ebooks.value = ebooks.value.filter((item) => item.folderId !== target.id);
+    folders.value = folders.value.filter((item) => item.id !== target.id);
+    if (folderFilter.value === target.id) folderFilter.value = "all";
+    deleteFolderTarget.value = null;
+    await refreshCacheCount();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to delete folder";
+  } finally {
+    folderBusy.value = false;
+  }
+}
+
+async function moveEbook(ebook: Ebook, folderId: number | null) {
+  if (ebook.folderId === folderId) return;
+  busyId.value = ebook.id;
+  error.value = null;
+  try {
+    const { ebook: updated } = await api.moveEbook(ebook.id, folderId);
+    ebooks.value = ebooks.value.map((item) => (item.id === updated.id ? updated : item));
+    await loadFolders();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to move book";
+  } finally {
+    busyId.value = null;
   }
 }
 
@@ -199,6 +341,7 @@ async function confirmDelete() {
     }
     ebooks.value = ebooks.value.filter((item) => item.id !== target.id);
     deleteTarget.value = null;
+    await loadFolders();
     await refreshCacheCount();
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to delete ebook";
@@ -258,6 +401,13 @@ async function confirmClearCache() {
     clearingCache.value = false;
   }
 }
+
+watch(folders, (list) => {
+  if (typeof folderFilter.value === "number" && !list.some((folder) => folder.id === folderFilter.value)) {
+    folderFilter.value = "all";
+  }
+});
+
 onMounted(async () => {
   await bootstrap();
   if (!getToken() || !isAuthenticated.value) {
@@ -334,24 +484,93 @@ onUnmounted(() => {
       <Message v-if="uploadError" class="mt-3" severity="error" size="small">{{ uploadError }}</Message>
     </section>
 
+    <section class="mt-8">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="rounded-full border px-3 py-1.5 text-sm transition"
+          :class="chipClass(folderFilter === 'all')"
+          @click="folderFilter = 'all'"
+        >
+          All
+          <span class="opacity-70"> · {{ ebooks.length }}</span>
+        </button>
+        <button
+          type="button"
+          class="rounded-full border px-3 py-1.5 text-sm transition"
+          :class="chipClass(folderFilter === 'unfiled')"
+          @click="folderFilter = 'unfiled'"
+        >
+          Unfiled
+          <span class="opacity-70"> · {{ unfiledCount }}</span>
+        </button>
+        <button
+          v-for="folder in folders"
+          :key="folder.id"
+          type="button"
+          class="rounded-full border px-3 py-1.5 text-sm transition"
+          :class="chipClass(folderFilter === folder.id)"
+          @click="folderFilter = folder.id"
+        >
+          {{ folder.name }}
+          <span class="opacity-70"> · {{ folder.ebookCount }}</span>
+        </button>
+        <Button
+          type="button"
+          size="small"
+          severity="secondary"
+          outlined
+          icon="pi pi-folder-plus"
+          label="New folder"
+          @click="newFolderOpen = true"
+        />
+      </div>
+
+      <div v-if="activeFolder" class="mt-3 flex flex-wrap items-center gap-2">
+        <p class="text-sm text-[#6b6560]">
+          Folder “{{ activeFolder.name }}”
+        </p>
+        <Button
+          type="button"
+          size="small"
+          severity="secondary"
+          text
+          icon="pi pi-pencil"
+          label="Rename"
+          @click="openRenameFolder(activeFolder)"
+        />
+        <Button
+          type="button"
+          size="small"
+          severity="danger"
+          text
+          icon="pi pi-trash"
+          label="Delete folder"
+          @click="deleteFolderTarget = activeFolder"
+        />
+      </div>
+    </section>
+
     <Message v-if="authLoading || loading" class="mt-10" severity="info" size="small">
       Loading library…
     </Message>
     <Message v-else-if="error" class="mt-10" severity="error">{{ error }}</Message>
-    <p v-else-if="!ebooks.length" class="mt-10 text-[#6b6560]">
-      No books yet. Add a PDF to start reading.
+    <p v-else-if="!visibleEbooks.length" class="mt-10 text-[#6b6560]">
+      <template v-if="folderFilter === 'all'">No books yet. Add a PDF to start reading.</template>
+      <template v-else-if="folderFilter === 'unfiled'">No unfiled books.</template>
+      <template v-else>This folder is empty.</template>
     </p>
 
     <ul v-else class="mt-8 space-y-3">
       <li
-        v-for="ebook in ebooks"
+        v-for="ebook in visibleEbooks"
         :key="ebook.id"
         class="rounded-2xl border border-[#ece7de] bg-white p-4 shadow-[0_8px_24px_rgba(28,25,23,0.04)] sm:p-5"
       >
         <div class="flex gap-4">
           <button
             type="button"
-            class="relative flex h-20 w-14 shrink-0 items-end justify-start overflow-hidden rounded-lg px-2 py-2 text-left shadow-inner sm:h-24 sm:w-16"
+            class="relative flex h-20 w-14 shrink-0 touch-pan-y items-end justify-start overflow-hidden rounded-lg px-2 py-2 text-left shadow-inner sm:h-24 sm:w-16"
             :style="{ background: coverTone(ebook.id) }"
             :aria-label="`Open ${ebook.title}`"
             @click="openReader(ebook)"
@@ -360,7 +579,8 @@ onUnmounted(() => {
               v-if="covers[ebook.id]"
               :src="covers[ebook.id]"
               alt=""
-              class="absolute inset-0 h-full w-full object-cover"
+              class="pointer-events-none absolute inset-0 h-full w-full object-cover"
+              draggable="false"
             />
             <span
               class="relative line-clamp-3 text-[10px] font-semibold leading-tight text-[#1c1917]/80"
@@ -396,9 +616,19 @@ onUnmounted(() => {
                 :style="{ width: progressWidth(ebook) }"
               />
             </div>
-              <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
               <p class="text-xs text-[#8a8174]">{{ formatCompletion(ebook.percentComplete) }} complete</p>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <Select
+                  :modelValue="ebook.folderId"
+                  :options="moveOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Folder"
+                  class="min-w-[8.5rem]"
+                  :disabled="busyId === ebook.id"
+                  @update:modelValue="(value: number | null) => moveEbook(ebook, value)"
+                />
                 <Button type="button" size="small" label="Read" icon="pi pi-book" @click="openReader(ebook)" />
                 <Button
                   type="button"
@@ -416,6 +646,79 @@ onUnmounted(() => {
         </div>
       </li>
     </ul>
+
+    <Dialog
+      v-model:visible="newFolderOpen"
+      modal
+      header="New folder"
+    >
+      <label class="mb-2 block text-sm" for="new-folder-name">Name</label>
+      <InputText
+        id="new-folder-name"
+        v-model="newFolderName"
+        maxlength="128"
+        fluid
+        @keyup.enter="createFolder"
+      />
+      <template #footer>
+        <Button label="Cancel" severity="secondary" outlined @click="newFolderOpen = false" />
+        <Button
+          label="Create"
+          icon="pi pi-folder-plus"
+          :loading="folderBusy"
+          :disabled="!newFolderName.trim()"
+          @click="createFolder"
+        />
+      </template>
+    </Dialog>
+
+    <Dialog
+      v-model:visible="renameFolderOpen"
+      modal
+      header="Rename folder"
+    >
+      <label class="mb-2 block text-sm" for="rename-folder-name">Name</label>
+      <InputText
+        id="rename-folder-name"
+        v-model="renameFolderName"
+        maxlength="128"
+        fluid
+        @keyup.enter="confirmRenameFolder"
+      />
+      <template #footer>
+        <Button label="Cancel" severity="secondary" outlined @click="renameFolderOpen = false" />
+        <Button
+          label="Save"
+          :loading="folderBusy"
+          :disabled="!renameFolderName.trim()"
+          @click="confirmRenameFolder"
+        />
+      </template>
+    </Dialog>
+
+    <Dialog
+      :visible="Boolean(deleteFolderTarget)"
+      modal
+      header="Delete this folder?"
+      @update:visible="(value: boolean) => { if (!value) deleteFolderTarget = null }"
+    >
+      <p class="m-0 text-sm leading-relaxed">
+        “{{ deleteFolderTarget?.name }}” and
+        {{ deleteFolderTarget?.ebookCount ?? 0 }}
+        {{ (deleteFolderTarget?.ebookCount ?? 0) === 1 ? "book" : "books" }}
+        inside it will be permanently deleted.
+      </p>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" outlined @click="deleteFolderTarget = null" />
+        <Button
+          label="Delete folder"
+          icon="pi pi-trash"
+          severity="danger"
+          :loading="folderBusy"
+          @click="confirmDeleteFolder"
+        />
+      </template>
+    </Dialog>
 
     <Dialog
       :visible="Boolean(deleteTarget)"

@@ -1,8 +1,18 @@
-import { and, asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
-import { ebookImages, ebooks } from "../db/schema";
+import { ebookFolders, ebookImages, ebooks } from "../db/schema";
 import { env } from "../env";
+import {
+  clampPage,
+  isPdfFile,
+  normalizeFolderName,
+  percentForPage,
+  titleFromFilename,
+  toEbookDto,
+  toFolderDto,
+} from "../lib/ebook-helpers";
+import { sniffImage } from "../lib/image";
 import { authPlugin, requireUser } from "../plugins/auth";
 import {
   absolutePathForKey,
@@ -23,80 +33,13 @@ import {
 
 const MAX_ALBUM_IMAGES = 100;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_FOLDER_NAME = 128;
 
-function isPdfFile(file: File): boolean {
-  const name = file.name.toLowerCase();
-  const type = (file.type || "").toLowerCase();
-  return name.endsWith(".pdf") || type === "application/pdf";
-}
-
-function titleFromFilename(filename: string): string {
-  const base = filename.replace(/\.(pdf|jpe?g|png|webp|gif)$/i, "").trim();
-  return base || "Untitled";
-}
-
-function sniffImage(bytes: Uint8Array): { mime: string; ext: string } | null {
-  const name = filename.toLowerCase();
-  const type = declaredType.toLowerCase();
-  const jpeg =
-    bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  const png =
-    bytes.length >= 4 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47;
-  const gif =
-    bytes.length >= 4 &&
-    bytes[0] === 0x47 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x38;
-  const webp =
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50;
-
-  if (jpeg) return { mime: "image/jpeg", ext: "jpg" };
-  if (png) return { mime: "image/png", ext: "png" };
-  if (gif) return { mime: "image/gif", ext: "gif" };
-  if (webp) return { mime: "image/webp", ext: "webp" };
-  return null;
-}
-
-function clampPage(page: number, pageCount: number): number {
-  if (!Number.isFinite(page) || page < 1) return 1;
-  if (pageCount > 0 && page > pageCount) return pageCount;
-  return Math.floor(page);
-}
-
-function percentForPage(currentPage: number, pageCount: number): string {
-  if (pageCount <= 0) return "0.00";
-  const pct = Math.min(100, Math.max(0, (currentPage / pageCount) * 100));
-  return pct.toFixed(2);
-}
-
-function toEbookDto(row: typeof ebooks.$inferSelect) {
-  return {
-    id: row.id,
-    userId: row.userId,
-    title: row.title,
-    originalFilename: row.originalFilename,
-    mimeType: row.mimeType,
-    kind: row.kind === "album" ? "album" : "pdf",
-    fileSizeBytes: row.fileSizeBytes,
-    pageCount: row.pageCount,
-    currentPage: row.currentPage,
-    percentComplete: Number(row.percentComplete),
-    lastReadAt: row.lastReadAt?.toISOString() ?? null,
-    createdAt: row.createdAt.toISOString(),
-  };
+function pgErrorCode(error: unknown): string {
+  if (!error || typeof error !== "object") return "";
+  if ("code" in error && error.code != null) return String(error.code);
+  if ("cause" in error) return pgErrorCode((error as { cause: unknown }).cause);
+  return "";
 }
 
 export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
@@ -126,15 +69,39 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       set.status = 400;
       return { error: "Invalid upload chunk" };
     }
+    if (error instanceof Error && error.message === "FOLDER_NOT_FOUND") {
+      set.status = 404;
+      return { error: "Folder not found" };
+    }
+    if (error instanceof Error && error.message === "FOLDER_NAME_INVALID") {
+      set.status = 400;
+      return { error: "Folder name is required" };
+    }
+    if (error instanceof Error && error.message === "FOLDER_NAME_TAKEN") {
+      set.status = 409;
+      return { error: "A folder with that name already exists" };
+    }
   })
   .get(
     "/",
-    async ({ user }) => {
+    async ({ user, query }) => {
       const current = requireUser(user);
+      const conditions = [eq(ebooks.userId, current.id)];
+
+      if (query.folderId === "unfiled") {
+        conditions.push(isNull(ebooks.folderId));
+      } else if (query.folderId) {
+        const folderId = Number(query.folderId);
+        if (!Number.isFinite(folderId) || folderId <= 0) {
+          throw new Error("FOLDER_NOT_FOUND");
+        }
+        conditions.push(eq(ebooks.folderId, folderId));
+      }
+
       const rows = await db
         .select()
         .from(ebooks)
-        .where(eq(ebooks.userId, current.id))
+        .where(and(...conditions))
         .orderBy(desc(ebooks.lastReadAt), desc(ebooks.createdAt));
       return { ebooks: rows.map(toEbookDto) };
     },
@@ -144,6 +111,183 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         summary: "List uploaded ebooks",
         security: [{ bearerAuth: [] }],
       },
+      query: t.Object({
+        folderId: t.Optional(t.String()),
+      }),
+    },
+  )
+  .get(
+    "/folders",
+    async ({ user }) => {
+      const current = requireUser(user);
+      const rows = await db
+        .select({
+          folder: ebookFolders,
+          ebookCount: sql<number>`cast(count(${ebooks.id}) as int)`,
+        })
+        .from(ebookFolders)
+        .leftJoin(ebooks, eq(ebooks.folderId, ebookFolders.id))
+        .where(eq(ebookFolders.userId, current.id))
+        .groupBy(ebookFolders.id)
+        .orderBy(asc(ebookFolders.sortOrder), asc(ebookFolders.name));
+
+      return {
+        folders: rows.map((row) => toFolderDto(row.folder, Number(row.ebookCount) || 0)),
+      };
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "List ebook folders",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+  )
+  .post(
+    "/folders",
+    async ({ user, body, set }) => {
+      const current = requireUser(user);
+      const name = normalizeFolderName(body.name);
+      if (!name || name.length > MAX_FOLDER_NAME) {
+        throw new Error("FOLDER_NAME_INVALID");
+      }
+
+      const [{ maxSort }] = await db
+        .select({
+          maxSort: sql<number | null>`max(${ebookFolders.sortOrder})`,
+        })
+        .from(ebookFolders)
+        .where(eq(ebookFolders.userId, current.id));
+
+      try {
+        const [row] = await db
+          .insert(ebookFolders)
+          .values({
+            userId: current.id,
+            name,
+            sortOrder: Number(maxSort ?? -1) + 1,
+          })
+          .returning();
+        set.status = 201;
+        return { folder: toFolderDto(row, 0) };
+      } catch (error) {
+        const code = pgErrorCode(error);
+        if (code === "23505") throw new Error("FOLDER_NAME_TAKEN");
+        throw error;
+      }
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Create an ebook folder",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Object({
+        name: t.String({ minLength: 1, maxLength: MAX_FOLDER_NAME }),
+      }),
+    },
+  )
+  .patch(
+    "/folders/:id",
+    async ({ user, params, body }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id)) throw new Error("FOLDER_NOT_FOUND");
+
+      const [existing] = await db
+        .select()
+        .from(ebookFolders)
+        .where(and(eq(ebookFolders.id, id), eq(ebookFolders.userId, current.id)))
+        .limit(1);
+      if (!existing) throw new Error("FOLDER_NOT_FOUND");
+
+      const updates: { name?: string; sortOrder?: number } = {};
+      if (body.name !== undefined) {
+        const name = normalizeFolderName(body.name);
+        if (!name || name.length > MAX_FOLDER_NAME) {
+          throw new Error("FOLDER_NAME_INVALID");
+        }
+        updates.name = name;
+      }
+      if (typeof body.sortOrder === "number" && Number.isFinite(body.sortOrder)) {
+        updates.sortOrder = Math.floor(body.sortOrder);
+      }
+      if (!Object.keys(updates).length) {
+        const [{ ebookCount }] = await db
+          .select({ ebookCount: count() })
+          .from(ebooks)
+          .where(eq(ebooks.folderId, existing.id));
+        return { folder: toFolderDto(existing, Number(ebookCount) || 0) };
+      }
+
+      try {
+        const [row] = await db
+          .update(ebookFolders)
+          .set(updates)
+          .where(eq(ebookFolders.id, existing.id))
+          .returning();
+        const [{ ebookCount }] = await db
+          .select({ ebookCount: count() })
+          .from(ebooks)
+          .where(eq(ebooks.folderId, row.id));
+        return { folder: toFolderDto(row, Number(ebookCount) || 0) };
+      } catch (error) {
+        const code = pgErrorCode(error);
+        if (code === "23505") throw new Error("FOLDER_NAME_TAKEN");
+        throw error;
+      }
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Rename or reorder an ebook folder",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+      body: t.Object({
+        name: t.Optional(t.String({ minLength: 1, maxLength: MAX_FOLDER_NAME })),
+        sortOrder: t.Optional(t.Number()),
+      }),
+    },
+  )
+  .delete(
+    "/folders/:id",
+    async ({ user, params, set }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id)) throw new Error("FOLDER_NOT_FOUND");
+
+      const [folder] = await db
+        .select()
+        .from(ebookFolders)
+        .where(and(eq(ebookFolders.id, id), eq(ebookFolders.userId, current.id)))
+        .limit(1);
+      if (!folder) throw new Error("FOLDER_NOT_FOUND");
+
+      const members = await db
+        .select()
+        .from(ebooks)
+        .where(and(eq(ebooks.userId, current.id), eq(ebooks.folderId, folder.id)));
+
+      for (const row of members) {
+        if (row.kind === "album") {
+          await deleteUploadTree(row.storageKey);
+        } else {
+          await deleteUploadFile(row.storageKey);
+        }
+      }
+
+      await db.delete(ebookFolders).where(eq(ebookFolders.id, folder.id));
+      set.status = 204;
+      return;
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Delete folder and all books inside",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
     },
   )
   .post(
@@ -699,6 +843,57 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       },
       params: t.Object({
         id: t.String(),
+      }),
+    },
+  )
+  .patch(
+    "/:id",
+    async ({ user, params, body }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
+
+      const [row] = await db
+        .select()
+        .from(ebooks)
+        .where(and(eq(ebooks.id, id), eq(ebooks.userId, current.id)))
+        .limit(1);
+      if (!row) throw new Error("NOT_FOUND");
+
+      let folderId: number | null = null;
+      if (body.folderId !== null && body.folderId !== undefined) {
+        const nextFolderId = Number(body.folderId);
+        if (!Number.isFinite(nextFolderId) || nextFolderId <= 0) {
+          throw new Error("FOLDER_NOT_FOUND");
+        }
+        const [folder] = await db
+          .select()
+          .from(ebookFolders)
+          .where(and(eq(ebookFolders.id, nextFolderId), eq(ebookFolders.userId, current.id)))
+          .limit(1);
+        if (!folder) throw new Error("FOLDER_NOT_FOUND");
+        folderId = folder.id;
+      }
+
+      const [updated] = await db
+        .update(ebooks)
+        .set({ folderId })
+        .where(eq(ebooks.id, row.id))
+        .returning();
+
+      return { ebook: toEbookDto(updated) };
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Move ebook into a folder or unfiled",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        id: t.String(),
+      }),
+      body: t.Object({
+        folderId: t.Union([t.Number({ minimum: 1 }), t.Null()]),
       }),
     },
   )

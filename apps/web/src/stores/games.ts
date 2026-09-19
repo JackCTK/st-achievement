@@ -6,6 +6,7 @@ import {
   type AchievementPatch,
   type TrackedGame,
 } from "../api/client";
+import { filterAchievements } from "../lib/achievements";
 
 function recalculateSummary(games: TrackedGame[]) {
   const achievementsUnlocked = games.reduce((sum, g) => sum + g.achievementsUnlocked, 0);
@@ -133,22 +134,9 @@ export const useGamesStore = defineStore("games", () => {
       hidden?: boolean;
     },
   ) {
-    const all = achievementsByAppId.value[appId] ?? [];
-    const q = filters.q?.trim().toLowerCase() ?? "";
-    return all.filter((item) => {
-      if (q) {
-        const haystack = `${item.displayName} ${item.description} ${item.apiName}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      if (filters.status === "unlocked" && !item.unlocked) return false;
-      if (filters.status === "locked" && item.unlocked) return false;
-      if (filters.rare) {
-        if (item.globalPercent === null || item.globalPercent > rareThreshold.value) {
-          return false;
-        }
-      }
-      if (filters.hidden && !item.hidden) return false;
-      return true;
+    return filterAchievements(achievementsByAppId.value[appId] ?? [], {
+      ...filters,
+      rareThreshold: rareThreshold.value,
     });
   }
 

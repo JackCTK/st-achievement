@@ -409,13 +409,21 @@ async function ensureAlbumRange(page: number) {
 
 function scrollToAlbumPage(page: number, smooth = true) {
   const node = document.getElementById(`album-page-${page}`);
-  node?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  if (!node) return;
+  if (immersive.value) {
+    node.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    return;
+  }
+  // Non-immersive: the document scrolls, not the wrap — avoid scrollIntoView fighting window scroll.
+  const top = node.getBoundingClientRect().top + window.scrollY - 12;
+  window.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
 }
 
 function bindAlbumObserver() {
   disconnectAlbumObserver();
   const root = canvasWrapRef.value;
   if (!root || typeof IntersectionObserver === "undefined") return;
+  // Immersive: wrap is the scrollport. Otherwise the window scrolls.
   albumObserver = new IntersectionObserver(
     (entries) => {
       const visible = entries
@@ -432,7 +440,10 @@ function bindAlbumObserver() {
         void ensureAlbumRange(page);
       }, 120);
     },
-    { root, threshold: [0.35, 0.55, 0.75] },
+    {
+      root: immersive.value ? root : null,
+      threshold: [0.35, 0.55, 0.75],
+    },
   );
   for (const node of root.querySelectorAll("[data-album-page]")) {
     albumObserver.observe(node);
@@ -526,7 +537,6 @@ function onPageClick(event: MouseEvent) {
     lastTapAt = 0;
     if ((x - rect.left) / rect.width < 0.5) prevPage();
     else nextPage();
-    if (immersive.value) revealChrome();
     return;
   }
 
@@ -887,13 +897,13 @@ onUnmounted(() => {
     <div
       v-show="!loading && !error"
       ref="canvasWrapRef"
-      class="relative overflow-auto overscroll-contain select-none"
+      class="relative select-none"
       :class="
         immersive
-          ? 'min-h-0 flex-1 bg-[#fffdf8]'
-          : 'rounded-none border-y border-[#ece7de] bg-[#fffdf8] sm:rounded-2xl sm:border sm:shadow-[0_16px_40px_rgba(28,25,23,0.06)]'
+          ? 'min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[#fffdf8] [-webkit-overflow-scrolling:touch]'
+          : 'overflow-visible rounded-none border-y border-[#ece7de] bg-[#fffdf8] sm:rounded-2xl sm:border sm:shadow-[0_16px_40px_rgba(28,25,23,0.06)]'
       "
-      :style="{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'manipulation' }"
+      :style="immersive ? { touchAction: isAlbum || zoom <= 1 ? 'pan-y' : 'pan-x pan-y' } : undefined"
       @click="onPageClick"
       @dblclick.prevent="onPageDblClick"
     >
@@ -910,7 +920,7 @@ onUnmounted(() => {
             v-if="albumBlobs[image.id]"
             :src="albumBlobs[image.id]"
             :alt="image.originalFilename"
-            class="block h-auto w-full max-w-none select-none"
+            class="pointer-events-none block h-auto w-full max-w-none select-none"
             draggable="false"
           />
           <div v-else class="flex min-h-[40vh] items-center justify-center text-sm text-[#8a8174]">
@@ -918,7 +928,11 @@ onUnmounted(() => {
           </div>
         </div>
       </template>
-      <canvas v-else ref="canvasRef" class="block h-auto w-full max-w-none select-none" />
+      <canvas
+        v-else
+        ref="canvasRef"
+        class="pointer-events-none block h-auto w-full max-w-none select-none"
+      />
       <p
         v-if="rendering"
         class="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs text-[#8a8174]"

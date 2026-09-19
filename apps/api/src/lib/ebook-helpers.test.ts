@@ -1,0 +1,112 @@
+import { describe, expect, test } from "bun:test";
+import {
+  clampPage,
+  isPdfFile,
+  normalizeFolderName,
+  percentForPage,
+  titleFromFilename,
+  toEbookDto,
+  toFolderDto,
+} from "./ebook-helpers";
+
+describe("isPdfFile", () => {
+  test("accepts .pdf name or application/pdf type", () => {
+    expect(isPdfFile({ name: "Book.PDF" })).toBe(true);
+    expect(isPdfFile({ name: "x.bin", type: "application/pdf" })).toBe(true);
+    expect(isPdfFile({ name: "photo.png", type: "image/png" })).toBe(false);
+  });
+});
+
+describe("titleFromFilename", () => {
+  test("strips known extensions", () => {
+    expect(titleFromFilename("My Story.pdf")).toBe("My Story");
+    expect(titleFromFilename("cover.JPEG")).toBe("cover");
+    expect(titleFromFilename(".pdf")).toBe("Untitled");
+  });
+});
+
+describe("clampPage", () => {
+  test("clamps to valid range", () => {
+    expect(clampPage(0, 10)).toBe(1);
+    expect(clampPage(-3, 10)).toBe(1);
+    expect(clampPage(99, 10)).toBe(10);
+    expect(clampPage(4.7, 10)).toBe(4);
+    expect(clampPage(5, 0)).toBe(5);
+  });
+});
+
+describe("percentForPage", () => {
+  test("computes percent complete", () => {
+    expect(percentForPage(1, 0)).toBe("0.00");
+    expect(percentForPage(5, 10)).toBe("50.00");
+    expect(percentForPage(10, 10)).toBe("100.00");
+    expect(percentForPage(12, 10)).toBe("100.00");
+  });
+});
+
+describe("normalizeFolderName", () => {
+  test("trims and collapses whitespace", () => {
+    expect(normalizeFolderName("  Sci   Fi  ")).toBe("Sci Fi");
+  });
+});
+
+describe("dto mappers", () => {
+  test("toEbookDto maps album/pdf and dates", () => {
+    const createdAt = new Date("2024-01-02T03:04:05.000Z");
+    const dto = toEbookDto({
+      id: 1,
+      userId: 2,
+      folderId: null,
+      title: "T",
+      originalFilename: "t.pdf",
+      mimeType: "application/pdf",
+      kind: "pdf",
+      fileSizeBytes: 10,
+      pageCount: 3,
+      currentPage: 2,
+      percentComplete: "66.67",
+      lastReadAt: null,
+      createdAt,
+    });
+    expect(dto.kind).toBe("pdf");
+    expect(dto.folderId).toBeNull();
+    expect(dto.percentComplete).toBe(66.67);
+    expect(dto.lastReadAt).toBeNull();
+    expect(dto.createdAt).toBe(createdAt.toISOString());
+
+    expect(
+      toEbookDto({
+        id: 2,
+        userId: 2,
+        folderId: 9,
+        title: "A",
+        originalFilename: "a",
+        mimeType: "image/jpeg",
+        kind: "album",
+        fileSizeBytes: 1,
+        pageCount: 1,
+        currentPage: 1,
+        percentComplete: 10,
+        lastReadAt: createdAt,
+        createdAt,
+      }).kind,
+    ).toBe("album");
+  });
+
+  test("toFolderDto includes count", () => {
+    const createdAt = new Date("2024-06-01T00:00:00.000Z");
+    expect(
+      toFolderDto(
+        { id: 1, userId: 2, name: "Manga", sortOrder: 0, createdAt },
+        4,
+      ),
+    ).toEqual({
+      id: 1,
+      userId: 2,
+      name: "Manga",
+      sortOrder: 0,
+      ebookCount: 4,
+      createdAt: createdAt.toISOString(),
+    });
+  });
+});

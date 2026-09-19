@@ -103,6 +103,7 @@ export type AchievementPatchResponse = {
 export type Ebook = {
   id: number;
   userId: number;
+  folderId: number | null;
   title: string;
   originalFilename: string;
   mimeType: string;
@@ -112,6 +113,15 @@ export type Ebook = {
   currentPage: number;
   percentComplete: number;
   lastReadAt: string | null;
+  createdAt: string;
+};
+
+export type EbookFolder = {
+  id: number;
+  userId: number;
+  name: string;
+  sortOrder: number;
+  ebookCount: number;
   createdAt: string;
 };
 
@@ -232,7 +242,31 @@ export const api = {
       body: form,
     });
   },
-  listEbooks: () => request<{ ebooks: Ebook[] }>("/ebooks"),
+  listEbooks: (folderId?: number | "unfiled") => {
+    const params = new URLSearchParams();
+    if (folderId === "unfiled") params.set("folderId", "unfiled");
+    else if (typeof folderId === "number") params.set("folderId", String(folderId));
+    const qs = params.toString();
+    return request<{ ebooks: Ebook[] }>(`/ebooks${qs ? `?${qs}` : ""}`);
+  },
+  listEbookFolders: () => request<{ folders: EbookFolder[] }>("/ebooks/folders"),
+  createEbookFolder: (name: string) =>
+    request<{ folder: EbookFolder }>("/ebooks/folders", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  updateEbookFolder: (id: number, patch: { name?: string; sortOrder?: number }) =>
+    request<{ folder: EbookFolder }>(`/ebooks/folders/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteEbookFolder: (id: number) =>
+    request<void>(`/ebooks/folders/${id}`, { method: "DELETE" }),
+  moveEbook: (id: number, folderId: number | null) =>
+    request<{ ebook: Ebook }>(`/ebooks/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ folderId }),
+    }),
   getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
   listEbookImages: (id: number) => request<{ images: EbookImage[] }>(`/ebooks/${id}/images`),
   uploadAlbum: async (

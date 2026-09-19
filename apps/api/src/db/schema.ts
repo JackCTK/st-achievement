@@ -94,11 +94,26 @@ export const userAchievements = pgTable(
   ],
 );
 
+export const ebookFolders = pgTable(
+  "ebook_folders",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("ebook_folders_user_name_unique").on(table.userId, table.name)],
+);
+
 export const ebooks = pgTable("ebooks", {
   id: serial("id").primaryKey(),
   userId: integer("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
+  folderId: integer("folder_id").references(() => ebookFolders.id, { onDelete: "cascade" }),
   title: text("title").notNull().default(""),
   originalFilename: text("original_filename").notNull(),
   storageKey: text("storage_key").notNull(),
@@ -134,5 +149,6 @@ export type User = typeof users.$inferSelect;
 export type TrackedGame = typeof trackedGames.$inferSelect;
 export type Achievement = typeof achievements.$inferSelect;
 export type UserAchievement = typeof userAchievements.$inferSelect;
+export type EbookFolder = typeof ebookFolders.$inferSelect;
 export type Ebook = typeof ebooks.$inferSelect;
 export type EbookImage = typeof ebookImages.$inferSelect;

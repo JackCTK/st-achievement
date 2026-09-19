@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "bun run --watch src/index.ts",
     "start": "bun run src/index.ts",
+    "test": "bun test --concurrency=1",
+    "test:unit": "bun test --concurrency=1 src/lib src/env-helpers.test.ts src/services/ebook-storage.test.ts",
+    "test:integration": "bun test --concurrency=1 src/test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/db/migrate.ts",
     "db:push": "drizzle-kit push"

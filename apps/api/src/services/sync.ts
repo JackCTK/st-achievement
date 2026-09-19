@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import { achievements, trackedGames, userAchievements, users } from "../db/schema";
+import { completionFromCounts } from "../lib/achievement-helpers";
 import {
   getAppDetails,
   getGlobalAchievementPercentages,
@@ -17,7 +18,7 @@ export async function computeAchievementProgress(userId: number, appId: number) 
 
   const total = rows.length;
   const unlocked = rows.filter((row) => row.unlocked).length;
-  const completionPercent = total > 0 ? ((unlocked / total) * 100).toFixed(2) : "0";
+  const completionPercent = completionFromCounts(unlocked, total);
   return { total, unlocked, completionPercent };
 }
 
@@ -132,7 +133,7 @@ export async function syncGameForUser(userId: number, appId: number) {
   const unlocked = progress.total
     ? progress.unlocked
     : playerAchievements.filter((a) => a.unlocked).length;
-  const completion = total > 0 ? ((unlocked / total) * 100).toFixed(2) : "0";
+  const completion = completionFromCounts(unlocked, total);
   const name = details?.name ?? owned?.name ?? `App ${appId}`;
   const headerImage =
     details?.headerImage ??

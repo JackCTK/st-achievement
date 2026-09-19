@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package.json ./
 RUN bun install --production
 
-COPY tsconfig.json drizzle.config.ts ./
+COPY tsconfig.json drizzle.config.ts bunfig.toml ./
 COPY src ./src
 COPY drizzle ./drizzle
 
