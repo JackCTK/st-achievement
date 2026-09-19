@@ -14,6 +14,7 @@ import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 import { formatCompletion, formatLastPlayed } from "../lib/format";
 import { listCachedPdfIds, removeCachedPdfs } from "../lib/pdf-cache";
+import { renderPdfCoverUrl } from "../lib/pdf-cover";
 import { discardLiveIfEbook } from "../lib/pdf-session";
 
 type FolderFilter = "all" | "unfiled" | number;
@@ -34,6 +35,9 @@ const covers = ref<Record<number, string>>({});
 const titleInput = ref("");
 const busyId = ref<number | null>(null);
 const deleteTarget = ref<Ebook | null>(null);
+const renameEbookOpen = ref(false);
+const renameEbookTitle = ref("");
+const renameEbookTarget = ref<Ebook | null>(null);
 
 const newFolderOpen = ref(false);
 const newFolderName = ref("");
@@ -126,6 +130,17 @@ async function loadAlbumCover(ebook: Ebook) {
   }
 }
 
+async function loadPdfCover(ebook: Ebook) {
+  if (isAlbum(ebook) || covers.value[ebook.id]) return;
+  const url = await renderPdfCoverUrl(ebook.id);
+  if (!url) return;
+  covers.value = { ...covers.value, [ebook.id]: url };
+}
+
+function uploadFolderId(): number | undefined {
+  return typeof folderFilter.value === "number" ? folderFilter.value : undefined;
+}
+
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   if (bytes < 1024) return `${bytes} B`;
@@ -162,7 +177,9 @@ async function loadLibrary() {
     const [ebookData] = await Promise.all([api.listEbooks(), loadFolders()]);
     revokeCovers();
     ebooks.value = ebookData.ebooks;
-    void Promise.all(ebookData.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
+    void Promise.all(
+      ebookData.ebooks.map((item) => (isAlbum(item) ? loadAlbumCover(item) : loadPdfCover(item))),
+    );
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to load ebooks";
   } finally {
@@ -260,6 +277,65 @@ async function moveEbook(ebook: Ebook, folderId: number | null) {
   }
 }
 
+function openRenameEbook(ebook: Ebook) {
+  renameEbookTarget.value = ebook;
+  renameEbookTitle.value = ebook.title;
+  renameEbookOpen.value = true;
+}
+
+async function confirmRenameEbook() {
+  const target = renameEbookTarget.value;
+  const title = renameEbookTitle.value.trim();
+  if (!target || !title) return;
+  busyId.value = target.id;
+  error.value = null;
+  try {
+    const { ebook: updated } = await api.updateEbook(target.id, { title });
+    ebooks.value = ebooks.value.map((item) => (item.id === updated.id ? updated : item));
+    renameEbookOpen.value = false;
+    renameEbookTarget.value = null;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to rename book";
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function moveFolder(folder: EbookFolder, direction: -1 | 1) {
+  const ordered = [...folders.value].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+  );
+  const index = ordered.findIndex((item) => item.id === folder.id);
+  const swapWith = ordered[index + direction];
+  if (index < 0 || !swapWith) return;
+  folderBusy.value = true;
+  error.value = null;
+  try {
+    const [a, b] = await Promise.all([
+      api.updateEbookFolder(folder.id, { sortOrder: swapWith.sortOrder }),
+      api.updateEbookFolder(swapWith.id, { sortOrder: folder.sortOrder }),
+    ]);
+    const byId = new Map(folders.value.map((item) => [item.id, item]));
+    byId.set(a.folder.id, a.folder);
+    byId.set(b.folder.id, b.folder);
+    folders.value = [...byId.values()].sort(
+      (x, y) => x.sortOrder - y.sortOrder || x.name.localeCompare(y.name),
+    );
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to reorder folder";
+  } finally {
+    folderBusy.value = false;
+  }
+}
+
+function canMoveFolder(folder: EbookFolder, direction: -1 | 1): boolean {
+  const ordered = [...folders.value].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+  );
+  const index = ordered.findIndex((item) => item.id === folder.id);
+  return index >= 0 && Boolean(ordered[index + direction]);
+}
+
 async function onFileChange(event: Event) {
   const input = event.target as HTMLInputElement;
   const files = [...(input.files ?? [])];
@@ -286,6 +362,7 @@ async function onFileChange(event: Event) {
 
   uploading.value = true;
   uploadPercent.value = 0;
+  const folderId = uploadFolderId();
   try {
     let ebook: Ebook;
     if (pdfs.length === 1) {
@@ -293,8 +370,12 @@ async function onFileChange(event: Event) {
       if (file.size > MAX_EBOOK_BYTES) {
         throw new Error("File exceeds maximum upload size (300 MB).");
       }
-      ({ ebook } = await api.uploadEbook(file, titleInput.value || undefined, (percent) => {
-        uploadPercent.value = percent;
+      ({ ebook } = await api.uploadEbook(file, {
+        title: titleInput.value || undefined,
+        folderId,
+        onProgress: (percent) => {
+          uploadPercent.value = percent;
+        },
       }));
     } else {
       if (images.length > MAX_ALBUM_IMAGES) {
@@ -306,12 +387,19 @@ async function onFileChange(event: Event) {
       const sorted = [...images].sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
       );
-      ({ ebook } = await api.uploadAlbum(sorted, titleInput.value || undefined, (percent) => {
-        uploadPercent.value = percent;
+      ({ ebook } = await api.uploadAlbum(sorted, {
+        title: titleInput.value || undefined,
+        folderId,
+        onProgress: (percent) => {
+          uploadPercent.value = percent;
+        },
       }));
     }
     ebooks.value = [ebook, ...ebooks.value.filter((item) => item.id !== ebook.id)];
     titleInput.value = "";
+    if (isAlbum(ebook)) void loadAlbumCover(ebook);
+    else void loadPdfCover(ebook);
+    await loadFolders();
     await router.push({ name: "ebook-reader", params: { id: String(ebook.id) } });
   } catch (err) {
     uploadError.value = err instanceof Error ? err.message : "Upload failed";
@@ -449,6 +537,12 @@ onUnmounted(() => {
       <h2 class="text-base font-semibold text-[#1c1917]">Add a PDF</h2>
       <p class="mt-1 text-sm text-[#6b6560]">
         PDF up to 300 MB, or multiple JPG / PNG / WEBP / GIF as one album (100 images, 20 MB each).
+        <template v-if="activeFolder">
+          New uploads go into “{{ activeFolder.name }}”.
+        </template>
+        <template v-else>
+          New uploads stay Unfiled unless you pick a folder first.
+        </template>
       </p>
 
       <label class="mt-5 block text-sm font-medium text-[#44403c]" for="ebook-title">
@@ -530,6 +624,26 @@ onUnmounted(() => {
         <p class="text-sm text-[#6b6560]">
           Folder “{{ activeFolder.name }}”
         </p>
+        <Button
+          type="button"
+          size="small"
+          severity="secondary"
+          text
+          icon="pi pi-arrow-left"
+          label="Earlier"
+          :disabled="folderBusy || !canMoveFolder(activeFolder, -1)"
+          @click="moveFolder(activeFolder, -1)"
+        />
+        <Button
+          type="button"
+          size="small"
+          severity="secondary"
+          text
+          icon="pi pi-arrow-right"
+          label="Later"
+          :disabled="folderBusy || !canMoveFolder(activeFolder, 1)"
+          @click="moveFolder(activeFolder, 1)"
+        />
         <Button
           type="button"
           size="small"
@@ -629,6 +743,16 @@ onUnmounted(() => {
                   :disabled="busyId === ebook.id"
                   @update:modelValue="(value: number | null) => moveEbook(ebook, value)"
                 />
+                <Button
+                  type="button"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  label="Rename"
+                  icon="pi pi-pencil"
+                  :disabled="busyId === ebook.id"
+                  @click="openRenameEbook(ebook)"
+                />
                 <Button type="button" size="small" label="Read" icon="pi pi-book" @click="openReader(ebook)" />
                 <Button
                   type="button"
@@ -668,6 +792,30 @@ onUnmounted(() => {
           :loading="folderBusy"
           :disabled="!newFolderName.trim()"
           @click="createFolder"
+        />
+      </template>
+    </Dialog>
+
+    <Dialog
+      v-model:visible="renameEbookOpen"
+      modal
+      header="Rename book"
+    >
+      <label class="mb-2 block text-sm" for="rename-ebook-title">Title</label>
+      <InputText
+        id="rename-ebook-title"
+        v-model="renameEbookTitle"
+        maxlength="512"
+        fluid
+        @keyup.enter="confirmRenameEbook"
+      />
+      <template #footer>
+        <Button label="Cancel" severity="secondary" outlined @click="renameEbookOpen = false" />
+        <Button
+          label="Save"
+          :loading="busyId === renameEbookTarget?.id"
+          :disabled="!renameEbookTitle.trim()"
+          @click="confirmRenameEbook"
         />
       </template>
     </Dialog>

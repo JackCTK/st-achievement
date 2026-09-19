@@ -9,6 +9,7 @@ export type ChunkedUploadMeta = {
   userId: number;
   originalFilename: string;
   title: string | null;
+  folderId: number | null;
   fileSizeBytes: number;
   receivedBytes: number;
   chunkCount: number;
@@ -137,7 +138,7 @@ export async function readUploadMeta(
     const raw = await readFile(absolutePathForKey(key), "utf8");
     const meta = JSON.parse(raw) as ChunkedUploadMeta;
     if (meta.userId !== userId) return null;
-    return meta;
+    return { ...meta, folderId: meta.folderId ?? null };
   } catch (error) {
     const code =
       typeof error === "object" && error && "code" in error

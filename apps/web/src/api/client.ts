@@ -267,12 +267,20 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ folderId }),
     }),
+  updateEbook: (id: number, patch: { title?: string; folderId?: number | null }) =>
+    request<{ ebook: Ebook }>(`/ebooks/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
   getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
   listEbookImages: (id: number) => request<{ images: EbookImage[] }>(`/ebooks/${id}/images`),
   uploadAlbum: async (
     files: File[],
-    title?: string,
-    onProgress?: (percent: number) => void,
+    options?: {
+      title?: string;
+      folderId?: number | null;
+      onProgress?: (percent: number) => void;
+    },
   ) => {
     if (!files.length) {
       throw new ApiError(400, "Select at least one image");
@@ -290,6 +298,9 @@ export const api = {
       }
     }
 
+    const title = options?.title;
+    const folderId = options?.folderId;
+    const onProgress = options?.onProgress;
     const report = (percent: number) => onProgress?.(Math.min(100, Math.max(0, percent)));
     report(0);
     const { ebook } = await request<{ ebook: Ebook }>("/ebooks/albums", {
@@ -297,6 +308,7 @@ export const api = {
       body: JSON.stringify({
         imageCount: files.length,
         ...(title?.trim() ? { title: title.trim() } : {}),
+        ...(typeof folderId === "number" ? { folderId } : {}),
       }),
     });
 
@@ -321,13 +333,19 @@ export const api = {
   },
   uploadEbook: async (
     file: File,
-    title?: string,
-    onProgress?: (percent: number) => void,
+    options?: {
+      title?: string;
+      folderId?: number | null;
+      onProgress?: (percent: number) => void;
+    },
   ) => {
     if (file.size > MAX_EBOOK_BYTES) {
       throw new ApiError(413, "File exceeds maximum upload size");
     }
 
+    const title = options?.title;
+    const folderId = options?.folderId;
+    const onProgress = options?.onProgress;
     const report = (percent: number) => onProgress?.(Math.min(100, Math.max(0, percent)));
 
     if (file.size <= EBOOK_CHUNK_BYTES) {
@@ -335,6 +353,7 @@ export const api = {
       const form = new FormData();
       form.append("file", file);
       if (title?.trim()) form.append("title", title.trim());
+      if (typeof folderId === "number") form.append("folderId", String(folderId));
       const result = await request<{ ebook: Ebook }>("/ebooks", {
         method: "POST",
         body: form,
@@ -350,6 +369,7 @@ export const api = {
         fileSizeBytes: file.size,
         mimeType: file.type || "application/pdf",
         ...(title?.trim() ? { title: title.trim() } : {}),
+        ...(typeof folderId === "number" ? { folderId } : {}),
       }),
     });
 

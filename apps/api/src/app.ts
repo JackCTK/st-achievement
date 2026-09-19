@@ -4,6 +4,7 @@ import { Elysia, t } from "elysia";
 import { env } from "./env";
 import { authRoutes } from "./routes/auth";
 import { dashboardRoutes } from "./routes/dashboard";
+import { ebookLiveRoutes } from "./routes/ebook-live";
 import { ebookRoutes } from "./routes/ebooks";
 import { gamesRoutes } from "./routes/games";
 
@@ -64,6 +65,7 @@ export function createApp() {
     .use(authRoutes)
     .use(gamesRoutes)
     .use(dashboardRoutes)
+    .use(ebookLiveRoutes)
     .use(ebookRoutes);
 }
 

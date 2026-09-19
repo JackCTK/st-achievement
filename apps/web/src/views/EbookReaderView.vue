@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import * as pdfjs from "pdfjs-dist";
 import { api, type Ebook, type EbookImage } from "../api/client";
 import { getToken } from "../auth/token";
+import { connectEbookLive, type EbookLiveHandle } from "../lib/ebook-live";
 import { fillCacheFromNetwork, FULL_CACHE_MAX_BYTES, readCachedPdfBlob } from "../lib/pdf-cache";
 import { parkLiveSession, takeLiveSession } from "../lib/pdf-session";
 import AppNav from "../components/AppNav.vue";
@@ -50,6 +51,10 @@ let albumObserveTimer: ReturnType<typeof setTimeout> | null = null;
 
 let blobUrl: string | null = null;
 let progressTimer: ReturnType<typeof setTimeout> | null = null;
+let liveSession: EbookLiveHandle | null = null;
+let lastRemoteAt = 0;
+let applyingRemote = false;
+let suppressLocalSaveUntil = 0;
 let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 let chromeTimer: ReturnType<typeof setTimeout> | null = null;
 let renderTask: pdfjs.RenderTask | null = null;
@@ -193,10 +198,43 @@ async function saveProgress(page: number, total: number) {
   }
 }
 
+function stopLiveSession() {
+  liveSession?.close();
+  liveSession = null;
+}
+
+function startLiveSession(id: number) {
+  stopLiveSession();
+  liveSession = connectEbookLive({
+    ebookId: id,
+    onProgress: (msg) => {
+      if (msg.at < lastRemoteAt) return;
+      lastRemoteAt = msg.at;
+      if (msg.currentPage === currentPage.value) {
+        if (typeof msg.pageCount === "number" && msg.pageCount > 0) {
+          pageCount.value = msg.pageCount;
+        }
+        return;
+      }
+      applyingRemote = true;
+      suppressLocalSaveUntil = Date.now() + 800;
+      void goToPage(msg.currentPage, { fromRemote: true }).finally(() => {
+        applyingRemote = false;
+      });
+    },
+  });
+}
+
 function scheduleProgressSave(page: number, total: number) {
+  if (applyingRemote || Date.now() < suppressLocalSaveUntil) return;
   if (progressTimer) clearTimeout(progressTimer);
   progressTimer = setTimeout(() => {
-    void saveProgress(page, total);
+    if (applyingRemote || Date.now() < suppressLocalSaveUntil) return;
+    const sent =
+      liveSession?.sendProgress(page, total > 0 ? total : undefined) ?? false;
+    if (!sent) {
+      void saveProgress(page, total);
+    }
   }, 400);
 }
 
@@ -472,7 +510,7 @@ async function loadAlbum(meta: Ebook) {
   }
 }
 
-async function goToPage(page: number) {
+async function goToPage(page: number, opts?: { fromRemote?: boolean }) {
   const total = pageCount.value;
   const next = Math.min(Math.max(1, Math.floor(page)), total || 1);
   currentPage.value = next;
@@ -481,13 +519,13 @@ async function goToPage(page: number) {
     await ensureAlbumRange(next);
     await nextTick();
     scrollToAlbumPage(next);
-    scheduleProgressSave(next, total);
+    if (!opts?.fromRemote) scheduleProgressSave(next, total);
     return;
   }
   cancelPrefetch();
   await nextTick();
   await renderPage(next);
-  scheduleProgressSave(next, total);
+  if (!opts?.fromRemote) scheduleProgressSave(next, total);
 }
 
 function prevPage() {
@@ -583,6 +621,8 @@ async function loadReader() {
   disconnectAlbumObserver();
   revokeAlbumBlobs();
   releaseCurrentToSession();
+  stopLiveSession();
+  lastRemoteAt = 0;
 
   try {
     const id = ebookId.value;
@@ -593,6 +633,7 @@ async function loadReader() {
     const parked = takeLiveSession(id);
     const { ebook: meta } = await api.getEbook(id);
     ebook.value = meta;
+    startLiveSession(id);
 
     if (meta.kind === "album") {
       if (parked) {
@@ -748,6 +789,7 @@ onUnmounted(() => {
   resizeObserver = null;
   if (resizeTimer) clearTimeout(resizeTimer);
   if (progressTimer) clearTimeout(progressTimer);
+  stopLiveSession();
   clearChromeTimer();
   clearChromeClickTimer();
   cancelPrefetch();

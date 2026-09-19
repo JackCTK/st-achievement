@@ -42,6 +42,22 @@ function pgErrorCode(error: unknown): string {
   return "";
 }
 
+async function resolveOwnedFolderId(
+  userId: number,
+  folderId: number | string | null | undefined,
+): Promise<number | null> {
+  if (folderId === null || folderId === undefined || folderId === "") return null;
+  const id = typeof folderId === "number" ? folderId : Number(folderId);
+  if (!Number.isFinite(id) || id <= 0) throw new Error("FOLDER_NOT_FOUND");
+  const [folder] = await db
+    .select({ id: ebookFolders.id })
+    .from(ebookFolders)
+    .where(and(eq(ebookFolders.id, id), eq(ebookFolders.userId, userId)))
+    .limit(1);
+  if (!folder) throw new Error("FOLDER_NOT_FOUND");
+  return folder.id;
+}
+
 export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
   .use(authPlugin)
   .onError(({ error, set }) => {
@@ -303,12 +319,14 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         typeof body.title === "string" && body.title.trim()
           ? body.title.trim()
           : "Image album";
+      const folderId = await resolveOwnedFolderId(current.id, body.folderId);
       const storageKey = makeAlbumStorageKey(current.id);
 
       const [row] = await db
         .insert(ebooks)
         .values({
           userId: current.id,
+          folderId,
           title,
           originalFilename: title,
           storageKey,
@@ -331,6 +349,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       body: t.Object({
         imageCount: t.Number({ minimum: 1, maximum: MAX_ALBUM_IMAGES }),
         title: t.Optional(t.String({ maxLength: 512 })),
+        folderId: t.Optional(t.Union([t.Number({ minimum: 1 }), t.Null()])),
       }),
     },
   )
@@ -546,12 +565,14 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         typeof body.title === "string" && body.title.trim()
           ? body.title.trim()
           : titleFromFilename(file.name);
+      const folderId = await resolveOwnedFolderId(current.id, body.folderId);
 
       try {
         const [row] = await db
           .insert(ebooks)
           .values({
             userId: current.id,
+            folderId,
             title,
             originalFilename: file.name || "book.pdf",
             storageKey,
@@ -580,6 +601,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           maxSize: "300m",
         }),
         title: t.Optional(t.String({ maxLength: 512 })),
+        folderId: t.Optional(t.String({ maxLength: 32 })),
       }),
     },
   )
@@ -597,6 +619,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       }
 
       const uploadId = crypto.randomUUID();
+      const folderId = await resolveOwnedFolderId(current.id, body.folderId);
       await writeUploadMeta(current.id, uploadId, {
         userId: current.id,
         originalFilename,
@@ -604,6 +627,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           typeof body.title === "string" && body.title.trim()
             ? body.title.trim()
             : null,
+        folderId,
         fileSizeBytes: body.fileSizeBytes,
         receivedBytes: 0,
         chunkCount: 0,
@@ -623,6 +647,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         fileSizeBytes: t.Number({ minimum: 1 }),
         title: t.Optional(t.String({ maxLength: 512 })),
         mimeType: t.Optional(t.String({ maxLength: 128 })),
+        folderId: t.Optional(t.Union([t.Number({ minimum: 1 }), t.Null()])),
       }),
     },
   )
@@ -699,6 +724,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           .insert(ebooks)
           .values({
             userId: current.id,
+            folderId: meta.folderId ?? null,
             title,
             originalFilename: meta.originalFilename || "book.pdf",
             storageKey,
@@ -848,7 +874,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
   )
   .patch(
     "/:id",
-    async ({ user, params, body }) => {
+    async ({ user, params, body, set }) => {
       const current = requireUser(user);
       const id = Number(params.id);
       if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
@@ -860,24 +886,28 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         .limit(1);
       if (!row) throw new Error("NOT_FOUND");
 
-      let folderId: number | null = null;
-      if (body.folderId !== null && body.folderId !== undefined) {
-        const nextFolderId = Number(body.folderId);
-        if (!Number.isFinite(nextFolderId) || nextFolderId <= 0) {
-          throw new Error("FOLDER_NOT_FOUND");
+      const updates: { title?: string; folderId?: number | null } = {};
+
+      if (body.title !== undefined) {
+        const title = body.title.trim();
+        if (!title || title.length > 512) {
+          set.status = 400;
+          return { error: "Title is required" };
         }
-        const [folder] = await db
-          .select()
-          .from(ebookFolders)
-          .where(and(eq(ebookFolders.id, nextFolderId), eq(ebookFolders.userId, current.id)))
-          .limit(1);
-        if (!folder) throw new Error("FOLDER_NOT_FOUND");
-        folderId = folder.id;
+        updates.title = title;
+      }
+
+      if (body.folderId !== undefined) {
+        updates.folderId = await resolveOwnedFolderId(current.id, body.folderId);
+      }
+
+      if (!Object.keys(updates).length) {
+        return { ebook: toEbookDto(row) };
       }
 
       const [updated] = await db
         .update(ebooks)
-        .set({ folderId })
+        .set(updates)
         .where(eq(ebooks.id, row.id))
         .returning();
 
@@ -886,14 +916,15 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
     {
       detail: {
         tags: ["Ebooks"],
-        summary: "Move ebook into a folder or unfiled",
+        summary: "Rename ebook or move into a folder / unfiled",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({
         id: t.String(),
       }),
       body: t.Object({
-        folderId: t.Union([t.Number({ minimum: 1 }), t.Null()]),
+        title: t.Optional(t.String({ minLength: 1, maxLength: 512 })),
+        folderId: t.Optional(t.Union([t.Number({ minimum: 1 }), t.Null()])),
       }),
     },
   )

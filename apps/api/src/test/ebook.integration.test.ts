@@ -67,9 +67,29 @@ describe("ebook api", () => {
     expect(renamed.status).toBe(200);
     expect(renamed.body.folder.name).toBe("Fantasy");
 
+    const folderB = await json<{ folder: { id: number; sortOrder: number } }>("/ebooks/folders", {
+      method: "POST",
+      token: session.token,
+      body: JSON.stringify({ name: "Comics" }),
+    });
+    expect(folderB.status).toBe(201);
+    const folderBId = folderB.body.folder.id;
+
+    const reordered = await json<{ folder: { id: number; sortOrder: number } }>(
+      `/ebooks/folders/${folderId}`,
+      {
+        method: "PATCH",
+        token: session.token,
+        body: JSON.stringify({ sortOrder: folderB.body.folder.sortOrder + 1 }),
+      },
+    );
+    expect(reordered.status).toBe(200);
+    expect(reordered.body.folder.sortOrder).toBe(folderB.body.folder.sortOrder + 1);
+
     const form = new FormData();
     form.append("file", new File([MINIMAL_PDF], "demo-book.pdf", { type: "application/pdf" }));
     form.append("title", "Demo Book");
+    form.append("folderId", String(folderId));
     const upload = await json<{ ebook: { id: number; title: string; folderId: number | null } }>(
       "/ebooks/",
       {
@@ -80,16 +100,36 @@ describe("ebook api", () => {
     );
     expect(upload.status).toBe(201);
     expect(upload.body.ebook.title).toBe("Demo Book");
-    expect(upload.body.ebook.folderId).toBeNull();
+    expect(upload.body.ebook.folderId).toBe(folderId);
     const ebookId = upload.body.ebook.id;
+
+    const renamedBook = await json<{ ebook: { title: string; folderId: number | null } }>(
+      `/ebooks/${ebookId}`,
+      {
+        method: "PATCH",
+        token: session.token,
+        body: JSON.stringify({ title: "Renamed Demo" }),
+      },
+    );
+    expect(renamedBook.status).toBe(200);
+    expect(renamedBook.body.ebook.title).toBe("Renamed Demo");
+    expect(renamedBook.body.ebook.folderId).toBe(folderId);
 
     const moved = await json<{ ebook: { folderId: number | null } }>(`/ebooks/${ebookId}`, {
       method: "PATCH",
       token: session.token,
-      body: JSON.stringify({ folderId }),
+      body: JSON.stringify({ folderId: null }),
     });
     expect(moved.status).toBe(200);
-    expect(moved.body.ebook.folderId).toBe(folderId);
+    expect(moved.body.ebook.folderId).toBeNull();
+
+    const back = await json<{ ebook: { folderId: number | null } }>(`/ebooks/${ebookId}`, {
+      method: "PATCH",
+      token: session.token,
+      body: JSON.stringify({ folderId }),
+    });
+    expect(back.status).toBe(200);
+    expect(back.body.ebook.folderId).toBe(folderId);
 
     const filtered = await json<{ ebooks: { id: number }[] }>(`/ebooks/?folderId=${folderId}`, {
       token: session.token,
@@ -119,6 +159,11 @@ describe("ebook api", () => {
       { token: session.token },
     );
     expect(folders.body.folders.find((f) => f.id === folderId)?.ebookCount).toBe(1);
+
+    await json(`/ebooks/folders/${folderBId}`, {
+      method: "DELETE",
+      token: session.token,
+    });
 
     const deleted = await json(`/ebooks/folders/${folderId}`, {
       method: "DELETE",
