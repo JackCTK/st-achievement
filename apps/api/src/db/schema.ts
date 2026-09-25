@@ -1,5 +1,6 @@
 import {
   boolean,
+  index,
   integer,
   numeric,
   pgTable,
@@ -48,7 +49,14 @@ export const trackedGames = pgTable(
     syncedAt: timestamp("synced_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [unique("tracked_games_user_app_unique").on(table.userId, table.appId)],
+  (table) => [
+    unique("tracked_games_user_app_unique").on(table.userId, table.appId),
+    index("tracked_games_user_recent_idx").on(
+      table.userId,
+      table.lastPlayedAt.desc(),
+      table.name,
+    ),
+  ],
 );
 
 export const achievements = pgTable(
@@ -64,7 +72,11 @@ export const achievements = pgTable(
     hidden: boolean("hidden").notNull().default(false),
     globalPercent: numeric("global_percent", { precision: 6, scale: 3 }),
   },
-  (table) => [unique("achievements_app_api_unique").on(table.appId, table.apiName)],
+  (table) => [
+    unique("achievements_app_api_unique").on(table.appId, table.apiName),
+    index("achievements_app_display_idx").on(table.appId, table.displayName),
+    index("achievements_app_global_percent_idx").on(table.appId, table.globalPercent),
+  ],
 );
 
 export const userAchievements = pgTable(
@@ -91,6 +103,11 @@ export const userAchievements = pgTable(
       table.appId,
       table.apiName,
     ),
+    index("user_achievements_user_app_unlocked_idx").on(
+      table.userId,
+      table.appId,
+      table.unlocked,
+    ),
   ],
 );
 
@@ -105,7 +122,10 @@ export const ebookFolders = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [unique("ebook_folders_user_name_unique").on(table.userId, table.name)],
+  (table) => [
+    unique("ebook_folders_user_name_unique").on(table.userId, table.name),
+    index("ebook_folders_user_sort_idx").on(table.userId, table.sortOrder, table.name),
+  ],
 );
 
 export const ebooks = pgTable("ebooks", {
@@ -127,7 +147,15 @@ export const ebooks = pgTable("ebooks", {
     .default("0"),
   lastReadAt: timestamp("last_read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  index("ebooks_user_folder_idx").on(table.userId, table.folderId),
+  index("ebooks_folder_id_idx").on(table.folderId),
+  index("ebooks_user_recent_idx").on(
+    table.userId,
+    table.lastReadAt.desc(),
+    table.createdAt.desc(),
+  ),
+]);
 
 export const ebookImages = pgTable(
   "ebook_images",

@@ -4,7 +4,21 @@ import { db } from "../db";
 import { users } from "../db/schema";
 import { authPlugin, requireUser, toAuthUser } from "../plugins/auth";
 import { isValidUsername, normalizeUsername } from "../lib/auth-helpers";
+import { convertImageToWebp } from "../lib/image-webp";
+import { sniffImage } from "../lib/image";
 import { getPlayerSummary, resolveSteamIdInput } from "../services/steam";
+import {
+  absolutePathForKey,
+  deleteUploadFile,
+  isAvatarFilename,
+  isLocalAvatarUrl,
+  makeAvatarStorageKey,
+  publicAvatarUrl,
+  storageKeyFromPublicAvatarUrl,
+  writeUploadFile,
+} from "../services/ebook-storage";
+
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 const userResponse = t.Object({
   id: t.Number(),
@@ -19,8 +33,28 @@ const authBody = t.Object({
   password: t.String({ minLength: 8, maxLength: 128 }),
 });
 
+async function deleteLocalAvatar(url: string | null | undefined) {
+  if (!url) return;
+  const key = storageKeyFromPublicAvatarUrl(url);
+  if (key) await deleteUploadFile(key);
+}
+
 export const authRoutes = new Elysia({ prefix: "/auth" })
   .use(authPlugin)
+  .onError(({ error, set }) => {
+    if (error instanceof Error && error.message === "UNAUTHORIZED") {
+      set.status = 401;
+      return { error: "Unauthorized" };
+    }
+    if (error instanceof Error && error.message === "INVALID_IMAGE") {
+      set.status = 400;
+      return { error: "Use a JPEG, PNG, GIF, or WebP image" };
+    }
+    if (error instanceof Error && error.message === "FILE_TOO_LARGE") {
+      set.status = 413;
+      return { error: "Image must be 5 MB or smaller" };
+    }
+  })
   .post(
     "/register",
     async ({ body, jwt, set }) => {
@@ -129,12 +163,15 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
           return { error: "This Steam ID is already linked to another account" };
         }
 
+        const [row] = await db.select().from(users).where(eq(users.id, current.id)).limit(1);
+        const keepCustomAvatar = row ? isLocalAvatarUrl(row.avatarUrl) : false;
+
         const [updated] = await db
           .update(users)
           .set({
             steamId: summary.steamId,
             personaName: summary.personaName,
-            avatarUrl: summary.avatarUrl,
+            avatarUrl: keepCustomAvatar ? row!.avatarUrl : summary.avatarUrl,
           })
           .where(eq(users.id, current.id))
           .returning();
@@ -223,6 +260,141 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       response: {
         200: t.Object({ ok: t.Boolean() }),
         400: t.Object({ error: t.String() }),
+        401: t.Object({ error: t.String() }),
+      },
+    },
+  )
+  .get(
+    "/avatars/:filename",
+    async ({ params, set, request }) => {
+      if (!isAvatarFilename(params.filename)) {
+        set.status = 404;
+        return { error: "Not found" };
+      }
+
+      const storageKey = `avatars/${params.filename}`;
+      const path = absolutePathForKey(storageKey);
+      const file = Bun.file(path);
+      if (!(await file.exists())) {
+        set.status = 404;
+        return { error: "Not found" };
+      }
+
+      const etag = `"${storageKey}:${file.size}"`;
+      if (request.headers.get("if-none-match") === etag) {
+        return new Response(null, { status: 304, headers: { ETag: etag } });
+      }
+
+      return new Response(file, {
+        headers: {
+          "Content-Type": "image/webp",
+          "Content-Length": String(file.size),
+          "Cache-Control": "public, max-age=31536000, immutable",
+          ETag: etag,
+        },
+      });
+    },
+    {
+      detail: {
+        tags: ["Auth"],
+        summary: "Serve a profile avatar (WebP)",
+      },
+      params: t.Object({ filename: t.String() }),
+    },
+  )
+  .post(
+    "/avatar",
+    async ({ user, body, set }) => {
+      const current = requireUser(user);
+      const file = body.file;
+      if (!(file instanceof File)) {
+        set.status = 400;
+        return { error: "Image file is required" };
+      }
+      if (file.size > MAX_AVATAR_BYTES) {
+        throw new Error("FILE_TOO_LARGE");
+      }
+
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!sniffImage(bytes)) {
+        throw new Error("INVALID_IMAGE");
+      }
+
+      const webp = await convertImageToWebp(bytes);
+      const storageKey = makeAvatarStorageKey();
+      await writeUploadFile(storageKey, webp);
+      const url = publicAvatarUrl(storageKey);
+
+      const [row] = await db.select().from(users).where(eq(users.id, current.id)).limit(1);
+      const previous = row?.avatarUrl ?? "";
+
+      const [updated] = await db
+        .update(users)
+        .set({ avatarUrl: url })
+        .where(eq(users.id, current.id))
+        .returning();
+
+      if (previous && previous !== url) {
+        await deleteLocalAvatar(previous);
+      }
+
+      set.status = 200;
+      return { user: toAuthUser(updated!) };
+    },
+    {
+      detail: {
+        tags: ["Auth"],
+        summary: "Upload profile image (converted to WebP)",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Object({
+        file: t.File({
+          type: [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+            "image/jpg",
+            "application/octet-stream",
+          ],
+          maxSize: "5m",
+        }),
+      }),
+      response: {
+        200: t.Object({ user: userResponse }),
+        400: t.Object({ error: t.String() }),
+        401: t.Object({ error: t.String() }),
+        413: t.Object({ error: t.String() }),
+      },
+    },
+  )
+  .delete(
+    "/avatar",
+    async ({ user, set }) => {
+      const current = requireUser(user);
+      const [row] = await db.select().from(users).where(eq(users.id, current.id)).limit(1);
+      if (!row) {
+        set.status = 401;
+        return { error: "Unauthorized" };
+      }
+
+      await deleteLocalAvatar(row.avatarUrl);
+      const [updated] = await db
+        .update(users)
+        .set({ avatarUrl: "" })
+        .where(eq(users.id, current.id))
+        .returning();
+
+      return { user: toAuthUser(updated!) };
+    },
+    {
+      detail: {
+        tags: ["Auth"],
+        summary: "Remove custom profile image",
+        security: [{ bearerAuth: [] }],
+      },
+      response: {
+        200: t.Object({ user: userResponse }),
         401: t.Object({ error: t.String() }),
       },
     },

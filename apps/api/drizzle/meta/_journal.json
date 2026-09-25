@@ -50,6 +50,13 @@
       "when": 1789800000000,
       "tag": "0006_ebook_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790320000000,
+      "tag": "0007_query_indexes",
+      "breakpoints": true
     }
   ]
 }

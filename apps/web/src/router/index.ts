@@ -1,8 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { getToken } from "../auth/token";
 import { useAuth } from "../composables/useAuth";
-import EbookLibraryView from "../views/EbookLibraryView.vue";
-import EbookReaderView from "../views/EbookReaderView.vue";
 import GameDetailView from "../views/GameDetailView.vue";
 import AchievementEditView from "../views/AchievementEditView.vue";
 import GamesListView from "../views/GamesListView.vue";
@@ -44,13 +42,13 @@ export const router = createRouter({
     {
       path: "/ebooks",
       name: "ebooks",
-      component: EbookLibraryView,
+      component: () => import("../views/EbookLibraryView.vue"),
       meta: { requiresAuth: true, theme: "ebook" },
     },
     {
       path: "/ebooks/:id",
       name: "ebook-reader",
-      component: EbookReaderView,
+      component: () => import("../views/EbookReaderView.vue"),
       meta: { requiresAuth: true, theme: "ebook" },
     },
     {

@@ -1,5 +1,8 @@
 FROM oven/bun:1.1.26-alpine
 
+# sharp prebuilds need libstdc++ on Alpine
+RUN apk add --no-cache libstdc++
+
 WORKDIR /app
 
 COPY package.json ./

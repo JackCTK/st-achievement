@@ -62,6 +62,9 @@ export function makeAlbumImageKey(albumKey: string, index: number, ext: string):
 const ACHIEVEMENT_ICON_FILE =
   /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.(png|jpe?g|gif|webp)$/i;
 
+const AVATAR_FILE =
+  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.webp$/i;
+
 export function makeAchievementIconKey(ext: string): string {
   const safeExt = ext.replace(/[^a-z0-9]/gi, "").toLowerCase() || "png";
   return `achievement-icons/${crypto.randomUUID()}.${safeExt}`;
@@ -84,6 +87,41 @@ export function storageKeyFromPublicIconUrl(url: string): string | null {
     const path = url.startsWith("http") ? new URL(url).pathname : url;
     const match = path.match(/\/(?:api\/)?games\/icons\/([\da-f-]{36}\.(?:png|jpe?g|gif|webp))$/i);
     return match ? `achievement-icons/${match[1]}` : null;
+  } catch {
+    return null;
+  }
+}
+
+export function makeAvatarStorageKey(): string {
+  return `avatars/${crypto.randomUUID()}.webp`;
+}
+
+export function publicAvatarUrl(storageKey: string): string {
+  const filename = storageKey.split("/").pop() ?? "";
+  if (!AVATAR_FILE.test(filename)) {
+    throw new Error("INVALID_STORAGE_KEY");
+  }
+  return `/api/auth/avatars/${filename}`;
+}
+
+export function isAvatarFilename(filename: string): boolean {
+  return AVATAR_FILE.test(filename);
+}
+
+export function isLocalAvatarUrl(url: string): boolean {
+  try {
+    const path = url.startsWith("http") ? new URL(url).pathname : url;
+    return /\/(?:api\/)?auth\/avatars\/[\da-f-]{36}\.webp$/i.test(path);
+  } catch {
+    return false;
+  }
+}
+
+export function storageKeyFromPublicAvatarUrl(url: string): string | null {
+  try {
+    const path = url.startsWith("http") ? new URL(url).pathname : url;
+    const match = path.match(/\/(?:api\/)?auth\/avatars\/([\da-f-]{36}\.webp)$/i);
+    return match ? `avatars/${match[1]}` : null;
   } catch {
     return null;
   }

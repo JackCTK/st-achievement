@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import * as pdfjs from "pdfjs-dist";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { api, type Ebook, type EbookImage } from "../api/client";
 import { getToken } from "../auth/token";
 import { connectEbookLive, type EbookLiveHandle } from "../lib/ebook-live";
 import { fillCacheFromNetwork, FULL_CACHE_MAX_BYTES, readCachedPdfBlob } from "../lib/pdf-cache";
+import { loadPdfjs } from "../lib/pdfjs";
 import { parkLiveSession, takeLiveSession } from "../lib/pdf-session";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 
-// Stable public URL (copied by vite plugin) — avoids broken hashed /assets worker imports
-pdfjs.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL}pdf.worker.min.mjs`;
+/** Cap retina scale so a phone at 3x does not paint a full-width page at 3x. */
+const MAX_OUTPUT_SCALE = 2;
+
+function outputScale(): number {
+  return Math.min(window.devicePixelRatio || 1, MAX_OUTPUT_SCALE);
+}
 
 const route = useRoute();
 const router = useRouter();
@@ -28,7 +33,7 @@ const immersive = ref(false);
 const showChrome = ref(true);
 
 // Do NOT put PDF.js proxies in ref()/reactive() — Vue Proxy breaks private fields (#n).
-let pdfDoc: pdfjs.PDFDocumentProxy | null = null;
+let pdfDoc: PDFDocumentProxy | null = null;
 const currentPage = ref(1);
 const pageCount = ref(0);
 const pageInput = ref("1");
@@ -57,15 +62,15 @@ let applyingRemote = false;
 let suppressLocalSaveUntil = 0;
 let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 let chromeTimer: ReturnType<typeof setTimeout> | null = null;
-let renderTask: pdfjs.RenderTask | null = null;
+let renderTask: RenderTask | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let lastTapAt = 0;
 let lastTapX = 0;
 let lastTapY = 0;
 let chromeClickTimer: ReturnType<typeof setTimeout> | null = null;
 let prefetchToken = 0;
-let prefetchRenderTask: pdfjs.RenderTask | null = null;
-let openTask: ReturnType<typeof pdfjs.getDocument> | null = null;
+let prefetchRenderTask: RenderTask | null = null;
+let openTask: PDFDocumentLoadingTask | null = null;
 
 type PageBitmap = {
   page: number;
@@ -314,17 +319,17 @@ async function renderPageToBitmap(pageNum: number, token: number): Promise<void>
 
   const unscaled = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: (layoutWidth / unscaled.width) * zoom.value });
-  const outputScale = window.devicePixelRatio || 1;
+  const scale = outputScale();
   const cssW = Math.floor(viewport.width);
   const cssH = Math.floor(viewport.height);
 
   const offscreen = document.createElement("canvas");
-  offscreen.width = Math.floor(viewport.width * outputScale);
-  offscreen.height = Math.floor(viewport.height * outputScale);
+  offscreen.width = Math.floor(viewport.width * scale);
+  offscreen.height = Math.floor(viewport.height * scale);
   const context = offscreen.getContext("2d");
   if (!context) return;
 
-  const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
+  const transform = scale !== 1 ? [scale, 0, 0, scale, 0, 0] : undefined;
   prefetchRenderTask = page.render({
     canvasContext: context,
     viewport,
@@ -333,6 +338,7 @@ async function renderPageToBitmap(pageNum: number, token: number): Promise<void>
   });
   try {
     await prefetchRenderTask.promise;
+    page.cleanup();
   } finally {
     prefetchRenderTask = null;
   }
@@ -348,19 +354,14 @@ function cancelPrefetch() {
 
 function queuePrefetch(around: number) {
   const token = ++prefetchToken;
-  const total = pageCount.value;
-  const offsets = [1, -1, 2, -2];
+  const pageNum = around + 1;
+  if (pageNum < 1 || pageNum > pageCount.value || cacheMatch(pageNum)) return;
   void (async () => {
-    for (const offset of offsets) {
-      if (token !== prefetchToken) return;
-      const pageNum = around + offset;
-      if (pageNum < 1 || pageNum > total) continue;
-      if (cacheMatch(pageNum)) continue;
-      try {
-        await renderPageToBitmap(pageNum, token);
-      } catch (err) {
-        if (err instanceof Error && err.name === "RenderingCancelledException") return;
-      }
+    if (token !== prefetchToken) return;
+    try {
+      await renderPageToBitmap(pageNum, token);
+    } catch (err) {
+      if (err instanceof Error && err.name === "RenderingCancelledException") return;
     }
     if (token === prefetchToken) pruneBitmaps(around);
   })();
@@ -393,15 +394,15 @@ async function renderPage(pageNum: number) {
     const context = canvas.getContext("2d");
     if (!context) return;
 
-    const outputScale = window.devicePixelRatio || 1;
+    const scale = outputScale();
     const cssW = Math.floor(viewport.width);
     const cssH = Math.floor(viewport.height);
-    canvas.width = Math.floor(viewport.width * outputScale);
-    canvas.height = Math.floor(viewport.height * outputScale);
+    canvas.width = Math.floor(viewport.width * scale);
+    canvas.height = Math.floor(viewport.height * scale);
     canvas.style.width = `${cssW}px`;
     canvas.style.removeProperty("height");
 
-    const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
+    const transform = scale !== 1 ? [scale, 0, 0, scale, 0, 0] : undefined;
     renderTask = page.render({
       canvasContext: context,
       viewport,
@@ -410,6 +411,7 @@ async function renderPage(pageNum: number) {
     });
     await renderTask.promise;
     renderTask = null;
+    page.cleanup();
     if (currentPage.value !== pageNum) return;
     await storeCanvasBitmap(pageNum, canvas, layoutWidth, cssW, cssH);
     queuePrefetch(pageNum);
@@ -671,6 +673,7 @@ async function loadReader() {
       if (parked.blobUrl) URL.revokeObjectURL(parked.blobUrl);
     }
 
+    const pdfjs = await loadPdfjs();
     const cachePromise = readCachedPdfBlob(id);
     const networkTask = pdfjs.getDocument({
       url: `/api/ebooks/${id}/file`,

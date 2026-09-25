@@ -194,6 +194,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+  uploadAvatar: async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ user: AuthUser }>("/auth/avatar", {
+      method: "POST",
+      body: form,
+    });
+  },
+  deleteAvatar: () =>
+    request<{ user: AuthUser }>("/auth/avatar", {
+      method: "DELETE",
+    }),
   me: () => request<AuthUser>("/auth/me"),
   dashboard: () => request<DashboardSummary>("/dashboard"),
   listGames: () => request<{ games: TrackedGame[] }>("/games"),

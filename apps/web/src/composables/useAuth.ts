@@ -80,6 +80,28 @@ export function useAuth() {
     }
   }
 
+  async function uploadAvatar(file: File) {
+    loading.value = true;
+    try {
+      const { user: updated } = await api.uploadAvatar(file);
+      user.value = updated;
+      return updated;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function deleteAvatar() {
+    loading.value = true;
+    try {
+      const { user: updated } = await api.deleteAvatar();
+      user.value = updated;
+      return updated;
+    } finally {
+      loading.value = false;
+    }
+  }
+
   function logout() {
     clearToken();
     user.value = null;
@@ -97,6 +119,8 @@ export function useAuth() {
     login,
     linkSteamId,
     changePassword,
+    uploadAvatar,
+    deleteAvatar,
     logout,
   };
 }

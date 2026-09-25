@@ -1,11 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import {
   isAchievementIconFilename,
+  isAvatarFilename,
+  isLocalAvatarUrl,
   makeAchievementIconKey,
   makeAlbumImageKey,
   makeAlbumStorageKey,
+  makeAvatarStorageKey,
   makePdfStorageKey,
   publicAchievementIconUrl,
+  publicAvatarUrl,
+  storageKeyFromPublicAvatarUrl,
   storageKeyFromPublicIconUrl,
 } from "../services/ebook-storage";
 
@@ -27,5 +32,16 @@ describe("ebook-storage keys", () => {
     expect(isAchievementIconFilename(filename)).toBe(true);
     expect(isAchievementIconFilename("../x.png")).toBe(false);
     expect(isAchievementIconFilename("abc.png")).toBe(false);
+  });
+
+  test("avatar urls round-trip", () => {
+    const key = makeAvatarStorageKey();
+    expect(key).toMatch(/^avatars\/.+\.webp$/);
+    const url = publicAvatarUrl(key);
+    expect(url).toMatch(/^\/api\/auth\/avatars\/.+\.webp$/);
+    expect(storageKeyFromPublicAvatarUrl(url)).toBe(key);
+    expect(isLocalAvatarUrl(url)).toBe(true);
+    expect(isLocalAvatarUrl("https://cdn.steam/avatar.jpg")).toBe(false);
+    expect(isAvatarFilename(key.split("/").pop()!)).toBe(true);
   });
 });

@@ -4,6 +4,7 @@ import {
   ensureDb,
   getApp,
   json,
+  MINIMAL_PNG,
   registerUser,
   type AuthSession,
 } from "./helpers";
@@ -59,5 +60,36 @@ describe("auth api", () => {
       body: JSON.stringify({ username: session.username, password: "wrongpass1" }),
     });
     expect(badLogin.status).toBe(401);
+  });
+
+  test("upload avatar converts to webp and delete clears it", async () => {
+    const ready = await ensureDb();
+    if (!ready) {
+      throw new Error("Postgres not reachable — start docker compose postgres for integration tests");
+    }
+
+    session = await registerUser("avatar");
+    const form = new FormData();
+    form.append("file", new File([MINIMAL_PNG], "face.png", { type: "image/png" }));
+
+    const uploaded = await json<{ user: { avatarUrl: string } }>("/auth/avatar", {
+      method: "POST",
+      token: session.token,
+      body: form,
+    });
+    expect(uploaded.status).toBe(200);
+    expect(uploaded.body.user.avatarUrl).toMatch(/^\/api\/auth\/avatars\/.+\.webp$/);
+
+    const avatarPath = uploaded.body.user.avatarUrl.replace(/^\/api/, "");
+    const served = await getApp().handle(new Request(`http://localhost${avatarPath}`));
+    expect(served.status).toBe(200);
+    expect(served.headers.get("content-type")).toBe("image/webp");
+
+    const cleared = await json<{ user: { avatarUrl: string } }>("/auth/avatar", {
+      method: "DELETE",
+      token: session.token,
+    });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.user.avatarUrl).toBe("");
   });
 });

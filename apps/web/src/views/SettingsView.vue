@@ -1,12 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
-const { user, isAuthenticated, bootstrap, linkSteamId, changePassword, loading } = useAuth();
+const {
+  user,
+  isAuthenticated,
+  bootstrap,
+  linkSteamId,
+  changePassword,
+  uploadAvatar,
+  deleteAvatar,
+  loading,
+} = useAuth();
 
 const steamInput = ref("");
 const steamError = ref<string | null>(null);
@@ -17,6 +26,15 @@ const newPassword = ref("");
 const confirmPassword = ref("");
 const passwordError = ref<string | null>(null);
 const passwordSuccess = ref<string | null>(null);
+
+const avatarInput = ref<HTMLInputElement | null>(null);
+const avatarError = ref<string | null>(null);
+const avatarSuccess = ref<string | null>(null);
+const avatarBusy = ref(false);
+
+const hasCustomAvatar = computed(() =>
+  Boolean(user.value?.avatarUrl?.includes("/auth/avatars/")),
+);
 
 onMounted(async () => {
   await bootstrap();
@@ -56,6 +74,50 @@ async function savePassword() {
     passwordError.value = err instanceof Error ? err.message : "Failed to change password";
   }
 }
+
+async function onAvatarChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  avatarError.value = null;
+  avatarSuccess.value = null;
+  if (!file) return;
+
+  if (!file.type.startsWith("image/") && !/\.(jpe?g|png|gif|webp)$/i.test(file.name)) {
+    avatarError.value = "Choose a JPEG, PNG, GIF, or WebP image.";
+    input.value = "";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    avatarError.value = "Image must be 5 MB or smaller.";
+    input.value = "";
+    return;
+  }
+
+  avatarBusy.value = true;
+  try {
+    await uploadAvatar(file);
+    avatarSuccess.value = "Profile image updated.";
+  } catch (err) {
+    avatarError.value = err instanceof Error ? err.message : "Failed to upload image";
+  } finally {
+    avatarBusy.value = false;
+    input.value = "";
+  }
+}
+
+async function onRemoveAvatar() {
+  avatarError.value = null;
+  avatarSuccess.value = null;
+  avatarBusy.value = true;
+  try {
+    await deleteAvatar();
+    avatarSuccess.value = "Profile image removed.";
+  } catch (err) {
+    avatarError.value = err instanceof Error ? err.message : "Failed to remove image";
+  } finally {
+    avatarBusy.value = false;
+  }
+}
 </script>
 
 <template>
@@ -67,11 +129,64 @@ async function savePassword() {
         Account settings
       </h1>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        Update your Steam ID or change your password.
+        Update your profile image, Steam ID, or password.
       </p>
     </header>
 
     <section class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
+        Profile image
+      </h2>
+      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+        Uploads are converted to WebP and resized before saving. Custom images are kept when you refresh Steam.
+      </p>
+
+      <div class="mt-5 flex flex-wrap items-center gap-4">
+        <Avatar
+          v-if="user?.avatarUrl"
+          :image="user.avatarUrl"
+          shape="circle"
+          size="xlarge"
+        />
+        <Avatar
+          v-else-if="user"
+          :label="(user.personaName || user.username).slice(0, 1).toUpperCase()"
+          shape="circle"
+          size="xlarge"
+        />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            ref="avatarInput"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+            class="hidden"
+            @change="onAvatarChange"
+          />
+          <Button
+            type="button"
+            icon="pi pi-upload"
+            label="Upload image"
+            :loading="avatarBusy || loading"
+            @click="avatarInput?.click()"
+          />
+          <Button
+            v-if="hasCustomAvatar"
+            type="button"
+            severity="secondary"
+            outlined
+            icon="pi pi-trash"
+            label="Remove"
+            :disabled="avatarBusy || loading"
+            @click="onRemoveAvatar"
+          />
+        </div>
+      </div>
+      <Message v-if="avatarError" class="mt-3" severity="error" size="small">{{ avatarError }}</Message>
+      <Message v-if="avatarSuccess" class="mt-3" severity="success" size="small">{{ avatarSuccess }}</Message>
+    </section>
+
+    <section class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
       <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
         Steam ID
       </h2>
