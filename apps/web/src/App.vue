@@ -12,7 +12,7 @@ watch(
       root.dataset.theme = "ebook";
       root.classList.remove("p-dark");
       root.style.setProperty("--p-font-family", "var(--font-ebook)");
-      document.title = "E-book Reader";
+      document.title = name === "discount" ? "หารส่วนลด" : "E-book Reader";
       return;
     }
     delete root.dataset.theme;

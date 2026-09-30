@@ -69,6 +69,12 @@ export const router = createRouter({
       component: AchievementEditView,
       meta: { requiresAuth: true, requiresSteam: true },
     },
+    {
+      path: "/discount",
+      name: "discount",
+      component: () => import("../views/DiscountView.vue"),
+      meta: { theme: "ebook" },
+    },
   ],
 });
 

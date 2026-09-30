@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
@@ -110,6 +110,9 @@ async function submit() {
           :loading="loading"
         />
       </form>
+      <RouterLink :to="{ name: 'discount' }" class="mt-6 inline-flex text-sm text-[color:var(--color-mist)]">
+        หารส่วนลด โดยไม่ต้องล็อกอิน
+      </RouterLink>
     </section>
   </main>
 </template>

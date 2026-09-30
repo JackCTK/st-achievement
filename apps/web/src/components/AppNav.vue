@@ -19,6 +19,7 @@ const menuItems = computed(() => [
   { label: "Home", icon: "pi pi-home", command: () => void router.push({ name: "home" }) },
   { label: "Games", icon: "pi pi-trophy", command: () => void router.push({ name: "games" }) },
   { label: "E-books", icon: "pi pi-book", command: () => void router.push({ name: "ebooks" }) },
+  { label: "หารส่วนลด", icon: "pi pi-percentage", command: () => void router.push({ name: "discount" }) },
   { label: "Settings", icon: "pi pi-cog", command: () => void router.push({ name: "settings" }) },
   { separator: true },
   { label: "Log out", icon: "pi pi-sign-out", command: onLogout },

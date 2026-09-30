@@ -79,6 +79,23 @@ onMounted(async () => {
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>
+
+      <RouterLink
+        :to="{ name: 'discount' }"
+        class="group relative overflow-hidden rounded-2xl border border-[#e4dfd6] bg-white p-5 text-[#1c1917] shadow-[0_20px_50px_rgba(0,0,0,0.12)] transition hover:border-[#cfc8bb] sm:col-span-2 sm:p-7"
+      >
+        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[#8a8174]">บิลสั่งอาหาร</p>
+        <h2 class="mt-3 font-[family-name:var(--font-ebook)] text-2xl tracking-tight sm:text-3xl">
+          หารส่วนลด
+        </h2>
+        <p class="mt-3 text-sm leading-relaxed text-[#6b6560]">
+          กรอกยอดจาก Grab หรือ LINE MAN แล้วดูว่าแต่ละเมนูหรือแต่ละคนต้องจ่ายเท่าไหร่
+        </p>
+        <span class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#1c1917]">
+          เปิดเครื่องคิด
+          <span class="transition group-hover:translate-x-0.5">→</span>
+        </span>
+      </RouterLink>
     </div>
   </div>
 </template>
