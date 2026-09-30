@@ -5,6 +5,7 @@ import { ebooks, users } from "../db/schema";
 import {
   deleteUser,
   ensureDb,
+  getApp,
   json,
   MINIMAL_PDF,
   registerUser,
@@ -176,6 +177,37 @@ describe("ebook api", () => {
 
     const list = await json<{ ebooks: unknown[] }>("/ebooks/", { token: session.token });
     expect(list.body.ebooks).toHaveLength(0);
+  });
+
+  test("downloads a pdf as an attachment", async () => {
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("ebookdl");
+    const form = new FormData();
+    form.append("file", new File([MINIMAL_PDF], "demo-book.pdf", { type: "application/pdf" }));
+    form.append("title", "Demo Book");
+    const upload = await json<{ ebook: { id: number } }>("/ebooks/", {
+      method: "POST",
+      token: session.token,
+      body: form,
+    });
+    expect(upload.status).toBe(201);
+
+    const denied = await getApp().handle(
+      new Request(`http://localhost/ebooks/${upload.body.ebook.id}/download`),
+    );
+    expect(denied.status).toBe(401);
+
+    const downloaded = await getApp().handle(
+      new Request(
+        `http://localhost/ebooks/${upload.body.ebook.id}/download?token=${encodeURIComponent(session.token)}`,
+      ),
+    );
+    expect(downloaded.status).toBe(200);
+    expect(downloaded.headers.get("content-type")).toBe("application/pdf");
+    expect(downloaded.headers.get("content-disposition")).toContain("attachment;");
+    expect(downloaded.headers.get("content-disposition")).toContain("Demo Book.pdf");
+    const bytes = new Uint8Array(await downloaded.arrayBuffer());
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
   });
 
   test("rejects non-pdf upload", async () => {

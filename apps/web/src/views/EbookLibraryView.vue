@@ -757,6 +757,15 @@ onUnmounted(() => {
                 <Button
                   type="button"
                   size="small"
+                  severity="secondary"
+                  outlined
+                  label="Download"
+                  icon="pi pi-download"
+                  @click="api.downloadEbook(ebook)"
+                />
+                <Button
+                  type="button"
+                  size="small"
                   severity="danger"
                   outlined
                   label="Delete"

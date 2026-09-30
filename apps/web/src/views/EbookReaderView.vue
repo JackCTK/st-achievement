@@ -879,6 +879,16 @@ onUnmounted(() => {
           />
           <Button
             type="button"
+            label="Download"
+            icon="pi pi-download"
+            severity="secondary"
+            outlined
+            size="small"
+            :disabled="loading || Boolean(error) || !ebook"
+            @click="ebook && api.downloadEbook(ebook)"
+          />
+          <Button
+            type="button"
             label="Full screen"
             icon="pi pi-window-maximize"
             size="small"

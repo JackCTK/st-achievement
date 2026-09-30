@@ -285,6 +285,16 @@ export const api = {
       body: JSON.stringify(patch),
     }),
   getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
+  downloadEbook: (ebook: { id: number }) => {
+    const token = getToken();
+    if (!token) throw new ApiError(401, "Unauthorized");
+    const link = document.createElement("a");
+    link.href = `/api/ebooks/${ebook.id}/download?token=${encodeURIComponent(token)}`;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  },
   listEbookImages: (id: number) => request<{ images: EbookImage[] }>(`/ebooks/${id}/images`),
   uploadAlbum: async (
     files: File[],

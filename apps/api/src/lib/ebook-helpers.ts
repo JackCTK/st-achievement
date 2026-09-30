@@ -25,6 +25,30 @@ export function normalizeFolderName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
+export function downloadFilename(title: string, ext: "pdf" | "zip"): string {
+  const cleaned = title
+    .replace(/[\r\n"]/g, " ")
+    .replace(/[\\/:*?<>|]/g, "")
+    .trim()
+    .slice(0, 120);
+  return `${cleaned || "ebook"}.${ext}`;
+}
+
+export function contentDispositionAttachment(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "");
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
+
+export function zipEntryName(filename: string, index: number): string {
+  const baseName = filename.split(/[\\/]/).pop() ?? "";
+  const cleaned = baseName
+    .replace(/[^\w.\-\s\u0E00-\u0E7F]/g, "")
+    .replace(/^\.+/, "")
+    .trim();
+  const safe = (cleaned || `image-${index + 1}`).slice(0, 120);
+  return `${String(index + 1).padStart(4, "0")}-${safe}`;
+}
+
 export function toEbookDto(row: {
   id: number;
   userId: number;

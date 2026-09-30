@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
   clampPage,
+  contentDispositionAttachment,
+  downloadFilename,
   isPdfFile,
   normalizeFolderName,
   percentForPage,
   titleFromFilename,
   toEbookDto,
   toFolderDto,
+  zipEntryName,
 } from "./ebook-helpers";
 
 describe("isPdfFile", () => {
@@ -47,6 +50,15 @@ describe("percentForPage", () => {
 describe("normalizeFolderName", () => {
   test("trims and collapses whitespace", () => {
     expect(normalizeFolderName("  Sci   Fi  ")).toBe("Sci Fi");
+  });
+});
+
+describe("downloadFilename", () => {
+  test("keeps a safe title and extension", () => {
+    expect(downloadFilename('  My: Book?  ', "pdf")).toBe("My Book.pdf");
+    expect(downloadFilename("", "zip")).toBe("ebook.zip");
+    expect(contentDispositionAttachment("เล่ม.pdf")).toContain("filename*=UTF-8''");
+    expect(zipEntryName("../cover.jpg", 0)).toBe("0001-cover.jpg");
   });
 });
 

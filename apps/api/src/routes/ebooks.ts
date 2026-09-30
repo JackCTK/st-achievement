@@ -1,19 +1,23 @@
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
-import { ebookFolders, ebookImages, ebooks } from "../db/schema";
+import { ebookFolders, ebookImages, ebooks, users } from "../db/schema";
 import { env } from "../env";
 import {
   clampPage,
+  contentDispositionAttachment,
+  downloadFilename,
   isPdfFile,
   normalizeFolderName,
   percentForPage,
   titleFromFilename,
   toEbookDto,
   toFolderDto,
+  zipEntryName,
 } from "../lib/ebook-helpers";
+import { storedZip } from "../lib/zip-store";
 import { sniffImage } from "../lib/image";
-import { authPlugin, requireUser } from "../plugins/auth";
+import { authPlugin, requireUser, toAuthUser, type AuthUser } from "../plugins/auth";
 import {
   absolutePathForKey,
   assembleUploadChunks,
@@ -40,6 +44,22 @@ function pgErrorCode(error: unknown): string {
   if ("code" in error && error.code != null) return String(error.code);
   if ("cause" in error) return pgErrorCode((error as { cause: unknown }).cause);
   return "";
+}
+
+async function resolveDownloadUser(
+  user: AuthUser | null,
+  token: string | undefined,
+  verify: (token: string) => Promise<{ sub?: unknown } | false>,
+): Promise<AuthUser> {
+  if (user) return user;
+  if (!token) throw new Error("UNAUTHORIZED");
+  const payload = await verify(token);
+  if (!payload || typeof payload.sub !== "string") throw new Error("UNAUTHORIZED");
+  const userId = Number(payload.sub);
+  if (!Number.isFinite(userId)) throw new Error("UNAUTHORIZED");
+  const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!row) throw new Error("UNAUTHORIZED");
+  return toAuthUser(row);
 }
 
 async function resolveOwnedFolderId(
@@ -778,6 +798,76 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       params: t.Object({
         id: t.String(),
       }),
+    },
+  )
+  .get(
+    "/:id/download",
+    async ({ user, jwt, query, params, set }) => {
+      const current = await resolveDownloadUser(user, query.token, (token) => jwt.verify(token));
+      const id = Number(params.id);
+      if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
+
+      const [row] = await db
+        .select()
+        .from(ebooks)
+        .where(and(eq(ebooks.id, id), eq(ebooks.userId, current.id)))
+        .limit(1);
+      if (!row) throw new Error("NOT_FOUND");
+
+      if (row.kind === "album") {
+        const images = await db
+          .select()
+          .from(ebookImages)
+          .where(eq(ebookImages.ebookId, row.id))
+          .orderBy(asc(ebookImages.sortOrder));
+        const files: { name: string; data: Uint8Array }[] = [];
+        for (const [index, image] of images.entries()) {
+          const file = Bun.file(absolutePathForKey(image.storageKey));
+          if (!(await file.exists())) continue;
+          files.push({
+            name: zipEntryName(image.originalFilename, index),
+            data: new Uint8Array(await file.arrayBuffer()),
+          });
+        }
+        if (!files.length) {
+          set.status = 404;
+          return { error: "Album files missing on disk" };
+        }
+        const zip = storedZip(files);
+        const filename = downloadFilename(row.title || "album", "zip");
+        return new Response(zip, {
+          headers: {
+            "Content-Type": "application/zip",
+            "Content-Disposition": contentDispositionAttachment(filename),
+            "Content-Length": String(zip.byteLength),
+            "Cache-Control": "private, no-store",
+          },
+        });
+      }
+
+      const file = Bun.file(absolutePathForKey(row.storageKey));
+      if (!(await file.exists())) {
+        set.status = 404;
+        return { error: "File missing on disk" };
+      }
+      const filename = downloadFilename(row.title || titleFromFilename(row.originalFilename), "pdf");
+      return new Response(file, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": contentDispositionAttachment(filename),
+          "Content-Length": String(file.size),
+          "Cache-Control": "private, no-store",
+        },
+      });
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "Download a PDF or an image album as a zip",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+      query: t.Object({ token: t.Optional(t.String()) }),
     },
   )
   .get(
