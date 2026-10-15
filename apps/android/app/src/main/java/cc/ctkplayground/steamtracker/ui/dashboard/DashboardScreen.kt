@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +43,7 @@ fun DashboardScreen(
     user: AuthUser,
     state: DashboardUiState,
     onOpenGames: () -> Unit,
+    onOpenEbooks: () -> Unit,
     onOpenGame: (Int) -> Unit,
     onSyncAll: () -> Unit,
     onRefresh: () -> Unit,
@@ -60,6 +62,9 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenEbooks) {
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Ebooks")
+                    }
                     IconButton(onClick = onOpenGames) {
                         Icon(Icons.Default.SportsEsports, contentDescription = "Games")
                     }

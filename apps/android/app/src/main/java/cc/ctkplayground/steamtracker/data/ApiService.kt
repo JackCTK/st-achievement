@@ -4,6 +4,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -53,4 +54,22 @@ interface ApiService {
 
     @POST("games/sync")
     suspend fun syncAll(): GamesResponse
+
+    @GET("ebooks")
+    suspend fun listEbooks(@Query("folderId") folderId: String? = null): EbooksResponse
+
+    @GET("ebooks/folders")
+    suspend fun listEbookFolders(): EbookFoldersResponse
+
+    @GET("ebooks/{id}")
+    suspend fun getEbook(@Path("id") id: Int): EbookResponse
+
+    @GET("ebooks/{id}/images")
+    suspend fun listEbookImages(@Path("id") id: Int): EbookImagesResponse
+
+    @PATCH("ebooks/{id}/progress")
+    suspend fun updateEbookProgress(
+        @Path("id") id: Int,
+        @Body body: EbookProgressBody,
+    ): EbookResponse
 }

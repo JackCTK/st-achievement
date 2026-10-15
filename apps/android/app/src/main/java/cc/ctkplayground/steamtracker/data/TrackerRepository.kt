@@ -75,4 +75,30 @@ class TrackerRepository(
 
     suspend fun syncAll(): List<TrackedGame> =
         client.call { syncAll().games }
+
+    suspend fun listEbooks(folderId: String? = null): List<Ebook> =
+        client.call { listEbooks(folderId).ebooks }
+
+    suspend fun listEbookFolders(): List<EbookFolder> =
+        client.call { listEbookFolders().folders }
+
+    suspend fun getEbook(id: Int): Ebook =
+        client.call { getEbook(id).ebook }
+
+    suspend fun listEbookImages(id: Int): List<EbookImage> =
+        client.call { listEbookImages(id).images }
+
+    suspend fun updateEbookProgress(id: Int, currentPage: Int, pageCount: Int? = null): Ebook =
+        client.call {
+            updateEbookProgress(id, EbookProgressBody(currentPage, pageCount)).ebook
+        }
+
+    suspend fun downloadEbookPdf(id: Int, dest: java.io.File) {
+        client.downloadEbookPdf(id, dest)
+    }
+
+    fun ebookImageUrl(ebookId: Int, imageId: Int): String =
+        client.ebookImageUrl(ebookId, imageId)
+
+    fun httpClient() = client.httpClient
 }

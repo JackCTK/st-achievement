@@ -52,9 +52,9 @@ class ApiClient(
         response
     }
 
-    private val client = OkHttpClient.Builder()
+    val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.MINUTES)
         .addInterceptor(authInterceptor)
         .addInterceptor(unauthorizedInterceptor)
         .addInterceptor(
@@ -66,11 +66,43 @@ class ApiClient(
 
     private val retrofit = Retrofit.Builder()
         .baseUrl(BuildConfig.API_BASE_URL)
-        .client(client)
+        .client(httpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
     val api: ApiService = retrofit.create(ApiService::class.java)
+
+    fun ebookImageUrl(ebookId: Int, imageId: Int): String =
+        "${BuildConfig.API_BASE_URL}ebooks/$ebookId/images/$imageId/file"
+
+    suspend fun downloadEbookPdf(ebookId: Int, dest: java.io.File) {
+        val request = okhttp3.Request.Builder()
+            .url("${BuildConfig.API_BASE_URL}ebooks/$ebookId/file")
+            .get()
+            .build()
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                if (response.code == 401) {
+                    tokenStore.clear()
+                    updateCachedToken(null)
+                    onUnauthorized()
+                    throw ApiException(401, "Unauthorized")
+                }
+                if (!response.isSuccessful) {
+                    throw ApiException(response.code, response.message.ifBlank { "Download failed" })
+                }
+                val body = response.body ?: throw ApiException(response.code, "Empty file")
+                dest.parentFile?.mkdirs()
+                body.byteStream().use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: Exception) {
+            throw ApiException(0, e.message ?: "Download failed")
+        }
+    }
 
     suspend fun <T> call(block: suspend ApiService.() -> T): T {
         try {

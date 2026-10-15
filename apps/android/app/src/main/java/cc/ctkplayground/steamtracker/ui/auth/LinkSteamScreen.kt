@@ -27,6 +27,7 @@ fun LinkSteamScreen(
     loading: Boolean,
     error: String?,
     onLink: (String) -> Unit,
+    onOpenEbooks: () -> Unit,
     onLogout: () -> Unit,
 ) {
     var steamId by remember { mutableStateOf("") }
@@ -66,6 +67,9 @@ fun LinkSteamScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(if (loading) "Linking…" else "Link Steam ID")
+        }
+        TextButton(onClick = onOpenEbooks, enabled = !loading) {
+            Text("Read ebooks instead")
         }
         TextButton(onClick = onLogout, enabled = !loading) {
             Text("Sign out")

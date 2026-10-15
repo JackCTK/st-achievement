@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,11 +27,16 @@ import cc.ctkplayground.steamtracker.ui.auth.RegisterScreen
 import cc.ctkplayground.steamtracker.ui.components.LoadingBox
 import cc.ctkplayground.steamtracker.ui.dashboard.DashboardScreen
 import cc.ctkplayground.steamtracker.ui.dashboard.DashboardViewModel
+import cc.ctkplayground.steamtracker.ui.ebooks.EbookLibraryScreen
+import cc.ctkplayground.steamtracker.ui.ebooks.EbookLibraryViewModel
+import cc.ctkplayground.steamtracker.ui.ebooks.EbookReaderScreen
+import cc.ctkplayground.steamtracker.ui.ebooks.EbookReaderViewModel
 import cc.ctkplayground.steamtracker.ui.games.GameDetailScreen
 import cc.ctkplayground.steamtracker.ui.games.GameDetailViewModel
 import cc.ctkplayground.steamtracker.ui.games.GamesScreen
 import cc.ctkplayground.steamtracker.ui.games.GamesViewModel
 import cc.ctkplayground.steamtracker.ui.theme.SteamTrackerTheme
+import coil.ImageLoader
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,6 +59,11 @@ private fun SteamTrackerRoot() {
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.factory(repository))
     val authState by authViewModel.state.collectAsStateWithLifecycle()
     val navController = rememberNavController()
+    val imageLoader = remember {
+        ImageLoader.Builder(app)
+            .okHttpClient { repository.httpClient() }
+            .build()
+    }
 
     LaunchedEffect(Unit) {
         app.container.unauthorized.collect {
@@ -63,45 +74,41 @@ private fun SteamTrackerRoot() {
     LaunchedEffect(authState.bootstrapped, authState.user) {
         if (!authState.bootstrapped) return@LaunchedEffect
         val user = authState.user
-        val target = when {
-            user == null -> Routes.Login
-            user.steamId.isNullOrBlank() -> Routes.LinkSteam
-            else -> Routes.Home
-        }
         val current = navController.currentDestination?.route
-        if (current != target &&
-            current != Routes.Register &&
-            current != Routes.Games &&
-            current?.startsWith("games/") != true
-        ) {
-            navController.navigate(target) {
+
+        if (user == null) {
+            if (current != Routes.Login && current != Routes.Register) {
+                navController.navigate(Routes.Login) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            return@LaunchedEffect
+        }
+
+        if (current == Routes.Login || current == Routes.Register || current == Routes.Splash) {
+            val next = if (user.steamId.isNullOrBlank()) Routes.LinkSteam else Routes.Home
+            navController.navigate(next) {
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
             }
+            return@LaunchedEffect
         }
-        if (user == null && current != Routes.Login && current != Routes.Register) {
-            navController.navigate(Routes.Login) {
-                popUpTo(0) { inclusive = true }
-                launchSingleTop = true
-            }
-        }
-        if (user != null && !user.steamId.isNullOrBlank() && current == Routes.LinkSteam) {
+
+        if (!user.steamId.isNullOrBlank() && current == Routes.LinkSteam) {
             navController.navigate(Routes.Home) {
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
             }
+            return@LaunchedEffect
         }
-        if (user != null && user.steamId.isNullOrBlank() &&
-            current != Routes.LinkSteam && current != Routes.Login && current != Routes.Register
+
+        // Ebooks are available without Steam. Games/Home require Steam.
+        if (user.steamId.isNullOrBlank() &&
+            !Routes.isEbookRoute(current) &&
+            current != Routes.LinkSteam
         ) {
             navController.navigate(Routes.LinkSteam) {
-                popUpTo(0) { inclusive = true }
-                launchSingleTop = true
-            }
-        }
-        if (user != null && (current == Routes.Login || current == Routes.Register)) {
-            val next = if (user.steamId.isNullOrBlank()) Routes.LinkSteam else Routes.Home
-            navController.navigate(next) {
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
             }
@@ -141,6 +148,7 @@ private fun SteamTrackerRoot() {
                 loading = authState.loading,
                 error = authState.error,
                 onLink = authViewModel::linkSteam,
+                onOpenEbooks = { navController.navigate(Routes.Ebooks) },
                 onLogout = authViewModel::logout,
             )
         }
@@ -158,6 +166,7 @@ private fun SteamTrackerRoot() {
                 user = user,
                 state = dashState,
                 onOpenGames = { navController.navigate(Routes.Games) },
+                onOpenEbooks = { navController.navigate(Routes.Ebooks) },
                 onOpenGame = { appId -> navController.navigate(Routes.gameDetail(appId)) },
                 onSyncAll = dashboardViewModel::syncAll,
                 onRefresh = dashboardViewModel::refresh,
@@ -195,6 +204,38 @@ private fun SteamTrackerRoot() {
                 onStatus = detailViewModel::setStatus,
                 onToggleRare = detailViewModel::toggleRare,
                 onToggleHidden = detailViewModel::toggleHidden,
+            )
+        }
+        composable(Routes.Ebooks) {
+            val libraryViewModel: EbookLibraryViewModel = viewModel(
+                factory = EbookLibraryViewModel.factory(repository),
+            )
+            val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
+            EbookLibraryScreen(
+                state = libraryState,
+                onBack = { navController.popBackStack() },
+                onOpen = { id -> navController.navigate(Routes.ebookReader(id)) },
+                onFilter = libraryViewModel::setFilter,
+                onRefresh = libraryViewModel::refresh,
+            )
+        }
+        composable(
+            route = Routes.EbookReader,
+            arguments = listOf(navArgument("ebookId") { type = NavType.IntType }),
+        ) { entry ->
+            val ebookId = entry.arguments?.getInt("ebookId") ?: return@composable
+            val readerViewModel: EbookReaderViewModel = viewModel(
+                factory = EbookReaderViewModel.factory(app, ebookId, repository),
+            )
+            val readerState by readerViewModel.state.collectAsStateWithLifecycle()
+            EbookReaderScreen(
+                state = readerState,
+                onBack = { navController.popBackStack() },
+                onPrev = readerViewModel::prevPage,
+                onNext = readerViewModel::nextPage,
+                onGoToPage = readerViewModel::goToPage,
+                imageUrl = readerViewModel::imageUrl,
+                imageLoader = imageLoader,
             )
         }
     }

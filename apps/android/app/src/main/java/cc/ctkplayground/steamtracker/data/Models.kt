@@ -135,3 +135,67 @@ fun AchievementItem.displayIcon(): String =
     } else {
         iconGrayUrl.ifBlank { icon.ifBlank { iconUrl } }
     }
+
+@Serializable
+data class Ebook(
+    val id: Int,
+    val userId: Int,
+    val folderId: Int? = null,
+    val title: String = "",
+    val originalFilename: String = "",
+    val mimeType: String = "",
+    val kind: String = "pdf",
+    val fileSizeBytes: Long = 0,
+    val pageCount: Int = 0,
+    val currentPage: Int = 1,
+    val percentComplete: Double = 0.0,
+    val lastReadAt: String? = null,
+    val createdAt: String? = null,
+) {
+    val isAlbum: Boolean get() = kind == "album"
+}
+
+@Serializable
+data class EbooksResponse(
+    val ebooks: List<Ebook>,
+)
+
+@Serializable
+data class EbookResponse(
+    val ebook: Ebook,
+)
+
+@Serializable
+data class EbookFolder(
+    val id: Int,
+    val userId: Int,
+    val name: String,
+    val sortOrder: Int = 0,
+    val ebookCount: Int = 0,
+    val createdAt: String? = null,
+)
+
+@Serializable
+data class EbookFoldersResponse(
+    val folders: List<EbookFolder>,
+)
+
+@Serializable
+data class EbookImage(
+    val id: Int,
+    val sortOrder: Int = 0,
+    val originalFilename: String = "",
+    val mimeType: String = "",
+    val fileSizeBytes: Long = 0,
+)
+
+@Serializable
+data class EbookImagesResponse(
+    val images: List<EbookImage>,
+)
+
+@Serializable
+data class EbookProgressBody(
+    val currentPage: Int,
+    val pageCount: Int? = null,
+)
