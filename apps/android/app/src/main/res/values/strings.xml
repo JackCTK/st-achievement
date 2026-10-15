@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Steam Tracker</string>
+    <string name="network_offline">No internet connection</string>
+    <string name="network_online">Back online</string>
 </resources>

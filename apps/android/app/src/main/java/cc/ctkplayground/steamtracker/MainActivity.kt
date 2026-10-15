@@ -1,6 +1,7 @@
 package cc.ctkplayground.steamtracker
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import cc.ctkplayground.steamtracker.data.NetworkMonitor
 import cc.ctkplayground.steamtracker.nav.Routes
 import cc.ctkplayground.steamtracker.ui.auth.AuthViewModel
 import cc.ctkplayground.steamtracker.ui.auth.LinkSteamScreen
@@ -54,7 +56,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SteamTrackerRoot() {
-    val app = LocalContext.current.applicationContext as SteamTrackerApp
+    val context = LocalContext.current
+    val app = context.applicationContext as SteamTrackerApp
     val repository = app.container.repository
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.factory(repository))
     val authState by authViewModel.state.collectAsStateWithLifecycle()
@@ -64,10 +67,33 @@ private fun SteamTrackerRoot() {
             .okHttpClient { repository.httpClient() }
             .build()
     }
+    val networkMonitor = remember { NetworkMonitor(app) }
 
     LaunchedEffect(Unit) {
         app.container.unauthorized.collect {
             authViewModel.onUnauthorized()
+        }
+    }
+
+    LaunchedEffect(networkMonitor) {
+        var previousOnline: Boolean? = null
+        networkMonitor.isOnline.collect { online ->
+            val wasOnline = previousOnline
+            previousOnline = online
+            val messageRes = when {
+                // Offline at startup, or transition online → offline
+                !online && (wasOnline == true || wasOnline == null) -> R.string.network_offline
+                // Transition offline → online (not on cold start if already online)
+                online && wasOnline == false -> R.string.network_online
+                else -> null
+            }
+            if (messageRes != null) {
+                Toast.makeText(
+                    context,
+                    context.getString(messageRes),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
         }
     }
 
