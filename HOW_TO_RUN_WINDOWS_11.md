@@ -17,7 +17,7 @@
 |--------|----------------|
 | Web | `3000` |
 | API | `3001` |
-| Postgres | `5433` |
+| Database | Neon (`DATABASE_URL`) |
 
 ---
 
@@ -45,12 +45,14 @@ notepad .env
 ใส่ค่าอย่างน้อยดังนี้:
 
 ```env
+DATABASE_URL=postgresql://USER:PASS@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require
 STEAM_API_KEY=YOUR_STEAM_API_KEY
 JWT_SECRET=ใส่ข้อความยาวๆสุ่มเอง
 VITE_API_ORIGIN=
 ```
 
-Auth เป็น username/password — ไม่ต้องตั้ง `FRONTEND_URL` / OpenID อีกแล้ว
+Auth เป็น username/password — ไม่ต้องตั้ง `FRONTEND_URL` / OpenID อีกแล้ว  
+DB ใช้ Neon — ไม่มี Postgres container ใน Docker แล้ว
 
 ### 4) Build และรัน
 
@@ -66,7 +68,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-ควรเห็น `steam-tracker-web`, `steam-tracker-api`, `steam-tracker-db` สถานะ **running / healthy**
+ควรเห็น `steam-tracker-web`, `steam-tracker-api` สถานะ **running**
 
 เปิดเบราว์เซอร์:
 
@@ -157,18 +159,15 @@ Steam → Profile → Privacy → **Game details = Public**
 
 ## โหมด Development (เขียนโค้ด / hot reload)
 
-ต้องมี [Bun](https://bun.sh) ติดตั้งบน Windows
+ต้องมี [Bun](https://bun.sh) ติดตั้งบน Windows และ `DATABASE_URL` ชี้ Neon
 
 ```powershell
-# เปิดเฉพาะ database
-docker compose up -d postgres
-
 # ติดตั้ง dependency
 bun install
 
-# sync schema
+# sync schema ไป Neon
 cd apps\api
-bun run db:push
+bun run db:migrate
 cd ..\..
 
 # รัน API + Web พร้อมกัน
@@ -177,7 +176,7 @@ bun run dev
 
 ไฟล์ env สำหรับ dev:
 
-- `apps/api/.env` (คัดลอกจาก `apps/api/.env.example`)
+- `apps/api/.env` (คัดลอกจาก `apps/api/.env.example`) — ใส่ Neon `DATABASE_URL`
 
 ---
 
@@ -200,14 +199,13 @@ bun run dev
 ```env
 WEB_PORT=3000
 API_PORT=3001
-POSTGRES_PORT=5433
 ```
 
 แล้ว `docker compose up -d`
 
 ### `relation "achievements" already exists` (API restart loop)
 
-เกิดเมื่อ Postgres มีตารางอยู่แล้ว แต่ Drizzle ยังไม่มีประวัติ migration (เช่นเคย `db:push` มาก่อน)
+เกิดเมื่อ DB มีตารางอยู่แล้ว แต่ Drizzle ยังไม่มีประวัติ migration (เช่นเคย `db:push` มาก่อน)
 
 แก้แบบไม่ลบข้อมูล: rebuild API ให้ใช้โค้ด baseline ล่าสุด
 
@@ -215,19 +213,11 @@ POSTGRES_PORT=5433
 docker compose up -d --build api
 ```
 
-ถ้าอยากล้าง DB เริ่มใหม่ทั้งหมด:
-
-```powershell
-docker compose down -v
-docker compose up -d --build
-```
-
 ### ดูว่า container พังเพราะอะไร
 
 ```powershell
 docker compose logs api
 docker compose logs web
-docker compose logs postgres
 ```
 
 ---
@@ -236,6 +226,6 @@ docker compose logs postgres
 
 | เป้าหมาย | คำสั่ง |
 |----------|--------|
-| ใช้จริงบน Windows | `copy .env.docker.example .env` → แก้ env → `docker compose up -d --build` |
+| ใช้จริงบน Windows | `copy .env.docker.example .env` → ใส่ Neon `DATABASE_URL` → `docker compose up -d --build` |
 | เข้าจากเน็ต | Cloudflare Tunnel → web (`localhost:3000` หรือ `web:80` ใน Docker) |
-| เขียนโค้ด | `docker compose up -d postgres` + `bun run dev` |
+| เขียนโค้ด | ใส่ Neon ใน `.env` + `bun run dev` |

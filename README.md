@@ -17,12 +17,13 @@ Monorepo สำหรับติดตาม Steam Achievement ส่วนต�
 
 ## Production on Windows (Docker Compose)
 
-รัน **web + api + postgres** เป็น prod stack — เหมาะเปิดทิ้งไว้ + Cloudflare Tunnel ชี้พอร์ต web
+รัน **web + api** เป็น prod stack (DB ใช้ Neon) — เหมาะเปิดทิ้งไว้ + Cloudflare Tunnel ชี้พอร์ต web
 
 ```bash
 # 1) สร้างไฟล์ env ที่ root
 copy .env.docker.example .env
 # แก้ค่าอย่างน้อย:
+#   DATABASE_URL=...   (Neon pooled connection string)
 #   STEAM_API_KEY=...
 #   JWT_SECRET=... (ยาวๆ)
 # 2) build + start
@@ -33,7 +34,7 @@ docker compose up -d --build
 |---------|------------|
 | Web (nginx) | `http://localhost:3000` — Tunnel ชี้ตรงนี้ |
 | API (debug/Swagger) | `http://localhost:3001` |
-| Postgres | `localhost:5433` |
+| Database | Neon (ตั้งใน `DATABASE_URL`) |
 
 Cloudflare Tunnel: map `https://YOUR_DOMAIN` → `http://localhost:3000`  
 nginx จะ proxy `/api/*` → API ภายใน Docker
@@ -54,12 +55,12 @@ docker compose down
 ## Development (hot reload)
 
 ```bash
-docker compose up -d postgres
 copy .env.docker.example .env
+# ใส่ DATABASE_URL (Neon) + STEAM_API_KEY + JWT_SECRET
 # หรือใช้ apps/api/.env + apps/web/.env
 
 bun install
-cd apps/api && bun run db:push && cd ../..
+cd apps/api && bun run db:migrate && cd ../..
 bun run dev
 ```
 
@@ -100,4 +101,3 @@ bun run dev
 | Emby (ของคุณ) | 8096 |
 | Web (prod/dev) | 3000 |
 | API | 3001 |
-| Postgres (host) | 5433 |
