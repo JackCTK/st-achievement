@@ -10,6 +10,7 @@ import {
   isPdfFile,
   normalizeFolderName,
   percentForPage,
+  progressPersistFields,
   titleFromFilename,
   toEbookDto,
   toFolderDto,
@@ -976,7 +977,14 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         .limit(1);
       if (!row) throw new Error("NOT_FOUND");
 
-      const updates: { title?: string; folderId?: number | null } = {};
+      const updates: {
+        title?: string;
+        folderId?: number | null;
+        isRead?: boolean;
+        lastReadAt?: Date;
+        currentPage?: number;
+        percentComplete?: string;
+      } = {};
 
       if (body.title !== undefined) {
         const title = body.title.trim();
@@ -989,6 +997,17 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
 
       if (body.folderId !== undefined) {
         updates.folderId = await resolveOwnedFolderId(current.id, body.folderId);
+      }
+
+      if (body.isRead === true) {
+        updates.isRead = true;
+        updates.lastReadAt = new Date();
+        if (row.pageCount > 0) {
+          updates.currentPage = row.pageCount;
+          updates.percentComplete = percentForPage(row.pageCount, row.pageCount);
+        }
+      } else if (body.isRead === false) {
+        updates.isRead = false;
       }
 
       if (!Object.keys(updates).length) {
@@ -1006,7 +1025,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
     {
       detail: {
         tags: ["Ebooks"],
-        summary: "Rename ebook or move into a folder / unfiled",
+        summary: "Rename, move, or mark ebook read / unread",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({
@@ -1015,6 +1034,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       body: t.Object({
         title: t.Optional(t.String({ minLength: 1, maxLength: 512 })),
         folderId: t.Optional(t.Union([t.Number({ minimum: 1 }), t.Null()])),
+        isRead: t.Optional(t.Boolean()),
       }),
     },
   )
@@ -1040,12 +1060,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
 
       const [updated] = await db
         .update(ebooks)
-        .set({
-          currentPage,
-          pageCount,
-          percentComplete: percentForPage(currentPage, pageCount),
-          lastReadAt: new Date(),
-        })
+        .set(progressPersistFields(currentPage, pageCount))
         .where(eq(ebooks.id, row.id))
         .returning();
 

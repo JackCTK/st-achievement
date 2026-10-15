@@ -277,6 +277,19 @@ async function moveEbook(ebook: Ebook, folderId: number | null) {
   }
 }
 
+async function toggleRead(ebook: Ebook) {
+  busyId.value = ebook.id;
+  error.value = null;
+  try {
+    const { ebook: updated } = await api.markEbookRead(ebook.id, !ebook.isRead);
+    ebooks.value = ebooks.value.map((item) => (item.id === updated.id ? updated : item));
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to update read status";
+  } finally {
+    busyId.value = null;
+  }
+}
+
 function openRenameEbook(ebook: Ebook) {
   renameEbookTarget.value = ebook;
   renameEbookTitle.value = ebook.title;
@@ -706,8 +719,14 @@ onUnmounted(() => {
 
           <div class="min-w-0 flex-1">
             <button type="button" class="w-full text-left" @click="openReader(ebook)">
-              <p class="truncate text-lg font-semibold tracking-tight text-[#1c1917]">
-                {{ ebook.title }}
+              <p class="flex items-center gap-2 truncate text-lg font-semibold tracking-tight text-[#1c1917]">
+                <span class="truncate">{{ ebook.title }}</span>
+                <span
+                  v-if="ebook.isRead"
+                  class="shrink-0 rounded-full bg-[#e8f5e9] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[#2e7d32]"
+                >
+                  Read
+                </span>
               </p>
               <p class="mt-1 text-sm text-[#6b6560]">
                 <template v-if="isAlbum(ebook)">
@@ -753,7 +772,17 @@ onUnmounted(() => {
                   :disabled="busyId === ebook.id"
                   @click="openRenameEbook(ebook)"
                 />
-                <Button type="button" size="small" label="Read" icon="pi pi-book" @click="openReader(ebook)" />
+                <Button
+                  type="button"
+                  size="small"
+                  :severity="ebook.isRead ? 'secondary' : 'success'"
+                  :outlined="ebook.isRead"
+                  :label="ebook.isRead ? 'Mark unread' : 'Mark read'"
+                  :icon="ebook.isRead ? 'pi pi-bookmark' : 'pi pi-check'"
+                  :disabled="busyId === ebook.id"
+                  @click="toggleRead(ebook)"
+                />
+                <Button type="button" size="small" label="Open" icon="pi pi-book" @click="openReader(ebook)" />
                 <Button
                   type="button"
                   size="small"

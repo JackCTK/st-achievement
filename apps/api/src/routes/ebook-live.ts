@@ -9,7 +9,7 @@ import {
   isProgressMessage,
   type EbookLiveProgressMessage,
 } from "../lib/ebook-live";
-import { clampPage, percentForPage, toEbookDto } from "../lib/ebook-helpers";
+import { clampPage, progressPersistFields, toEbookDto } from "../lib/ebook-helpers";
 
 type LiveSocketMeta = {
   userId: number;
@@ -72,12 +72,7 @@ async function persistProgress(
 
   const [updated] = await db
     .update(ebooks)
-    .set({
-      currentPage,
-      pageCount,
-      percentComplete: percentForPage(currentPage, pageCount),
-      lastReadAt: new Date(),
-    })
+    .set(progressPersistFields(currentPage, pageCount))
     .where(eq(ebooks.id, row.id))
     .returning();
 

@@ -149,11 +149,19 @@ data class Ebook(
     val pageCount: Int = 0,
     val currentPage: Int = 1,
     val percentComplete: Double = 0.0,
+    val isRead: Boolean = false,
     val lastReadAt: String? = null,
     val createdAt: String? = null,
 ) {
     val isAlbum: Boolean get() = kind == "album"
 }
+
+@Serializable
+data class EbookPatchBody(
+    val isRead: Boolean? = null,
+    val title: String? = null,
+    val folderId: Int? = null,
+)
 
 @Serializable
 data class EbooksResponse(

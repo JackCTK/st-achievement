@@ -93,6 +93,11 @@ class TrackerRepository(
             updateEbookProgress(id, EbookProgressBody(currentPage, pageCount)).ebook
         }
 
+    suspend fun markEbookRead(id: Int, isRead: Boolean): Ebook =
+        client.call {
+            updateEbook(id, EbookPatchBody(isRead = isRead)).ebook
+        }
+
     suspend fun downloadEbookPdf(id: Int, dest: java.io.File) {
         client.downloadEbookPdf(id, dest)
     }

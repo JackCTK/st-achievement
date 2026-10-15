@@ -243,6 +243,7 @@ private fun SteamTrackerRoot() {
                 onOpen = { id -> navController.navigate(Routes.ebookReader(id)) },
                 onFilter = libraryViewModel::setFilter,
                 onRefresh = libraryViewModel::refresh,
+                onToggleRead = libraryViewModel::toggleRead,
             )
         }
         composable(

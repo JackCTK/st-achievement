@@ -145,6 +145,7 @@ export const ebooks = pgTable("ebooks", {
   percentComplete: numeric("percent_complete", { precision: 5, scale: 2 })
     .notNull()
     .default("0"),
+  isRead: boolean("is_read").notNull().default(false),
   lastReadAt: timestamp("last_read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

@@ -112,6 +112,7 @@ export type Ebook = {
   pageCount: number;
   currentPage: number;
   percentComplete: number;
+  isRead: boolean;
   lastReadAt: string | null;
   createdAt: string;
 };
@@ -279,10 +280,18 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ folderId }),
     }),
-  updateEbook: (id: number, patch: { title?: string; folderId?: number | null }) =>
+  updateEbook: (
+    id: number,
+    patch: { title?: string; folderId?: number | null; isRead?: boolean },
+  ) =>
     request<{ ebook: Ebook }>(`/ebooks/${id}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
+    }),
+  markEbookRead: (id: number, isRead: boolean) =>
+    request<{ ebook: Ebook }>(`/ebooks/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ isRead }),
     }),
   getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
   downloadEbook: (ebook: { id: number }) => {

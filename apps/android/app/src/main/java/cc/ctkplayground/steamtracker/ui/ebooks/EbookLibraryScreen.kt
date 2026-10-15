@@ -15,7 +15,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -45,6 +47,7 @@ fun EbookLibraryScreen(
     onOpen: (Int) -> Unit,
     onFilter: (FolderFilter) -> Unit,
     onRefresh: () -> Unit,
+    onToggleRead: (Ebook) -> Unit,
 ) {
     // Re-fetch whenever this screen is shown (including after leaving the reader).
     LaunchedEffect(Unit) {
@@ -127,7 +130,11 @@ fun EbookLibraryScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(state.visible, key = { it.id }) { ebook ->
-                            EbookRow(ebook, onClick = { onOpen(ebook.id) })
+                            EbookRow(
+                                ebook = ebook,
+                                onClick = { onOpen(ebook.id) },
+                                onToggleRead = { onToggleRead(ebook) },
+                            )
                         }
                         if (state.visible.isEmpty()) {
                             item {
@@ -142,7 +149,11 @@ fun EbookLibraryScreen(
 }
 
 @Composable
-private fun EbookRow(ebook: Ebook, onClick: () -> Unit) {
+private fun EbookRow(
+    ebook: Ebook,
+    onClick: () -> Unit,
+    onToggleRead: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -161,7 +172,24 @@ private fun EbookRow(ebook: Ebook, onClick: () -> Unit) {
             tint = MaterialTheme.colorScheme.primary,
         )
         Column(Modifier.weight(1f)) {
-            Text(ebook.title.ifBlank { ebook.originalFilename }, fontWeight = FontWeight.Medium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    ebook.title.ifBlank { ebook.originalFilename },
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (ebook.isRead) {
+                    Text(
+                        "READ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
             Text(
                 buildString {
                     append(if (ebook.isAlbum) "Album" else "PDF")
@@ -178,6 +206,21 @@ private fun EbookRow(ebook: Ebook, onClick: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp),
+            )
+        }
+        IconButton(onClick = onToggleRead) {
+            Icon(
+                imageVector = if (ebook.isRead) {
+                    Icons.Default.CheckCircle
+                } else {
+                    Icons.Default.RadioButtonUnchecked
+                },
+                contentDescription = if (ebook.isRead) "Mark unread" else "Mark read",
+                tint = if (ebook.isRead) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                },
             )
         }
     }

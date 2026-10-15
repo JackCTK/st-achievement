@@ -72,4 +72,10 @@ interface ApiService {
         @Path("id") id: Int,
         @Body body: EbookProgressBody,
     ): EbookResponse
+
+    @PATCH("ebooks/{id}")
+    suspend fun updateEbook(
+        @Path("id") id: Int,
+        @Body body: EbookPatchBody,
+    ): EbookResponse
 }

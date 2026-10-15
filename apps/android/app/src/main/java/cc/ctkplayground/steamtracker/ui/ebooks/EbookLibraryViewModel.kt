@@ -67,6 +67,26 @@ class EbookLibraryViewModel(
         _state.update { it.copy(filter = filter) }
     }
 
+    fun toggleRead(ebook: Ebook) {
+        viewModelScope.launch {
+            try {
+                val updated = repository.markEbookRead(ebook.id, !ebook.isRead)
+                _state.update { state ->
+                    state.copy(
+                        error = null,
+                        ebooks = state.ebooks.map { if (it.id == updated.id) updated else it },
+                    )
+                }
+            } catch (e: ApiException) {
+                _state.update { it.copy(error = e.message) }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(error = e.message ?: "Failed to update read status")
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(repository: TrackerRepository) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

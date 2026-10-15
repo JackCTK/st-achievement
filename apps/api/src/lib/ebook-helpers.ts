@@ -21,6 +21,18 @@ export function percentForPage(currentPage: number, pageCount: number): string {
   return pct.toFixed(2);
 }
 
+/** Fields to persist when updating reading progress (auto-marks finished books as read). */
+export function progressPersistFields(currentPage: number, pageCount: number) {
+  const finished = pageCount > 0 && currentPage >= pageCount;
+  return {
+    currentPage,
+    pageCount,
+    percentComplete: percentForPage(currentPage, pageCount),
+    lastReadAt: new Date(),
+    ...(finished ? { isRead: true as const } : {}),
+  };
+}
+
 export function normalizeFolderName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
@@ -61,6 +73,7 @@ export function toEbookDto(row: {
   pageCount: number;
   currentPage: number;
   percentComplete: string | number;
+  isRead?: boolean;
   lastReadAt: Date | null;
   createdAt: Date;
 }) {
@@ -76,6 +89,7 @@ export function toEbookDto(row: {
     pageCount: row.pageCount,
     currentPage: row.currentPage,
     percentComplete: Number(row.percentComplete),
+    isRead: Boolean(row.isRead),
     lastReadAt: row.lastReadAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };

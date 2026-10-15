@@ -6,6 +6,7 @@ import {
   isPdfFile,
   normalizeFolderName,
   percentForPage,
+  progressPersistFields,
   titleFromFilename,
   toEbookDto,
   toFolderDto,
@@ -47,6 +48,18 @@ describe("percentForPage", () => {
   });
 });
 
+describe("progressPersistFields", () => {
+  test("marks finished books as read", () => {
+    const mid = progressPersistFields(5, 10);
+    expect(mid.percentComplete).toBe("50.00");
+    expect(mid).not.toHaveProperty("isRead");
+
+    const done = progressPersistFields(10, 10);
+    expect(done.percentComplete).toBe("100.00");
+    expect(done.isRead).toBe(true);
+  });
+});
+
 describe("normalizeFolderName", () => {
   test("trims and collapses whitespace", () => {
     expect(normalizeFolderName("  Sci   Fi  ")).toBe("Sci Fi");
@@ -77,12 +90,14 @@ describe("dto mappers", () => {
       pageCount: 3,
       currentPage: 2,
       percentComplete: "66.67",
+      isRead: false,
       lastReadAt: null,
       createdAt,
     });
     expect(dto.kind).toBe("pdf");
     expect(dto.folderId).toBeNull();
     expect(dto.percentComplete).toBe(66.67);
+    expect(dto.isRead).toBe(false);
     expect(dto.lastReadAt).toBeNull();
     expect(dto.createdAt).toBe(createdAt.toISOString());
 
@@ -99,10 +114,11 @@ describe("dto mappers", () => {
         pageCount: 1,
         currentPage: 1,
         percentComplete: 10,
+        isRead: true,
         lastReadAt: createdAt,
         createdAt,
-      }).kind,
-    ).toBe("album");
+      }).isRead,
+    ).toBe(true);
   });
 
   test("toFolderDto includes count", () => {

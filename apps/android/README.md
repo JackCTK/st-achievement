@@ -51,7 +51,7 @@ Or copy the APK to the phone and open it (allow install from unknown sources).
 - Dashboard (+ sync all)
 - Games list / search / add / remove
 - Game detail + achievement filters + sync
-- **Ebooks (read-only)** — library + PDF/album reader + progress sync  
+- **Ebooks** — library + PDF/album reader + progress sync + mark read/unread  
   (upload / rename / delete ยังทำบนเว็บ)
 
 ## GitHub Release (Actions)
