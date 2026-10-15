@@ -7,3 +7,15 @@ dist/
 !.gitkeep
 apps/api/data/
 apps/web/public/pdf.worker.min.mjs
+
+# Android
+apps/android/.gradle/
+apps/android/**/build/
+apps/android/local.properties
+apps/android/.idea/
+apps/android/*.iml
+apps/android/captures/
+*.apk
+*.aab
+*.keystore
+.cxx/

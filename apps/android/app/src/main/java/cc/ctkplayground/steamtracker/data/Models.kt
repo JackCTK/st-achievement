@@ -1,0 +1,137 @@
+package cc.ctkplayground.steamtracker.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+
+@Serializable
+data class AuthUser(
+    val id: Int,
+    val username: String,
+    val steamId: String? = null,
+    val personaName: String = "",
+    val avatarUrl: String = "",
+)
+
+@Serializable
+data class AuthSession(
+    val token: String,
+    val user: AuthUser,
+)
+
+@Serializable
+data class AuthUserResponse(
+    val user: AuthUser,
+)
+
+@Serializable
+data class AuthCredentials(
+    val username: String,
+    val password: String,
+)
+
+@Serializable
+data class SteamIdBody(
+    val steamId: String,
+)
+
+@Serializable
+data class ErrorBody(
+    val error: String? = null,
+    val detail: String? = null,
+    val code: String? = null,
+)
+
+@Serializable
+data class TrackedGame(
+    val id: Int,
+    val userId: Int,
+    val appId: Int,
+    val name: String,
+    val headerImage: String = "",
+    val playtimeMinutes: Int = 0,
+    val lastPlayedAt: String? = null,
+    val achievementsUnlocked: Int = 0,
+    val achievementsTotal: Int = 0,
+    val completionPercent: JsonElement = JsonPrimitive("0"),
+    val syncedAt: String? = null,
+    val createdAt: String? = null,
+) {
+    val completion: Double
+        get() = when (completionPercent) {
+            is JsonPrimitive -> completionPercent.doubleOrNull
+                ?: completionPercent.content.toDoubleOrNull()
+                ?: 0.0
+            else -> 0.0
+        }
+}
+
+@Serializable
+data class GamesResponse(
+    val games: List<TrackedGame>,
+)
+
+@Serializable
+data class GameResponse(
+    val game: TrackedGame,
+)
+
+@Serializable
+data class AddGameBody(
+    val appId: Int,
+)
+
+@Serializable
+data class OwnedGameSearchResult(
+    val appId: Int,
+    val name: String,
+    val playtimeMinutes: Int = 0,
+    val lastPlayedAt: String? = null,
+    val imgIconUrl: String = "",
+)
+
+@Serializable
+data class SearchGamesResponse(
+    val results: List<OwnedGameSearchResult>,
+)
+
+@Serializable
+data class DashboardSummary(
+    val trackedCount: Int,
+    val achievementsUnlocked: Int,
+    val achievementsTotal: Int,
+    val completionPercent: Double,
+    val recentlyPlayed: List<TrackedGame> = emptyList(),
+    val nearComplete: List<TrackedGame> = emptyList(),
+    val games: List<TrackedGame> = emptyList(),
+)
+
+@Serializable
+data class AchievementItem(
+    val apiName: String,
+    val displayName: String = "",
+    val description: String = "",
+    val iconUrl: String = "",
+    val iconGrayUrl: String = "",
+    val hidden: Boolean = false,
+    val globalPercent: Double? = null,
+    val unlocked: Boolean = false,
+    val unlockTime: String? = null,
+    val manualOverride: Boolean = false,
+    val icon: String = "",
+)
+
+@Serializable
+data class AchievementsResponse(
+    val appId: Int,
+    val rareThreshold: Double = 10.0,
+    val achievements: List<AchievementItem> = emptyList(),
+)
+
+fun AchievementItem.displayIcon(): String =
+    if (unlocked) {
+        icon.ifBlank { iconUrl }
+    } else {
+        iconGrayUrl.ifBlank { icon.ifBlank { iconUrl } }
+    }

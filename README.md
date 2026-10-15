@@ -4,6 +4,9 @@ Monorepo สำหรับติดตาม Steam Achievement ส่วนต�
 
 - `apps/api` — Elysia + Bun + PostgreSQL + Drizzle
 - `apps/web` — Vue 3 + Vite + Tailwind
+- `apps/android` — Kotlin + Jetpack Compose (APK sideload)
+
+คู่มือ Android: **[apps/android/README.md](apps/android/README.md)**
 
 ## Prerequisites
 
@@ -101,3 +104,17 @@ bun run dev
 | Emby (ของคุณ) | 8096 |
 | Web (prod/dev) | 3000 |
 | API | 3001 |
+
+## Android APK (native)
+
+```bash
+cd apps/android
+cp local.properties.example local.properties
+# sdk.dir = path to Android SDK
+# api.base.url = http://10.0.2.2:3001/  (emulator) หรือ http://<LAN-IP>:3001/ (มือถือจริง)
+
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+รัน API ให้ emulator/เครื่องเข้าถึงได้ก่อนติดตั้งแอป
