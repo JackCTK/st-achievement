@@ -67,6 +67,10 @@ function formatGlobal(percent: number | null) {
   return `${percent % 1 === 0 ? percent.toFixed(0) : percent.toFixed(1)}%`;
 }
 
+function steamHuntersAchievementsUrl(gameAppId: number) {
+  return `https://steamhunters.com/apps/${gameAppId}/achievements`;
+}
+
 async function loadAll() {
   loading.value = true;
   error.value = null;
@@ -290,6 +294,15 @@ onMounted(async () => {
                 · Unlocked {{ formatUnlockTime(item.unlockTime) }}
               </span>
             </p>
+            <a
+              v-if="item.hidden && game"
+              :href="steamHuntersAchievementsUrl(game.appId)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-2 inline-block text-xs text-[color:var(--color-signal)] underline-offset-2 transition hover:underline"
+            >
+              View details on Steam Hunters
+            </a>
           </div>
         </li>
       </ul>
