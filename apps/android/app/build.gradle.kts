@@ -16,8 +16,10 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // Emulator → host machine localhost. Override in local.properties:
-        // api.base.url=http://192.168.x.x:3001/
+        // Docker BE on host :3001. Override in local.properties:
+        // Emulator: http://10.0.2.2:3001/
+        // Device:   http://192.168.x.x:3001/
+        // Tunnel:   https://st-achievement.ctk-playground.cc/api/
         val localProps = rootProject.file("local.properties")
         val apiBaseUrl = if (localProps.exists()) {
             localProps.readLines()

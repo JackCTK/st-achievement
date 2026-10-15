@@ -2,7 +2,11 @@
 sdk.dir=/Users/YOU/Library/Android/sdk
 
 ## API base URL (must end with /)
+## Points at Docker BE (compose maps host :3001 → api:3001)
+##
 ## Emulator → host machine:
 api.base.url=http://10.0.2.2:3001/
 ## Physical device on same Wi‑Fi (replace with your LAN IP):
 # api.base.url=http://192.168.1.10:3001/
+## Public Cloudflare tunnel (same Docker stack):
+# api.base.url=https://st-achievement.ctk-playground.cc/api/
