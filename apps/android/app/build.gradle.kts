@@ -13,15 +13,13 @@ android {
         applicationId = "cc.ctkplayground.steamtracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (findProperty("versionName") as String?) ?: "0.1.0"
 
-        // Docker BE on host :3001. Override in local.properties:
-        // Emulator: http://10.0.2.2:3001/
-        // Device:   http://192.168.x.x:3001/
-        // Tunnel:   https://st-achievement.ctk-playground.cc/api/
+        // Priority: -Papi.base.url=… → local.properties → emulator default
+        // Tunnel/prod example: https://st-achievement.ctk-playground.cc/api/
         val localProps = rootProject.file("local.properties")
-        val apiBaseUrl = if (localProps.exists()) {
+        val fromLocal = if (localProps.exists()) {
             localProps.readLines()
                 .mapNotNull { line ->
                     val parts = line.split("=", limit = 2)
@@ -30,16 +28,17 @@ android {
                 }
                 .firstOrNull()
         } else null
-        buildConfigField(
-            "String",
-            "API_BASE_URL",
-            "\"${apiBaseUrl ?: "http://10.0.2.2:3001/"}\"",
-        )
+        val apiBaseUrl = (findProperty("api.base.url") as String?)?.takeIf { it.isNotBlank() }
+            ?: fromLocal
+            ?: "http://10.0.2.2:3001/"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Sideload / CI: sign with debug key until a real release keystore is configured.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

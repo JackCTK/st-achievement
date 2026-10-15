@@ -118,3 +118,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 รัน API ให้ emulator/เครื่องเข้าถึงได้ก่อนติดตั้งแอป
+
+### GitHub Release (อัตโนมัติ)
+
+```bash
+git tag android-v0.1.0
+git push origin android-v0.1.0
+```
+
+GitHub Actions จะ build APK แล้วแนบใน Release  
+รายละเอียด: [apps/android/README.md](apps/android/README.md#github-release-actions)

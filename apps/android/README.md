@@ -53,3 +53,29 @@ Or copy the APK to the phone and open it (allow install from unknown sources).
 - Game detail + achievement filters + sync
 
 Ebook features are not included in this Android MVP.
+
+## GitHub Release (Actions)
+
+Push a tag matching `android-v*` — CI builds a release APK and attaches it to a GitHub Release.
+
+```bash
+# on main (or your release branch), after pushing commits:
+git tag android-v0.1.0
+git push origin android-v0.1.0
+```
+
+Then open: `https://github.com/<owner>/<repo>/releases`
+
+### Optional secret
+
+| Secret | Purpose |
+|--------|---------|
+| `ANDROID_API_BASE_URL` | API origin baked into the APK (must end with `/`). Default: `https://st-achievement.ctk-playground.cc/api/` |
+
+Repo → **Settings → Secrets and variables → Actions → New repository secret**
+
+### Notes
+
+- Workflow: [`.github/workflows/android-release.yml`](../../.github/workflows/android-release.yml)
+- APK is signed with the **debug keystore** for sideload (fine for personal/GitHub distribution; not for Play Store)
+- Tag format: `android-vMAJOR.MINOR.PATCH` (e.g. `android-v0.1.0`) so `versionName` / `versionCode` are derived automatically
