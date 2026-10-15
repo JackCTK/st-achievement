@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -42,9 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -167,7 +170,7 @@ fun EbookReaderScreen(
                             contentDescription = "Page ${state.currentPage}",
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .align(Alignment.Center),
+                                .wrapContentHeight(),
                             contentScale = ContentScale.FillWidth,
                         )
                     }
@@ -230,6 +233,7 @@ private fun AlbumPager(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var currentZoom by remember { mutableFloatStateOf(1f) }
+    var pageOverflows by remember { mutableStateOf(false) }
 
     fun goPrev() {
         scope.launch {
@@ -254,6 +258,7 @@ private fun AlbumPager(
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.distinctUntilChanged().collect { index ->
             currentZoom = 1f
+            pageOverflows = false
             onPageChange(index + 1)
         }
     }
@@ -268,7 +273,9 @@ private fun AlbumPager(
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize(),
-        userScrollEnabled = currentZoom <= SNAP_SCALE,
+        // Disable pager swipe while zoomed or while the page is taller than the screen
+        // so vertical scroll isn't stolen by the pager.
+        userScrollEnabled = currentZoom <= SNAP_SCALE && !pageOverflows,
     ) { page ->
         val image = images[page]
         ZoomableContent(
@@ -277,9 +284,12 @@ private fun AlbumPager(
             onSwipeNext = ::goNext,
             onDoubleTapPrev = ::goPrev,
             onDoubleTapNext = ::goNext,
-            canSwipePages = false,
+            canSwipePages = true,
             onScaleChange = { scale ->
                 if (page == pagerState.currentPage) currentZoom = scale
+            },
+            onOverflowChange = { overflows ->
+                if (page == pagerState.currentPage) pageOverflows = overflows
             },
         ) {
             AsyncImage(
@@ -290,9 +300,9 @@ private fun AlbumPager(
                 imageLoader = imageLoader,
                 contentDescription = image.originalFilename,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .align(Alignment.Center),
-                contentScale = ContentScale.Fit,
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
+                contentScale = ContentScale.FillWidth,
             )
         }
     }
@@ -307,11 +317,13 @@ private fun ZoomableContent(
     onDoubleTapNext: () -> Unit,
     canSwipePages: Boolean = true,
     onScaleChange: (Float) -> Unit = {},
+    onOverflowChange: (Boolean) -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
     var scale by remember(pageKey) { mutableFloatStateOf(1f) }
     var offset by remember(pageKey) { mutableStateOf(Offset.Zero) }
     var containerSize by remember { mutableStateOf(Size.Zero) }
+    var contentSize by remember { mutableStateOf(Size.Zero) }
 
     LaunchedEffect(pageKey) {
         scale = 1f
@@ -319,16 +331,16 @@ private fun ZoomableContent(
         onScaleChange(1f)
     }
 
+    LaunchedEffect(contentSize, containerSize, scale) {
+        onOverflowChange(contentOverflows(contentSize, containerSize, scale))
+        offset = clampOffset(offset, scale, contentSize, containerSize)
+    }
+
     Box(
         Modifier
             .fillMaxSize()
+            .clipToBounds()
             .onSizeChanged { containerSize = it.toSize() }
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = offset.x
-                translationY = offset.y
-            }
             .pointerInput(pageKey) {
                 detectTapGestures(
                     onDoubleTap = { tapOffset ->
@@ -341,7 +353,7 @@ private fun ZoomableContent(
                     },
                 )
             }
-            .pointerInput(pageKey, containerSize) {
+            .pointerInput(pageKey, containerSize, contentSize) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var zoom = scale
@@ -361,26 +373,41 @@ private fun ZoomableContent(
                         val moved = event.changes.any { it.positionChanged() }
                         if (!moved) continue
 
-                        if (multiTouch || zoom > SNAP_SCALE) {
-                            zoom = (zoom * zoomChange).coerceIn(MIN_SCALE, MAX_SCALE)
-                            if (zoom <= SNAP_SCALE) {
-                                zoom = MIN_SCALE
-                                pan = Offset.Zero
-                            } else {
-                                pan = clampOffset(pan + panChange, zoom, containerSize)
+                        val overflows = contentOverflows(contentSize, containerSize, zoom)
+                        val zooming = multiTouch || zoomChange != 1f
+                        val primarilyVertical = abs(panChange.y) >= abs(panChange.x)
+
+                        when {
+                            zooming || zoom > SNAP_SCALE -> {
+                                zoom = (zoom * zoomChange).coerceIn(MIN_SCALE, MAX_SCALE)
+                                if (zoom <= SNAP_SCALE &&
+                                    !contentOverflows(contentSize, containerSize, MIN_SCALE)
+                                ) {
+                                    zoom = MIN_SCALE
+                                    pan = Offset.Zero
+                                } else {
+                                    pan = clampOffset(pan + panChange, zoom, contentSize, containerSize)
+                                }
+                                scale = zoom
+                                offset = pan
+                                onScaleChange(scale)
+                                pressed.forEach { it.consume() }
                             }
-                            scale = zoom
-                            offset = pan
-                            onScaleChange(scale)
-                            pressed.forEach { it.consume() }
-                        } else if (canSwipePages) {
-                            horizontalTravel += panChange.x
-                            verticalTravel += panChange.y
-                            pressed.forEach { it.consume() }
+                            overflows && primarilyVertical -> {
+                                pan = clampOffset(pan + panChange, zoom, contentSize, containerSize)
+                                offset = pan
+                                verticalTravel += panChange.y
+                                pressed.forEach { it.consume() }
+                            }
+                            canSwipePages -> {
+                                horizontalTravel += panChange.x
+                                verticalTravel += panChange.y
+                                pressed.forEach { it.consume() }
+                            }
                         }
                     } while (true)
 
-                    if (scale < SNAP_SCALE) {
+                    if (scale < SNAP_SCALE && !contentOverflows(contentSize, containerSize, MIN_SCALE)) {
                         scale = MIN_SCALE
                         offset = Offset.Zero
                         onScaleChange(scale)
@@ -397,18 +424,54 @@ private fun ZoomableContent(
                     }
                 }
             },
-        content = content,
-    )
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .onSizeChanged { contentSize = it.toSize() }
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offset.x
+                    translationY = offset.y
+                    // Scale/pan from the top so tall pages scroll naturally downward.
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                },
+            content = content,
+        )
+    }
 }
 
-private fun clampOffset(offset: Offset, scale: Float, container: Size): Offset {
-    if (container.width <= 0f || container.height <= 0f || scale <= 1f) {
+private fun contentOverflows(content: Size, container: Size, scale: Float): Boolean {
+    if (content.width <= 0f || content.height <= 0f) return false
+    if (container.width <= 0f || container.height <= 0f) return false
+    return content.width * scale > container.width + 1f ||
+        content.height * scale > container.height + 1f
+}
+
+/**
+ * Clamp pan for top-centered transform origin.
+ * Positive Y moves content down; negative Y reveals the bottom of a tall page.
+ */
+private fun clampOffset(
+    offset: Offset,
+    scale: Float,
+    content: Size,
+    container: Size,
+): Offset {
+    if (content.width <= 0f || content.height <= 0f || container.width <= 0f || container.height <= 0f) {
         return Offset.Zero
     }
-    val maxX = container.width * (scale - 1f) / 2f
-    val maxY = container.height * (scale - 1f) / 2f
+    val scaledW = content.width * scale
+    val scaledH = content.height * scale
+    val maxX = ((scaledW - container.width) / 2f).coerceAtLeast(0f)
+    // Top-anchored: 0 shows the top; minY (negative) scrolls down to the bottom.
+    val minY = (container.height - scaledH).coerceAtMost(0f)
+    val maxY = 0f
     return Offset(
         x = offset.x.coerceIn(-maxX, maxX),
-        y = offset.y.coerceIn(-maxY, maxY),
+        y = offset.y.coerceIn(minY, maxY),
     )
 }
