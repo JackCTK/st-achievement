@@ -66,6 +66,8 @@ private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 5f
 private const val SNAP_SCALE = 1.05f
 private const val PAGE_SWIPE_THRESHOLD_PX = 140f
+/** Left/right zones for double-tap page turn. */
+private const val EDGE_FRACTION = 0.35f
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -78,35 +80,32 @@ fun EbookReaderScreen(
     imageUrl: (Int) -> String,
     imageLoader: ImageLoader,
 ) {
-    var showChrome by remember { mutableStateOf(true) }
     val ebook = state.ebook
     val title = ebook?.title?.ifBlank { ebook.originalFilename } ?: "Reader"
 
     Scaffold(
         topBar = {
-            if (showChrome) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(title, maxLines = 1)
-                            if (state.pageCount > 0) {
-                                Text(
-                                    "${state.currentPage} / ${state.pageCount}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(title, maxLines = 1)
+                        if (state.pageCount > 0) {
+                            Text(
+                                "${state.currentPage} / ${state.pageCount}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                )
-            }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
         },
         bottomBar = {
-            if (showChrome && state.pageCount > 0) {
+            if (state.pageCount > 0) {
                 ReaderBottomBar(
                     currentPage = state.currentPage,
                     pageCount = state.pageCount,
@@ -150,7 +149,6 @@ fun EbookReaderScreen(
                         imageUrl = imageUrl,
                         imageLoader = imageLoader,
                         onPageChange = onGoToPage,
-                        onToggleChrome = { showChrome = !showChrome },
                         onPrev = onPrev,
                         onNext = onNext,
                     )
@@ -159,9 +157,10 @@ fun EbookReaderScreen(
                     val bitmap = state.pageBitmap
                     ZoomableContent(
                         pageKey = state.currentPage,
-                        onToggleChrome = { showChrome = !showChrome },
                         onSwipePrev = onPrev,
                         onSwipeNext = onNext,
+                        onDoubleTapPrev = onPrev,
+                        onDoubleTapNext = onNext,
                     ) {
                         Image(
                             bitmap = bitmap.asImageBitmap(),
@@ -216,7 +215,6 @@ private fun AlbumPager(
     imageUrl: (Int) -> String,
     imageLoader: ImageLoader,
     onPageChange: (Int) -> Unit,
-    onToggleChrome: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
 ) {
@@ -232,6 +230,26 @@ private fun AlbumPager(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var currentZoom by remember { mutableFloatStateOf(1f) }
+
+    fun goPrev() {
+        scope.launch {
+            if (pagerState.currentPage > 0) {
+                pagerState.animateScrollToPage(pagerState.currentPage - 1)
+            } else {
+                onPrev()
+            }
+        }
+    }
+
+    fun goNext() {
+        scope.launch {
+            if (pagerState.currentPage < images.lastIndex) {
+                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+            } else {
+                onNext()
+            }
+        }
+    }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.distinctUntilChanged().collect { index ->
@@ -255,26 +273,11 @@ private fun AlbumPager(
         val image = images[page]
         ZoomableContent(
             pageKey = page,
-            onToggleChrome = onToggleChrome,
-            onSwipePrev = {
-                scope.launch {
-                    if (pagerState.currentPage > 0) {
-                        pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                    } else {
-                        onPrev()
-                    }
-                }
-            },
-            onSwipeNext = {
-                scope.launch {
-                    if (pagerState.currentPage < images.lastIndex) {
-                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                    } else {
-                        onNext()
-                    }
-                }
-            },
-            canSwipePages = false, // pager handles page swipes at 1x
+            onSwipePrev = ::goPrev,
+            onSwipeNext = ::goNext,
+            onDoubleTapPrev = ::goPrev,
+            onDoubleTapNext = ::goNext,
+            canSwipePages = false,
             onScaleChange = { scale ->
                 if (page == pagerState.currentPage) currentZoom = scale
             },
@@ -298,9 +301,10 @@ private fun AlbumPager(
 @Composable
 private fun ZoomableContent(
     pageKey: Any,
-    onToggleChrome: () -> Unit,
     onSwipePrev: () -> Unit,
     onSwipeNext: () -> Unit,
+    onDoubleTapPrev: () -> Unit,
+    onDoubleTapNext: () -> Unit,
     canSwipePages: Boolean = true,
     onScaleChange: (Float) -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
@@ -326,7 +330,16 @@ private fun ZoomableContent(
                 translationY = offset.y
             }
             .pointerInput(pageKey) {
-                detectTapGestures(onTap = { onToggleChrome() })
+                detectTapGestures(
+                    onDoubleTap = { tapOffset ->
+                        val w = size.width.toFloat()
+                        when {
+                            tapOffset.x < w * EDGE_FRACTION -> onDoubleTapPrev()
+                            tapOffset.x > w * (1f - EDGE_FRACTION) -> onDoubleTapNext()
+                            else -> onDoubleTapNext()
+                        }
+                    },
+                )
             }
             .pointerInput(pageKey, containerSize) {
                 awaitEachGesture {
