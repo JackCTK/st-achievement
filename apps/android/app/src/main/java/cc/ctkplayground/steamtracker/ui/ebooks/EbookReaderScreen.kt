@@ -3,9 +3,14 @@ package cc.ctkplayground.steamtracker.ui.ebooks
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
@@ -31,23 +34,38 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import cc.ctkplayground.steamtracker.ui.components.ErrorText
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import kotlin.math.abs
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+
+private const val MIN_SCALE = 1f
+private const val MAX_SCALE = 5f
+private const val SNAP_SCALE = 1.05f
+private const val PAGE_SWIPE_THRESHOLD_PX = 140f
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -88,26 +106,13 @@ fun EbookReaderScreen(
             }
         },
         bottomBar = {
-            if (showChrome && state.pageCount > 0 && ebook?.isAlbum != true) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onPrev, enabled = state.currentPage > 1) {
-                        Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Previous")
-                    }
-                    Text("${state.currentPage} / ${state.pageCount}")
-                    IconButton(
-                        onClick = onNext,
-                        enabled = state.currentPage < state.pageCount,
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Next")
-                    }
-                }
+            if (showChrome && state.pageCount > 0) {
+                ReaderBottomBar(
+                    currentPage = state.currentPage,
+                    pageCount = state.pageCount,
+                    onPrev = onPrev,
+                    onNext = onNext,
+                )
             }
         },
     ) { padding ->
@@ -146,30 +151,24 @@ fun EbookReaderScreen(
                         imageLoader = imageLoader,
                         onPageChange = onGoToPage,
                         onToggleChrome = { showChrome = !showChrome },
+                        onPrev = onPrev,
+                        onNext = onNext,
                     )
                 }
                 state.pageBitmap != null -> {
                     val bitmap = state.pageBitmap
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .pointerInput(state.currentPage, state.pageCount) {
-                                detectTapGestures { offset ->
-                                    val w = size.width
-                                    when {
-                                        offset.x < w * 0.28f -> onPrev()
-                                        offset.x > w * 0.72f -> onNext()
-                                        else -> showChrome = !showChrome
-                                    }
-                                }
-                            }
-                            .verticalScroll(rememberScrollState()),
-                        contentAlignment = Alignment.TopCenter,
+                    ZoomableContent(
+                        pageKey = state.currentPage,
+                        onToggleChrome = { showChrome = !showChrome },
+                        onSwipePrev = onPrev,
+                        onSwipeNext = onNext,
                     ) {
                         Image(
                             bitmap = bitmap.asImageBitmap(),
                             contentDescription = "Page ${state.currentPage}",
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.Center),
                             contentScale = ContentScale.FillWidth,
                         )
                     }
@@ -185,6 +184,31 @@ fun EbookReaderScreen(
     }
 }
 
+@Composable
+private fun ReaderBottomBar(
+    currentPage: Int,
+    pageCount: Int,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onPrev, enabled = currentPage > 1) {
+            Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Previous")
+        }
+        Text("$currentPage / $pageCount")
+        IconButton(onClick = onNext, enabled = currentPage < pageCount) {
+            Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Next")
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AlbumPager(
@@ -193,6 +217,8 @@ private fun AlbumPager(
     imageLoader: ImageLoader,
     onPageChange: (Int) -> Unit,
     onToggleChrome: () -> Unit,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
 ) {
     val images = state.albumImages
     if (images.isEmpty()) {
@@ -204,31 +230,172 @@ private fun AlbumPager(
         pageCount = { images.size },
     )
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var currentZoom by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.distinctUntilChanged().collect { index ->
+            currentZoom = 1f
             onPageChange(index + 1)
+        }
+    }
+
+    LaunchedEffect(state.currentPage) {
+        val target = (state.currentPage - 1).coerceIn(0, images.lastIndex)
+        if (pagerState.currentPage != target) {
+            pagerState.scrollToPage(target)
         }
     }
 
     HorizontalPager(
         state = pagerState,
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { onToggleChrome() })
-            },
+        modifier = Modifier.fillMaxSize(),
+        userScrollEnabled = currentZoom <= SNAP_SCALE,
     ) { page ->
         val image = images[page]
-        AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(imageUrl(image.id))
-                .crossfade(true)
-                .build(),
-            imageLoader = imageLoader,
-            contentDescription = image.originalFilename,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Fit,
-        )
+        ZoomableContent(
+            pageKey = page,
+            onToggleChrome = onToggleChrome,
+            onSwipePrev = {
+                scope.launch {
+                    if (pagerState.currentPage > 0) {
+                        pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                    } else {
+                        onPrev()
+                    }
+                }
+            },
+            onSwipeNext = {
+                scope.launch {
+                    if (pagerState.currentPage < images.lastIndex) {
+                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                    } else {
+                        onNext()
+                    }
+                }
+            },
+            canSwipePages = false, // pager handles page swipes at 1x
+            onScaleChange = { scale ->
+                if (page == pagerState.currentPage) currentZoom = scale
+            },
+        ) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(imageUrl(image.id))
+                    .crossfade(true)
+                    .build(),
+                imageLoader = imageLoader,
+                contentDescription = image.originalFilename,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .align(Alignment.Center),
+                contentScale = ContentScale.Fit,
+            )
+        }
     }
+}
+
+@Composable
+private fun ZoomableContent(
+    pageKey: Any,
+    onToggleChrome: () -> Unit,
+    onSwipePrev: () -> Unit,
+    onSwipeNext: () -> Unit,
+    canSwipePages: Boolean = true,
+    onScaleChange: (Float) -> Unit = {},
+    content: @Composable BoxScope.() -> Unit,
+) {
+    var scale by remember(pageKey) { mutableFloatStateOf(1f) }
+    var offset by remember(pageKey) { mutableStateOf(Offset.Zero) }
+    var containerSize by remember { mutableStateOf(Size.Zero) }
+
+    LaunchedEffect(pageKey) {
+        scale = 1f
+        offset = Offset.Zero
+        onScaleChange(1f)
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onSizeChanged { containerSize = it.toSize() }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationX = offset.x
+                translationY = offset.y
+            }
+            .pointerInput(pageKey) {
+                detectTapGestures(onTap = { onToggleChrome() })
+            }
+            .pointerInput(pageKey, containerSize) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var zoom = scale
+                    var pan = offset
+                    var multiTouch = false
+                    var horizontalTravel = 0f
+                    var verticalTravel = 0f
+
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.isEmpty()) break
+                        if (pressed.size >= 2) multiTouch = true
+
+                        val zoomChange = event.calculateZoom()
+                        val panChange = event.calculatePan()
+                        val moved = event.changes.any { it.positionChanged() }
+                        if (!moved) continue
+
+                        if (multiTouch || zoom > SNAP_SCALE) {
+                            zoom = (zoom * zoomChange).coerceIn(MIN_SCALE, MAX_SCALE)
+                            if (zoom <= SNAP_SCALE) {
+                                zoom = MIN_SCALE
+                                pan = Offset.Zero
+                            } else {
+                                pan = clampOffset(pan + panChange, zoom, containerSize)
+                            }
+                            scale = zoom
+                            offset = pan
+                            onScaleChange(scale)
+                            pressed.forEach { it.consume() }
+                        } else if (canSwipePages) {
+                            horizontalTravel += panChange.x
+                            verticalTravel += panChange.y
+                            pressed.forEach { it.consume() }
+                        }
+                    } while (true)
+
+                    if (scale < SNAP_SCALE) {
+                        scale = MIN_SCALE
+                        offset = Offset.Zero
+                        onScaleChange(scale)
+                    }
+
+                    if (
+                        canSwipePages &&
+                        !multiTouch &&
+                        scale <= SNAP_SCALE &&
+                        abs(horizontalTravel) > PAGE_SWIPE_THRESHOLD_PX &&
+                        abs(horizontalTravel) > abs(verticalTravel)
+                    ) {
+                        if (horizontalTravel > 0) onSwipePrev() else onSwipeNext()
+                    }
+                }
+            },
+        content = content,
+    )
+}
+
+private fun clampOffset(offset: Offset, scale: Float, container: Size): Offset {
+    if (container.width <= 0f || container.height <= 0f || scale <= 1f) {
+        return Offset.Zero
+    }
+    val maxX = container.width * (scale - 1f) / 2f
+    val maxY = container.height * (scale - 1f) / 2f
+    return Offset(
+        x = offset.x.coerceIn(-maxX, maxX),
+        y = offset.y.coerceIn(-maxY, maxY),
+    )
 }
