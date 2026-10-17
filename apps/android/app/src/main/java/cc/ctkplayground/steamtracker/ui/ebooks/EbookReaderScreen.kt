@@ -3,6 +3,7 @@ package cc.ctkplayground.steamtracker.ui.ebooks
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -19,18 +20,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +50,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -55,6 +63,10 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import cc.ctkplayground.steamtracker.ui.components.ErrorText
@@ -67,10 +79,9 @@ import kotlinx.coroutines.launch
 
 private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 5f
+private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val SNAP_SCALE = 1.05f
-private const val PAGE_SWIPE_THRESHOLD_PX = 140f
-/** Left/right zones for double-tap page turn. */
-private const val EDGE_FRACTION = 0.35f
+private const val PAGE_SWIPE_THRESHOLD_PX = 120f
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -85,6 +96,7 @@ fun EbookReaderScreen(
 ) {
     val ebook = state.ebook
     val title = ebook?.title?.ifBlank { ebook.originalFilename } ?: "Reader"
+    var goToPageOpen by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -114,6 +126,7 @@ fun EbookReaderScreen(
                     pageCount = state.pageCount,
                     onPrev = onPrev,
                     onNext = onNext,
+                    onOpenGoToPage = { goToPageOpen = true },
                 )
             }
         },
@@ -162,8 +175,6 @@ fun EbookReaderScreen(
                         pageKey = state.currentPage,
                         onSwipePrev = onPrev,
                         onSwipeNext = onNext,
-                        onDoubleTapPrev = onPrev,
-                        onDoubleTapNext = onNext,
                     ) {
                         Image(
                             bitmap = bitmap.asImageBitmap(),
@@ -184,6 +195,80 @@ fun EbookReaderScreen(
             }
         }
     }
+
+    if (goToPageOpen && state.pageCount > 0) {
+        GoToPageDialog(
+            currentPage = state.currentPage,
+            pageCount = state.pageCount,
+            onDismiss = { goToPageOpen = false },
+            onConfirm = { page ->
+                goToPageOpen = false
+                onGoToPage(page)
+            },
+        )
+    }
+}
+
+@Composable
+private fun GoToPageDialog(
+    currentPage: Int,
+    pageCount: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    var text by remember(currentPage) { mutableStateOf(currentPage.toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    fun submit() {
+        val page = text.trim().toIntOrNull()
+        if (page == null || page < 1 || page > pageCount) {
+            error = "Enter a page between 1 and $pageCount"
+            return
+        }
+        keyboard?.hide()
+        onConfirm(page)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Go to page") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Page 1 – $pageCount")
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = {
+                        text = it.filter { ch -> ch.isDigit() }.take(6)
+                        error = null
+                    },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it) } },
+                    label = { Text("Page number") },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Go,
+                    ),
+                    keyboardActions = KeyboardActions(onGo = { submit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = ::submit) { Text("Go") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
 }
 
 @Composable
@@ -192,6 +277,7 @@ private fun ReaderBottomBar(
     pageCount: Int,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onOpenGoToPage: () -> Unit,
 ) {
     Row(
         Modifier
@@ -204,7 +290,15 @@ private fun ReaderBottomBar(
         IconButton(onClick = onPrev, enabled = currentPage > 1) {
             Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Previous")
         }
-        Text("$currentPage / $pageCount")
+        Text(
+            "$currentPage / $pageCount",
+            modifier = Modifier
+                .clickable(onClick = onOpenGoToPage)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
         IconButton(onClick = onNext, enabled = currentPage < pageCount) {
             Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Next")
         }
@@ -273,8 +367,6 @@ private fun AlbumPager(
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize(),
-        // Disable pager swipe while zoomed or while the page is taller than the screen
-        // so vertical scroll isn't stolen by the pager.
         userScrollEnabled = currentZoom <= SNAP_SCALE && !pageOverflows,
     ) { page ->
         val image = images[page]
@@ -282,8 +374,6 @@ private fun AlbumPager(
             pageKey = page,
             onSwipePrev = ::goPrev,
             onSwipeNext = ::goNext,
-            onDoubleTapPrev = ::goPrev,
-            onDoubleTapNext = ::goNext,
             canSwipePages = true,
             onScaleChange = { scale ->
                 if (page == pagerState.currentPage) currentZoom = scale
@@ -313,8 +403,6 @@ private fun ZoomableContent(
     pageKey: Any,
     onSwipePrev: () -> Unit,
     onSwipeNext: () -> Unit,
-    onDoubleTapPrev: () -> Unit,
-    onDoubleTapNext: () -> Unit,
     canSwipePages: Boolean = true,
     onScaleChange: (Float) -> Unit = {},
     onOverflowChange: (Boolean) -> Unit = {},
@@ -336,22 +424,32 @@ private fun ZoomableContent(
         offset = clampOffset(offset, scale, contentSize, containerSize)
     }
 
+    fun toggleZoomAt(tap: Offset) {
+        if (containerSize.width <= 0f || containerSize.height <= 0f) return
+        if (scale > SNAP_SCALE) {
+            scale = MIN_SCALE
+            offset = Offset.Zero
+        } else {
+            val target = DOUBLE_TAP_ZOOM.coerceIn(MIN_SCALE, MAX_SCALE)
+            offset = zoomOffsetAtPoint(
+                tap = tap,
+                fromScale = scale,
+                toScale = target,
+                currentOffset = offset,
+                container = containerSize,
+            ).let { clampOffset(it, target, contentSize, containerSize) }
+            scale = target
+        }
+        onScaleChange(scale)
+    }
+
     Box(
         Modifier
             .fillMaxSize()
             .clipToBounds()
             .onSizeChanged { containerSize = it.toSize() }
             .pointerInput(pageKey) {
-                detectTapGestures(
-                    onDoubleTap = { tapOffset ->
-                        val w = size.width.toFloat()
-                        when {
-                            tapOffset.x < w * EDGE_FRACTION -> onDoubleTapPrev()
-                            tapOffset.x > w * (1f - EDGE_FRACTION) -> onDoubleTapNext()
-                            else -> onDoubleTapNext()
-                        }
-                    },
-                )
+                detectTapGestures(onDoubleTap = ::toggleZoomAt)
             }
             .pointerInput(pageKey, containerSize, contentSize) {
                 awaitEachGesture {
@@ -413,6 +511,7 @@ private fun ZoomableContent(
                         onScaleChange(scale)
                     }
 
+                    // Swipe left → next, swipe right → previous
                     if (
                         canSwipePages &&
                         !multiTouch &&
@@ -420,11 +519,11 @@ private fun ZoomableContent(
                         abs(horizontalTravel) > PAGE_SWIPE_THRESHOLD_PX &&
                         abs(horizontalTravel) > abs(verticalTravel)
                     ) {
-                        if (horizontalTravel > 0) onSwipePrev() else onSwipeNext()
+                        if (horizontalTravel > 0f) onSwipePrev() else onSwipeNext()
                     }
                 }
             },
-        contentAlignment = Alignment.TopCenter,
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
@@ -436,12 +535,27 @@ private fun ZoomableContent(
                     scaleY = scale
                     translationX = offset.x
                     translationY = offset.y
-                    // Scale/pan from the top so tall pages scroll naturally downward.
-                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    transformOrigin = TransformOrigin.Center
                 },
             content = content,
         )
     }
+}
+
+/**
+ * Keep the tapped viewport point fixed while changing scale (center transform origin).
+ */
+private fun zoomOffsetAtPoint(
+    tap: Offset,
+    fromScale: Float,
+    toScale: Float,
+    currentOffset: Offset,
+    container: Size,
+): Offset {
+    val from = fromScale.coerceAtLeast(0.01f)
+    val center = Offset(container.width / 2f, container.height / 2f)
+    val focus = tap - center - currentOffset
+    return tap - center - focus * (toScale / from)
 }
 
 private fun contentOverflows(content: Size, container: Size, scale: Float): Boolean {
@@ -451,10 +565,7 @@ private fun contentOverflows(content: Size, container: Size, scale: Float): Bool
         content.height * scale > container.height + 1f
 }
 
-/**
- * Clamp pan for top-centered transform origin.
- * Positive Y moves content down; negative Y reveals the bottom of a tall page.
- */
+/** Clamp pan for center transform origin. */
 private fun clampOffset(
     offset: Offset,
     scale: Float,
@@ -467,11 +578,9 @@ private fun clampOffset(
     val scaledW = content.width * scale
     val scaledH = content.height * scale
     val maxX = ((scaledW - container.width) / 2f).coerceAtLeast(0f)
-    // Top-anchored: 0 shows the top; minY (negative) scrolls down to the bottom.
-    val minY = (container.height - scaledH).coerceAtMost(0f)
-    val maxY = 0f
+    val maxY = ((scaledH - container.height) / 2f).coerceAtLeast(0f)
     return Offset(
         x = offset.x.coerceIn(-maxX, maxX),
-        y = offset.y.coerceIn(minY, maxY),
+        y = offset.y.coerceIn(-maxY, maxY),
     )
 }
