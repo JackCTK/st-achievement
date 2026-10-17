@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -39,15 +40,20 @@ import cc.ctkplayground.steamtracker.ui.games.GamesScreen
 import cc.ctkplayground.steamtracker.ui.games.GamesViewModel
 import cc.ctkplayground.steamtracker.ui.theme.SteamTrackerTheme
 import coil.ImageLoader
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
+    private val keepSplash = AtomicBoolean(true)
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        splashScreen.setKeepOnScreenCondition { keepSplash.get() }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             SteamTrackerTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    SteamTrackerRoot()
+                    SteamTrackerRoot(onReady = { keepSplash.set(false) })
                 }
             }
         }
@@ -55,7 +61,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SteamTrackerRoot() {
+private fun SteamTrackerRoot(onReady: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as SteamTrackerApp
     val repository = app.container.repository
@@ -68,6 +74,10 @@ private fun SteamTrackerRoot() {
             .build()
     }
     val networkMonitor = remember { NetworkMonitor(app) }
+
+    LaunchedEffect(authState.bootstrapped) {
+        if (authState.bootstrapped) onReady()
+    }
 
     LaunchedEffect(Unit) {
         app.container.unauthorized.collect {

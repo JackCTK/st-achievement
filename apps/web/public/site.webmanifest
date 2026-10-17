@@ -1,6 +1,6 @@
 {
-  "name": "Steam Achievement Tracker",
-  "short_name": "Steam Tracker",
+  "name": "CTK Read",
+  "short_name": "CTK Read",
   "icons": [
     { "src": "/favicon.ico", "type": "image/x-icon", "sizes": "16x16 32x32" },
     { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
@@ -18,7 +18,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#1B2838",
-  "background_color": "#1B2838",
+  "theme_color": "#4A72E8",
+  "background_color": "#4A72E8",
   "display": "standalone"
 }
