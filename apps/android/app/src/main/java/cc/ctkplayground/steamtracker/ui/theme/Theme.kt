@@ -7,28 +7,36 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val SteamBlue = Color(0xFF66C0F4)
-private val SteamDark = Color(0xFF1B2838)
-private val SteamPanel = Color(0xFF2A475E)
+/** CTK Read brand — matches splash / launcher icon. */
+private val BrandBlue = Color(0xFF4A72E8)
+private val BrandBlueDeep = Color(0xFF3B5CE0)
+private val BrandNavy = Color(0xFF0F172A)
+private val BrandPanel = Color(0xFF16213F)
+private val BrandGold = Color(0xFFFFB400)
+private val BrandFoam = Color(0xFFEEF2FF)
 
 private val DarkColors = darkColorScheme(
-    primary = SteamBlue,
-    onPrimary = SteamDark,
-    secondary = SteamBlue,
-    background = SteamDark,
-    surface = SteamPanel,
-    onBackground = Color(0xFFC7D5E0),
-    onSurface = Color(0xFFC7D5E0),
+    primary = BrandBlue,
+    onPrimary = Color.White,
+    secondary = BrandGold,
+    onSecondary = BrandNavy,
+    tertiary = BrandBlueDeep,
+    background = BrandNavy,
+    surface = BrandPanel,
+    onBackground = BrandFoam,
+    onSurface = BrandFoam,
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF1B2838),
+    primary = BrandBlue,
     onPrimary = Color.White,
-    secondary = Color(0xFF2A475E),
-    background = Color(0xFFF0F3F6),
+    secondary = BrandGold,
+    onSecondary = BrandNavy,
+    tertiary = BrandBlueDeep,
+    background = Color(0xFFF3F5FC),
     surface = Color.White,
-    onBackground = Color(0xFF1B2838),
-    onSurface = Color(0xFF1B2838),
+    onBackground = BrandNavy,
+    onSurface = BrandNavy,
 )
 
 @Composable

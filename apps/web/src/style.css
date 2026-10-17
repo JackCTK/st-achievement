@@ -4,13 +4,14 @@
   --font-display: "Syne", "Sarabun", "Avenir Next", sans-serif;
   --font-body: "IBM Plex Sans", "Sarabun", "Segoe UI", sans-serif;
   --font-ebook: "DM Sans", "Sarabun", "Segoe UI", sans-serif;
-  --color-ink: #0b0f0c;
-  --color-panel: #121a14;
-  --color-line: #243028;
-  --color-mist: #9aaf9f;
-  --color-foam: #e8f2ea;
-  --color-signal: #7dff9a;
-  --color-ember: #ffb347;
+  /* CTK Read brand — aligned with splash / app icon */
+  --color-ink: #0f172a;
+  --color-panel: #16213f;
+  --color-line: #2a3d6e;
+  --color-mist: #9bb0d4;
+  --color-foam: #eef2ff;
+  --color-signal: #4a72e8;
+  --color-ember: #ffb400;
 }
 
 :root,
@@ -39,9 +40,9 @@ html[data-theme="ebook"] {
     font-family: var(--font-body);
     color: var(--color-foam);
     background:
-      radial-gradient(1200px 600px at 10% -10%, rgba(125, 255, 154, 0.12), transparent 55%),
-      radial-gradient(900px 500px at 100% 0%, rgba(255, 179, 71, 0.08), transparent 50%),
-      linear-gradient(180deg, #0b0f0c 0%, #101612 45%, #0b0f0c 100%);
+      radial-gradient(1200px 600px at 10% -10%, rgba(74, 114, 232, 0.22), transparent 55%),
+      radial-gradient(900px 500px at 100% 0%, rgba(255, 180, 0, 0.1), transparent 50%),
+      linear-gradient(180deg, #0f172a 0%, #142044 45%, #0f172a 100%);
     background-attachment: fixed;
   }
 

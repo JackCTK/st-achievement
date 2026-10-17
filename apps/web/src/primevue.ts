@@ -20,17 +20,17 @@ import "primeicons/primeicons.css";
 const AppPreset = definePreset(Aura, {
   semantic: {
     primary: {
-      50: "{green.50}",
-      100: "{green.100}",
-      200: "{green.200}",
-      300: "{green.300}",
-      400: "{green.400}",
-      500: "{green.500}",
-      600: "{green.600}",
-      700: "{green.700}",
-      800: "{green.800}",
-      900: "{green.900}",
-      950: "{green.950}",
+      50: "{blue.50}",
+      100: "{blue.100}",
+      200: "{blue.200}",
+      300: "{blue.300}",
+      400: "{blue.400}",
+      500: "#4A72E8",
+      600: "#3B5CE0",
+      700: "#2A3D99",
+      800: "{blue.800}",
+      900: "{blue.900}",
+      950: "{blue.950}",
     },
   },
 });
