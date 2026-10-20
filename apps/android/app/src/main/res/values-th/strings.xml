@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_error_credentials">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</string>
+    <string name="auth_error_invalid">ข้อมูลที่กรอกไม่ถูกต้อง</string>
+    <string name="auth_error_username_taken">ชื่อผู้ใช้นี้ถูกใช้แล้ว</string>
+    <string name="auth_error_network">เชื่อมต่อระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</string>
+    <string name="auth_error_system">ระบบมีปัญหา ลองใหม่อีกครั้ง</string>
+</resources>

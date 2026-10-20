@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.HttpException
 import retrofit2.Retrofit
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class ApiException(val status: Int, message: String, val code: String? = null) : Exception(message)
@@ -108,7 +109,10 @@ class ApiClient(
         try {
             return api.block()
         } catch (e: HttpException) {
-            if (e.code() == 401) {
+            // A failed login/register returns 401 for bad credentials. That is not an expired session.
+            val path = e.response()?.raw()?.request?.url?.encodedPath.orEmpty()
+            val credentialAttempt = path.endsWith("/auth/login") || path.endsWith("/auth/register")
+            if (e.code() == 401 && !credentialAttempt) {
                 tokenStore.clear()
                 updateCachedToken(null)
                 onUnauthorized()
@@ -125,6 +129,8 @@ class ApiClient(
                 }
             }
             throw ApiException(e.code(), message, parsed?.code)
+        } catch (e: IOException) {
+            throw ApiException(0, e.message ?: "Network error", "network")
         }
     }
 }

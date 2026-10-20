@@ -1,5 +1,6 @@
 package cc.ctkplayground.steamtracker
 
+import android.app.Application
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -65,7 +66,12 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as SteamTrackerApp
     val repository = app.container.repository
-    val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.factory(repository))
+    val authViewModel: AuthViewModel = viewModel(
+        factory = AuthViewModel.factory(
+            application = context.applicationContext as Application,
+            repository = repository,
+        ),
+    )
     val authState by authViewModel.state.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val imageLoader = remember {

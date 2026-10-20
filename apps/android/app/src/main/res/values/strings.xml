@@ -3,4 +3,9 @@
     <string name="app_name">Steam Tracker</string>
     <string name="network_offline">No internet connection</string>
     <string name="network_online">Back online</string>
+    <string name="auth_error_credentials">Incorrect username or password</string>
+    <string name="auth_error_invalid">Check the username and password and try again</string>
+    <string name="auth_error_username_taken">That username is already taken</string>
+    <string name="auth_error_network">Can\'t reach the server. Check your connection and try again</string>
+    <string name="auth_error_system">The service is having trouble. Please try again</string>
 </resources>
