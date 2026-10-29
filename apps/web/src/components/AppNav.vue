@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { storeToRefs } from "pinia";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import type Menu from "primevue/menu";
 import { useAuth } from "../composables/useAuth";
+import { useUploadsStore } from "../stores/uploads";
 
 const router = useRouter();
 const route = useRoute();
 const { user, logout } = useAuth();
 const menu = ref<InstanceType<typeof Menu> | null>(null);
 const light = computed(() => route.meta.theme === "ebook");
+const uploads = useUploadsStore();
+const { busyCount, activeJob } = storeToRefs(uploads);
 
 function onLogout() {
   logout();
@@ -44,6 +48,19 @@ const menuItems = computed(() => [
     </RouterLink>
 
     <div class="relative flex shrink-0 items-center gap-2">
+      <RouterLink
+        v-if="busyCount > 0"
+        :to="{ name: 'ebooks' }"
+        class="hidden max-w-[11rem] truncate rounded-full border px-2.5 py-1 text-xs sm:inline-flex"
+        :class="
+          light
+            ? 'border-[#d6d3d1] bg-white text-[#44403c]'
+            : 'border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-foam)]'
+        "
+        :title="activeJob ? `Uploading ${activeJob.label}` : 'Uploads in progress'"
+      >
+        Uploading {{ busyCount }}…
+      </RouterLink>
       <Avatar
         v-if="user?.avatarUrl"
         :image="user.avatarUrl"

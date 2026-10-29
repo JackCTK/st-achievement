@@ -174,6 +174,24 @@ export const ebookImages = pgTable(
   (table) => [unique("ebook_images_ebook_sort_unique").on(table.ebookId, table.sortOrder)],
 );
 
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("push_subscriptions_endpoint_unique").on(table.endpoint),
+    index("push_subscriptions_user_idx").on(table.userId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type TrackedGame = typeof trackedGames.$inferSelect;
 export type Achievement = typeof achievements.$inferSelect;
@@ -181,3 +199,4 @@ export type UserAchievement = typeof userAchievements.$inferSelect;
 export type EbookFolder = typeof ebookFolders.$inferSelect;
 export type Ebook = typeof ebooks.$inferSelect;
 export type EbookImage = typeof ebookImages.$inferSelect;
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;

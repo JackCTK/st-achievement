@@ -11,6 +11,9 @@ describe("createEnv", () => {
       RARE_THRESHOLD: 10,
       UPLOAD_DIR: "./data",
       MAX_UPLOAD_BYTES: 1000,
+      VAPID_PUBLIC_KEY: "",
+      VAPID_PRIVATE_KEY: "",
+      VAPID_SUBJECT: "mailto:admin@localhost",
     });
     expect(env.PORT).toBe(3001);
     expect(env.JWT_SECRET).toBe("secret");
@@ -26,6 +29,9 @@ describe("createEnv", () => {
         RARE_THRESHOLD: 10,
         UPLOAD_DIR: "./data",
         MAX_UPLOAD_BYTES: 1000,
+        VAPID_PUBLIC_KEY: "",
+        VAPID_PRIVATE_KEY: "",
+        VAPID_SUBJECT: "mailto:admin@localhost",
       }),
     ).toThrow("JWT_SECRET is required");
   });

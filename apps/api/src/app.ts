@@ -7,6 +7,7 @@ import { dashboardRoutes } from "./routes/dashboard";
 import { ebookLiveRoutes } from "./routes/ebook-live";
 import { ebookRoutes } from "./routes/ebooks";
 import { gamesRoutes } from "./routes/games";
+import { pushRoutes } from "./routes/push";
 
 export function createApp() {
   return new Elysia({
@@ -37,6 +38,7 @@ export function createApp() {
             { name: "Dashboard", description: "Overview stats" },
             { name: "Games", description: "Tracked games + sync + achievements" },
             { name: "Ebooks", description: "PDF upload + reading progress" },
+            { name: "Push", description: "Web Push subscriptions + upload notifications" },
           ],
           components: {
             securitySchemes: {
@@ -66,7 +68,8 @@ export function createApp() {
     .use(gamesRoutes)
     .use(dashboardRoutes)
     .use(ebookLiveRoutes)
-    .use(ebookRoutes);
+    .use(ebookRoutes)
+    .use(pushRoutes);
 }
 
 export type App = ReturnType<typeof createApp>;

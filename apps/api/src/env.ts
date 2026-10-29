@@ -8,4 +8,7 @@ export const env = createEnv({
   RARE_THRESHOLD: Number(process.env.RARE_THRESHOLD ?? 10),
   UPLOAD_DIR: process.env.UPLOAD_DIR ?? "./data/uploads",
   MAX_UPLOAD_BYTES: Number(process.env.MAX_UPLOAD_BYTES ?? 314_572_800),
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? "",
+  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? "",
+  VAPID_SUBJECT: process.env.VAPID_SUBJECT ?? "mailto:admin@localhost",
 });

@@ -6,6 +6,9 @@ type EnvShape = {
   RARE_THRESHOLD: number;
   UPLOAD_DIR: string;
   MAX_UPLOAD_BYTES: number;
+  VAPID_PUBLIC_KEY: string;
+  VAPID_PRIVATE_KEY: string;
+  VAPID_SUBJECT: string;
 };
 
 export function createEnv(values: EnvShape): EnvShape {

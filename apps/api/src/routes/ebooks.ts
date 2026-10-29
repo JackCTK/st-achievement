@@ -1,10 +1,11 @@
-import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { ebookFolders, ebookImages, ebooks, users } from "../db/schema";
 import { env } from "../env";
 import {
   clampPage,
+  compareEbookTitles,
   contentDispositionAttachment,
   downloadFilename,
   isPdfFile,
@@ -139,8 +140,9 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         .select()
         .from(ebooks)
         .where(and(...conditions))
-        .orderBy(desc(ebooks.lastReadAt), desc(ebooks.createdAt));
-      return { ebooks: rows.map(toEbookDto) };
+        .orderBy(asc(ebooks.title), asc(ebooks.id));
+      const sorted = [...rows].sort(compareEbookTitles);
+      return { ebooks: sorted.map(toEbookDto) };
     },
     {
       detail: {

@@ -444,4 +444,23 @@ export const api = {
     if (token) headers.Authorization = `Bearer ${token}`;
     return headers;
   },
+  getVapidPublicKey: () => request<{ publicKey: string }>("/push/vapid-public-key"),
+  subscribePush: (subscription: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }) =>
+    request<{ ok: true }>("/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify(subscription),
+    }),
+  unsubscribePush: (endpoint: string) =>
+    request<{ ok: true }>("/push/subscribe", {
+      method: "DELETE",
+      body: JSON.stringify({ endpoint }),
+    }),
+  notifyEbookUploaded: (ebookId: number) =>
+    request<{ ok: true }>("/push/ebook-uploaded", {
+      method: "POST",
+      body: JSON.stringify({ ebookId }),
+    }),
 };

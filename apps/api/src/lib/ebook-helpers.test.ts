@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   clampPage,
+  compareEbookTitles,
   contentDispositionAttachment,
   downloadFilename,
   isPdfFile,
@@ -26,6 +27,18 @@ describe("titleFromFilename", () => {
     expect(titleFromFilename("My Story.pdf")).toBe("My Story");
     expect(titleFromFilename("cover.JPEG")).toBe("cover");
     expect(titleFromFilename(".pdf")).toBe("Untitled");
+  });
+});
+
+describe("compareEbookTitles", () => {
+  test("sorts Thai volume titles naturally ascending", () => {
+    const items = [
+      { id: 3, title: "ก เล่ม 10" },
+      { id: 1, title: "ก เล่ม 2" },
+      { id: 2, title: "ก เล่ม 1" },
+    ];
+    const sorted = [...items].sort(compareEbookTitles).map((item) => item.title);
+    expect(sorted).toEqual(["ก เล่ม 1", "ก เล่ม 2", "ก เล่ม 10"]);
   });
 });
 

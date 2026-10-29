@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
-import {
-  api,
-  MAX_ALBUM_IMAGES,
-  MAX_EBOOK_BYTES,
-  MAX_IMAGE_BYTES,
-  type Ebook,
-  type EbookFolder,
-} from "../api/client";
+import { api, type Ebook, type EbookFolder } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
@@ -16,6 +10,7 @@ import { formatCompletion, formatLastPlayed } from "../lib/format";
 import { listCachedPdfIds, removeCachedPdfs } from "../lib/pdf-cache";
 import { renderPdfCoverUrl } from "../lib/pdf-cover";
 import { discardLiveIfEbook } from "../lib/pdf-session";
+import { useUploadsStore } from "../stores/uploads";
 
 type FolderFilter = "all" | "unfiled" | number;
 
@@ -27,10 +22,11 @@ const folders = ref<EbookFolder[]>([]);
 const folderFilter = ref<FolderFilter>("all");
 const loading = ref(true);
 const error = ref<string | null>(null);
-const uploading = ref(false);
-const uploadPercent = ref(0);
 const uploadError = ref<string | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
+const uploads = useUploadsStore();
+const { busyCount, activeJob, recentJobs } = storeToRefs(uploads);
+const seenDoneIds = ref(new Set<string>());
 const covers = ref<Record<number, string>>({});
 const titleInput = ref("");
 const busyId = ref<number | null>(null);
@@ -85,26 +81,28 @@ const activeFolder = computed(() =>
     : null,
 );
 
-function isPdfFile(file: File): boolean {
-  return file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
-}
-
-function isImageFile(file: File): boolean {
-  const name = file.name.toLowerCase();
-  const type = file.type.toLowerCase();
-  return (
-    type.startsWith("image/") ||
-    name.endsWith(".jpg") ||
-    name.endsWith(".jpeg") ||
-    name.endsWith(".png") ||
-    name.endsWith(".webp") ||
-    name.endsWith(".gif")
-  );
-}
-
 function isAlbum(ebook: Ebook): boolean {
   return ebook.kind === "album";
 }
+
+function uploadFolderId(): number | undefined {
+  return typeof folderFilter.value === "number" ? folderFilter.value : undefined;
+}
+
+watch(
+  () => uploads.jobs.map((job) => `${job.id}:${job.status}:${job.ebookId ?? ""}`).join("|"),
+  async () => {
+    let shouldReload = false;
+    for (const job of uploads.jobs) {
+      if (job.status !== "done" || !job.ebookId || seenDoneIds.value.has(job.id)) continue;
+      seenDoneIds.value.add(job.id);
+      shouldReload = true;
+    }
+    if (!shouldReload) return;
+    await loadEbooks();
+    await loadFolders();
+  },
+);
 
 function revokeCovers() {
   for (const url of Object.values(covers.value)) {
@@ -135,10 +133,6 @@ async function loadPdfCover(ebook: Ebook) {
   const url = await renderPdfCoverUrl(ebook.id);
   if (!url) return;
   covers.value = { ...covers.value, [ebook.id]: url };
-}
-
-function uploadFolderId(): number | undefined {
-  return typeof folderFilter.value === "number" ? folderFilter.value : undefined;
 }
 
 function formatBytes(bytes: number): string {
@@ -355,72 +349,16 @@ async function onFileChange(event: Event) {
   uploadError.value = null;
   if (!files.length) return;
 
-  const pdfs = files.filter(isPdfFile);
-  const images = files.filter(isImageFile);
-  if (pdfs.length && images.length) {
-    uploadError.value = "Choose either one PDF or one or more images.";
-    input.value = "";
+  const result = uploads.enqueueFromFiles(files, {
+    title: titleInput.value || undefined,
+    folderId: uploadFolderId() ?? null,
+  });
+  input.value = "";
+  if (result.error) {
+    uploadError.value = result.error;
     return;
   }
-  if (pdfs.length > 1) {
-    uploadError.value = "Upload one PDF at a time.";
-    input.value = "";
-    return;
-  }
-  if (!pdfs.length && !images.length) {
-    uploadError.value = "Only PDF, JPG, PNG, WEBP, and GIF files are allowed.";
-    input.value = "";
-    return;
-  }
-
-  uploading.value = true;
-  uploadPercent.value = 0;
-  const folderId = uploadFolderId();
-  try {
-    let ebook: Ebook;
-    if (pdfs.length === 1) {
-      const file = pdfs[0];
-      if (file.size > MAX_EBOOK_BYTES) {
-        throw new Error("File exceeds maximum upload size (300 MB).");
-      }
-      ({ ebook } = await api.uploadEbook(file, {
-        title: titleInput.value || undefined,
-        folderId,
-        onProgress: (percent) => {
-          uploadPercent.value = percent;
-        },
-      }));
-    } else {
-      if (images.length > MAX_ALBUM_IMAGES) {
-        throw new Error(`Albums can have at most ${MAX_ALBUM_IMAGES} images.`);
-      }
-      if (images.some((file) => file.size > MAX_IMAGE_BYTES)) {
-        throw new Error("Each image must be 20 MB or smaller.");
-      }
-      const sorted = [...images].sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
-      );
-      ({ ebook } = await api.uploadAlbum(sorted, {
-        title: titleInput.value || undefined,
-        folderId,
-        onProgress: (percent) => {
-          uploadPercent.value = percent;
-        },
-      }));
-    }
-    ebooks.value = [ebook, ...ebooks.value.filter((item) => item.id !== ebook.id)];
-    titleInput.value = "";
-    if (isAlbum(ebook)) void loadAlbumCover(ebook);
-    else void loadPdfCover(ebook);
-    await loadFolders();
-    await router.push({ name: "ebook-reader", params: { id: String(ebook.id) } });
-  } catch (err) {
-    uploadError.value = err instanceof Error ? err.message : "Upload failed";
-  } finally {
-    uploading.value = false;
-    uploadPercent.value = 0;
-    input.value = "";
-  }
+  titleInput.value = "";
 }
 
 function openReader(ebook: Ebook) {
@@ -547,9 +485,10 @@ onUnmounted(() => {
     </header>
 
     <section class="mt-8 rounded-2xl border border-dashed border-[#ddd6cb] bg-white/70 p-5 sm:p-6">
-      <h2 class="text-base font-semibold text-[#1c1917]">Add a PDF</h2>
+      <h2 class="text-base font-semibold text-[#1c1917]">Add PDFs or images</h2>
       <p class="mt-1 text-sm text-[#6b6560]">
-        PDF up to 300 MB, or multiple JPG / PNG / WEBP / GIF as one album (100 images, 20 MB each).
+        Multiple PDFs upload in the background (one ebook each). Images in one pick become one album.
+        You can leave this page while uploads run — closing the browser will cancel unfinished jobs.
         <template v-if="activeFolder">
           New uploads go into “{{ activeFolder.name }}”.
         </template>
@@ -565,7 +504,7 @@ onUnmounted(() => {
         id="ebook-title"
         v-model="titleInput"
         maxlength="512"
-        placeholder="Optional — otherwise the filename is used"
+        placeholder="Optional — used for a single PDF or an image album"
         class="mt-2"
         fluid
       />
@@ -582,11 +521,50 @@ onUnmounted(() => {
         <Button
           type="button"
           icon="pi pi-upload"
-          :label="uploading ? `Uploading… ${uploadPercent}%` : 'Choose PDF or images'"
-          :loading="uploading"
+          :label="busyCount > 0 ? `Queue running (${busyCount})` : 'Choose PDFs or images'"
           @click="fileInput?.click()"
         />
-        <ProgressBar v-if="uploading" :value="uploadPercent" />
+        <Message
+          v-if="busyCount > 0"
+          class="mt-1"
+          severity="warn"
+          size="small"
+          :closable="false"
+        >
+          Uploads in progress — closing the browser will cancel them.
+        </Message>
+        <div
+          v-if="recentJobs.length"
+          class="mt-2 space-y-2 rounded-xl border border-[#e6e1d8] bg-white/80 p-3"
+        >
+          <div
+            v-for="job in recentJobs"
+            :key="job.id"
+            class="text-sm text-[#44403c]"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="min-w-0 truncate font-medium">{{ job.label }}</span>
+              <span class="shrink-0 text-xs uppercase tracking-wide opacity-70">
+                {{ job.status }}
+                <template v-if="job.status === 'uploading'"> · {{ job.percent }}%</template>
+              </span>
+            </div>
+            <ProgressBar
+              v-if="job.status === 'uploading' || job.status === 'queued'"
+              class="mt-1"
+              :value="job.status === 'queued' ? 0 : job.percent"
+            />
+            <p v-if="job.error" class="mt-1 text-xs text-red-700">{{ job.error }}</p>
+          </div>
+          <Button
+            v-if="busyCount === 0"
+            type="button"
+            size="small"
+            text
+            label="Clear finished"
+            @click="uploads.clearFinished()"
+          />
+        </div>
       </div>
       <Message v-if="uploadError" class="mt-3" severity="error" size="small">{{ uploadError }}</Message>
     </section>

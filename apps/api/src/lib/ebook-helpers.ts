@@ -9,6 +9,32 @@ export function titleFromFilename(filename: string): string {
   return base || "Untitled";
 }
 
+/** Display label used for library ordering (title, else original filename). */
+export function ebookSortLabel(ebook: {
+  title?: string | null;
+  originalFilename?: string | null;
+}): string {
+  const title = ebook.title?.trim();
+  if (title) return title;
+  return ebook.originalFilename?.trim() || "";
+}
+
+/**
+ * Natural ascending title order so series sort as เล่ม 1 → เล่ม 2 → เล่ม 10.
+ * Uses Thai locale + numeric collation.
+ */
+export function compareEbookTitles(
+  a: { id?: number; title?: string | null; originalFilename?: string | null },
+  b: { id?: number; title?: string | null; originalFilename?: string | null },
+): number {
+  const byLabel = ebookSortLabel(a).localeCompare(ebookSortLabel(b), "th", {
+    numeric: true,
+    sensitivity: "base",
+  });
+  if (byLabel !== 0) return byLabel;
+  return (a.id ?? 0) - (b.id ?? 0);
+}
+
 export function clampPage(page: number, pageCount: number): number {
   if (!Number.isFinite(page) || page < 1) return 1;
   if (pageCount > 0 && page > pageCount) return pageCount;
