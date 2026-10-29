@@ -66,7 +66,7 @@ fun EbookLibraryScreen(
                 actions = {
                     IconButton(
                         onClick = onRefresh,
-                        enabled = !state.loading,
+                        enabled = !state.loading && !state.refreshing,
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                     }
@@ -94,6 +94,9 @@ fun EbookLibraryScreen(
                         .fillMaxSize()
                         .padding(padding),
                 ) {
+                    if (state.refreshing) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                     Row(
                         Modifier
                             .fillMaxWidth()

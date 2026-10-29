@@ -21,6 +21,7 @@ sealed interface FolderFilter {
 
 data class EbookLibraryUiState(
     val loading: Boolean = true,
+    val refreshing: Boolean = false,
     val error: String? = null,
     val ebooks: List<Ebook> = emptyList(),
     val folders: List<EbookFolder> = emptyList(),
@@ -45,16 +46,28 @@ class EbookLibraryViewModel(
         refresh()
     }
 
+    /**
+     * Reloads library data. When the list already has items, keeps them on screen
+     * ([refreshing] instead of full-screen [loading]).
+     */
     fun refresh() {
         viewModelScope.launch {
             val filter = _state.value.filter
-            _state.update { it.copy(loading = true, error = null) }
+            val hasData = _state.value.ebooks.isNotEmpty()
+            _state.update {
+                it.copy(
+                    loading = !hasData,
+                    refreshing = hasData,
+                    error = null,
+                )
+            }
             try {
                 val ebooks = repository.listEbooks(filter.toQuery())
                 val folderData = repository.listEbookFolders()
                 _state.update {
                     it.copy(
                         loading = false,
+                        refreshing = false,
                         ebooks = ebooks,
                         folders = folderData.folders,
                         totalCount = folderData.totalCount,
@@ -62,10 +75,16 @@ class EbookLibraryViewModel(
                     )
                 }
             } catch (e: ApiException) {
-                _state.update { it.copy(loading = false, error = e.message) }
+                _state.update {
+                    it.copy(loading = false, refreshing = false, error = e.message)
+                }
             } catch (e: Exception) {
                 _state.update {
-                    it.copy(loading = false, error = e.message ?: "Failed to load ebooks")
+                    it.copy(
+                        loading = false,
+                        refreshing = false,
+                        error = e.message ?: "Failed to load ebooks",
+                    )
                 }
             }
         }
@@ -73,7 +92,15 @@ class EbookLibraryViewModel(
 
     fun setFilter(filter: FolderFilter) {
         if (_state.value.filter == filter) return
-        _state.update { it.copy(filter = filter) }
+        _state.update {
+            it.copy(
+                filter = filter,
+                ebooks = emptyList(),
+                loading = true,
+                refreshing = false,
+                error = null,
+            )
+        }
         refresh()
     }
 

@@ -21,8 +21,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.max
+import kotlin.math.min
 
 data class EbookReaderUiState(
     val loading: Boolean = true,
@@ -48,6 +53,20 @@ class EbookReaderViewModel(
     private var pdfFd: ParcelFileDescriptor? = null
     private var progressJob: Job? = null
     private var renderJob: Job? = null
+    private var prefetchJob: Job? = null
+    private val pdfMutex = Mutex()
+
+    /** Access-ordered LRU of rendered pages (keys are 1-based page numbers). */
+    private val pageCache = object : LinkedHashMap<Int, Bitmap>(PAGE_CACHE_CAPACITY + 2, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Bitmap>?): Boolean {
+            if (size <= PAGE_CACHE_CAPACITY) return false
+            val bitmap = eldest?.value ?: return true
+            if (bitmap !== _state.value.pageBitmap && !bitmap.isRecycled) {
+                bitmap.recycle()
+            }
+            return true
+        }
+    }
 
     init {
         open()
@@ -97,25 +116,30 @@ class EbookReaderViewModel(
     }
 
     private suspend fun openPdf(file: File, ebook: Ebook) = withContext(Dispatchers.IO) {
-        closePdfLocked()
-        val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        val renderer = PdfRenderer(fd)
-        pdfFd = fd
-        pdfRenderer = renderer
-        val pageCount = renderer.pageCount
-        val page = ebook.currentPage.coerceIn(1, pageCount.coerceAtLeast(1))
-        withContext(Dispatchers.Main) {
-            _state.update {
-                it.copy(
-                    loading = false,
-                    ebook = ebook,
-                    pageCount = pageCount,
-                    currentPage = page,
-                    loadPercent = null,
-                )
+        val page: Int
+        val pageCount: Int
+        pdfMutex.withLock {
+            closePdfLocked()
+            clearPageCacheLocked(recycleDisplayed = false)
+            val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            val renderer = PdfRenderer(fd)
+            pdfFd = fd
+            pdfRenderer = renderer
+            pageCount = renderer.pageCount
+            page = ebook.currentPage.coerceIn(1, pageCount.coerceAtLeast(1))
+            withContext(Dispatchers.Main) {
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        ebook = ebook,
+                        pageCount = pageCount,
+                        currentPage = page,
+                        loadPercent = null,
+                    )
+                }
             }
         }
-        renderPage(page)
+        showPage(page)
         if (ebook.pageCount != pageCount) {
             runCatching { repository.updateEbookProgress(ebookId, page, pageCount) }
         }
@@ -130,7 +154,7 @@ class EbookReaderViewModel(
             scheduleProgressSave(next, count)
             return
         }
-        renderPage(next)
+        showPage(next)
         scheduleProgressSave(next, count)
     }
 
@@ -138,34 +162,99 @@ class EbookReaderViewModel(
 
     fun prevPage() = goToPage(_state.value.currentPage - 1)
 
-    private fun renderPage(page: Int) {
+    private fun showPage(page: Int) {
         renderJob?.cancel()
         renderJob = viewModelScope.launch(Dispatchers.IO) {
-            val renderer = pdfRenderer ?: return@launch
-            _state.update { it.copy(rendering = true, currentPage = page) }
-            try {
-                renderer.openPage(page - 1).use { pdfPage ->
-                    val scale = 2f
-                    val width = (pdfPage.width * scale).toInt().coerceAtLeast(1)
-                    val height = (pdfPage.height * scale).toInt().coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                    pdfPage.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    if (!isActive) {
-                        bitmap.recycle()
-                        return@launch
-                    }
-                    val previous = _state.value.pageBitmap
-                    _state.update {
-                        it.copy(pageBitmap = bitmap, rendering = false, currentPage = page)
-                    }
-                    previous?.recycle()
-                }
-            } catch (e: Exception) {
+            val cached = pdfMutex.withLock { pageCache[page] }
+            if (cached != null && !cached.isRecycled) {
                 _state.update {
-                    it.copy(rendering = false, error = e.message ?: "Failed to render page")
+                    it.copy(pageBitmap = cached, rendering = false, currentPage = page)
+                }
+                prefetchAround(page)
+                return@launch
+            }
+
+            _state.update { it.copy(rendering = true, currentPage = page) }
+            val bitmap = renderPageBitmap(page) ?: run {
+                if (isActive) {
+                    _state.update {
+                        it.copy(rendering = false, error = it.error ?: "Failed to render page")
+                    }
+                }
+                return@launch
+            }
+            if (!isActive) {
+                bitmap.recycle()
+                return@launch
+            }
+            pdfMutex.withLock {
+                pageCache[page] = bitmap
+            }
+            _state.update {
+                it.copy(pageBitmap = bitmap, rendering = false, currentPage = page)
+            }
+            prefetchAround(page)
+        }
+    }
+
+    private fun prefetchAround(centerPage: Int) {
+        prefetchJob?.cancel()
+        prefetchJob = viewModelScope.launch(Dispatchers.IO) {
+            val count = _state.value.pageCount
+            if (count <= 0) return@launch
+            val neighbors = listOf(centerPage - 1, centerPage + 1, centerPage - 2, centerPage + 2)
+                .filter { it in 1..count && it != centerPage }
+            for (page in neighbors) {
+                if (!isActive) return@launch
+                val hit = pdfMutex.withLock { pageCache[page] }
+                if (hit != null && !hit.isRecycled) continue
+                val bitmap = renderPageBitmap(page) ?: continue
+                if (!isActive) {
+                    bitmap.recycle()
+                    return@launch
+                }
+                pdfMutex.withLock {
+                    if (pageCache.containsKey(page)) {
+                        bitmap.recycle()
+                    } else {
+                        pageCache[page] = bitmap
+                    }
                 }
             }
         }
+    }
+
+    private suspend fun renderPageBitmap(page: Int): Bitmap? = pdfMutex.withLock {
+        val renderer = pdfRenderer ?: return null
+        try {
+            renderer.openPage(page - 1).use { pdfPage ->
+                val (width, height) = pagePixelSize(pdfPage)
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                pdfPage.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                bitmap
+            }
+        } catch (e: Exception) {
+            _state.update {
+                it.copy(error = e.message ?: "Failed to render page")
+            }
+            null
+        }
+    }
+
+    private fun pagePixelSize(pdfPage: PdfRenderer.Page): Pair<Int, Int> {
+        val maxEdge = targetMaxEdge().toFloat()
+        val pageWidth = pdfPage.width.toFloat().coerceAtLeast(1f)
+        val pageHeight = pdfPage.height.toFloat().coerceAtLeast(1f)
+        val scale = min(maxEdge / pageWidth, maxEdge / pageHeight).coerceAtMost(MAX_UPSCALE)
+        val width = (pageWidth * scale).toInt().coerceAtLeast(1)
+        val height = (pageHeight * scale).toInt().coerceAtLeast(1)
+        return width to height
+    }
+
+    private fun targetMaxEdge(): Int {
+        val metrics = getApplication<Application>().resources.displayMetrics
+        val screenEdge = max(metrics.widthPixels, metrics.heightPixels)
+        return (screenEdge * RENDER_SCREEN_FACTOR).toInt().coerceIn(MIN_MAX_EDGE, MAX_MAX_EDGE)
     }
 
     private fun scheduleProgressSave(page: Int, pageCount: Int) {
@@ -185,6 +274,18 @@ class EbookReaderViewModel(
 
     fun httpClient() = repository.httpClient()
 
+    private fun clearPageCacheLocked(recycleDisplayed: Boolean) {
+        val displayed = _state.value.pageBitmap
+        for ((_, bitmap) in pageCache) {
+            if (!recycleDisplayed && bitmap === displayed) continue
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+        pageCache.clear()
+        if (recycleDisplayed) {
+            _state.update { it.copy(pageBitmap = null) }
+        }
+    }
+
     private fun closePdfLocked() {
         pdfRenderer?.close()
         pdfFd?.close()
@@ -195,12 +296,23 @@ class EbookReaderViewModel(
     override fun onCleared() {
         progressJob?.cancel()
         renderJob?.cancel()
-        _state.value.pageBitmap?.recycle()
-        closePdfLocked()
+        prefetchJob?.cancel()
+        runBlocking {
+            pdfMutex.withLock {
+                clearPageCacheLocked(recycleDisplayed = true)
+                closePdfLocked()
+            }
+        }
         super.onCleared()
     }
 
     companion object {
+        private const val PAGE_CACHE_CAPACITY = 5
+        private const val RENDER_SCREEN_FACTOR = 1.25f
+        private const val MIN_MAX_EDGE = 1280
+        private const val MAX_MAX_EDGE = 2560
+        private const val MAX_UPSCALE = 3f
+
         fun factory(
             application: Application,
             ebookId: Int,
