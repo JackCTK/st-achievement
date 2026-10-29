@@ -79,8 +79,8 @@ class TrackerRepository(
     suspend fun listEbooks(folderId: String? = null): List<Ebook> =
         client.call { listEbooks(folderId).ebooks }
 
-    suspend fun listEbookFolders(): List<EbookFolder> =
-        client.call { listEbookFolders().folders }
+    suspend fun listEbookFolders(): EbookFoldersResponse =
+        client.call { listEbookFolders() }
 
     suspend fun getEbook(id: Int): Ebook =
         client.call { getEbook(id).ebook }

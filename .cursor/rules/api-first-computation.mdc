@@ -1,0 +1,23 @@
+---
+description: Prefer API for sorting, filtering, and counts — keep Views thin
+alwaysApply: true
+---
+
+# API-first computation
+
+Views (web Vue, Android Compose) should **render** data, not recompute domain logic.
+
+Put these on the **API** (or shared server helpers):
+
+- Sorting (e.g. ebook title natural order)
+- Filtering (folder / unfiled / status)
+- Aggregates and counts (`totalCount`, `unfiledCount`, `ebookCount`)
+- Derived business fields when needed by multiple clients
+
+Clients may:
+
+- Bind UI state (selected tab, loading, form inputs)
+- Call the API with the active filter and display the response as-is
+- Keep pure presentation helpers (CSS classes, byte formatting for display)
+
+Avoid duplicating the same sort/filter/count in web and Android. If both need it, add or extend an API response field instead.

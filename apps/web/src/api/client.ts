@@ -262,7 +262,10 @@ export const api = {
     const qs = params.toString();
     return request<{ ebooks: Ebook[] }>(`/ebooks${qs ? `?${qs}` : ""}`);
   },
-  listEbookFolders: () => request<{ folders: EbookFolder[] }>("/ebooks/folders"),
+  listEbookFolders: () =>
+    request<{ folders: EbookFolder[]; totalCount: number; unfiledCount: number }>(
+      "/ebooks/folders",
+    ),
   createEbookFolder: (name: string) =>
     request<{ folder: EbookFolder }>("/ebooks/folders", {
       method: "POST",

@@ -104,12 +104,12 @@ fun EbookLibraryScreen(
                         FilterChip(
                             selected = state.filter is FolderFilter.All,
                             onClick = { onFilter(FolderFilter.All) },
-                            label = { Text("All") },
+                            label = { Text("All (${state.totalCount})") },
                         )
                         FilterChip(
                             selected = state.filter is FolderFilter.Unfiled,
                             onClick = { onFilter(FolderFilter.Unfiled) },
-                            label = { Text("Unfiled") },
+                            label = { Text("Unfiled (${state.unfiledCount})") },
                         )
                         state.folders.forEach { folder ->
                             FilterChip(
@@ -129,14 +129,14 @@ fun EbookLibraryScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(state.visible, key = { it.id }) { ebook ->
+                        items(state.ebooks, key = { it.id }) { ebook ->
                             EbookRow(
                                 ebook = ebook,
                                 onClick = { onOpen(ebook.id) },
                                 onToggleRead = { onToggleRead(ebook) },
                             )
                         }
-                        if (state.visible.isEmpty()) {
+                        if (state.ebooks.isEmpty()) {
                             item {
                                 Text("No ebooks here. Upload from the web app, then refresh.")
                             }

@@ -186,6 +186,8 @@ data class EbookFolder(
 @Serializable
 data class EbookFoldersResponse(
     val folders: List<EbookFolder>,
+    val totalCount: Int = 0,
+    val unfiledCount: Int = 0,
 )
 
 @Serializable

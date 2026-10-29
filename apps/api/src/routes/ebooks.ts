@@ -170,8 +170,18 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         .groupBy(ebookFolders.id)
         .orderBy(asc(ebookFolders.sortOrder), asc(ebookFolders.name));
 
+      const [totals] = await db
+        .select({
+          totalCount: sql<number>`cast(count(*) as int)`,
+          unfiledCount: sql<number>`cast(count(*) filter (where ${ebooks.folderId} is null) as int)`,
+        })
+        .from(ebooks)
+        .where(eq(ebooks.userId, current.id));
+
       return {
         folders: rows.map((row) => toFolderDto(row.folder, Number(row.ebookCount) || 0)),
+        totalCount: Number(totals?.totalCount) || 0,
+        unfiledCount: Number(totals?.unfiledCount) || 0,
       };
     },
     {

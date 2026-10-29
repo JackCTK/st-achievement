@@ -24,14 +24,15 @@ data class EbookLibraryUiState(
     val error: String? = null,
     val ebooks: List<Ebook> = emptyList(),
     val folders: List<EbookFolder> = emptyList(),
+    val totalCount: Int = 0,
+    val unfiledCount: Int = 0,
     val filter: FolderFilter = FolderFilter.All,
-) {
-    val visible: List<Ebook>
-        get() = when (val f = filter) {
-            FolderFilter.All -> ebooks
-            FolderFilter.Unfiled -> ebooks.filter { it.folderId == null }
-            is FolderFilter.Folder -> ebooks.filter { it.folderId == f.id }
-        }
+)
+
+private fun FolderFilter.toQuery(): String? = when (this) {
+    FolderFilter.All -> null
+    FolderFilter.Unfiled -> "unfiled"
+    is FolderFilter.Folder -> id.toString()
 }
 
 class EbookLibraryViewModel(
@@ -46,12 +47,19 @@ class EbookLibraryViewModel(
 
     fun refresh() {
         viewModelScope.launch {
+            val filter = _state.value.filter
             _state.update { it.copy(loading = true, error = null) }
             try {
-                val ebooks = repository.listEbooks()
-                val folders = repository.listEbookFolders()
+                val ebooks = repository.listEbooks(filter.toQuery())
+                val folderData = repository.listEbookFolders()
                 _state.update {
-                    it.copy(loading = false, ebooks = ebooks, folders = folders)
+                    it.copy(
+                        loading = false,
+                        ebooks = ebooks,
+                        folders = folderData.folders,
+                        totalCount = folderData.totalCount,
+                        unfiledCount = folderData.unfiledCount,
+                    )
                 }
             } catch (e: ApiException) {
                 _state.update { it.copy(loading = false, error = e.message) }
@@ -64,7 +72,9 @@ class EbookLibraryViewModel(
     }
 
     fun setFilter(filter: FolderFilter) {
+        if (_state.value.filter == filter) return
         _state.update { it.copy(filter = filter) }
+        refresh()
     }
 
     fun toggleRead(ebook: Ebook) {

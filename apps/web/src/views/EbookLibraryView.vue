@@ -19,13 +19,15 @@ const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 
 const ebooks = ref<Ebook[]>([]);
 const folders = ref<EbookFolder[]>([]);
+const totalCount = ref(0);
+const unfiledCount = ref(0);
 const folderFilter = ref<FolderFilter>("all");
 const loading = ref(true);
 const error = ref<string | null>(null);
 const uploadError = ref<string | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const uploads = useUploadsStore();
-const { busyCount, activeJob, recentJobs } = storeToRefs(uploads);
+const { busyCount, recentJobs } = storeToRefs(uploads);
 const seenDoneIds = ref(new Set<string>());
 const covers = ref<Record<number, string>>({});
 const titleInput = ref("");
@@ -60,16 +62,6 @@ const allCacheSelected = computed(
   () => cacheEntries.value.length > 0 && selectedCacheIds.value.length === cacheEntries.value.length,
 );
 
-const unfiledCount = computed(() => ebooks.value.filter((item) => item.folderId === null).length);
-
-const visibleEbooks = computed(() => {
-  if (folderFilter.value === "all") return ebooks.value;
-  if (folderFilter.value === "unfiled") {
-    return ebooks.value.filter((item) => item.folderId === null);
-  }
-  return ebooks.value.filter((item) => item.folderId === folderFilter.value);
-});
-
 const moveOptions = computed(() => [
   { label: "Unfiled", value: null as number | null },
   ...folders.value.map((folder) => ({ label: folder.name, value: folder.id as number | null })),
@@ -89,6 +81,12 @@ function uploadFolderId(): number | undefined {
   return typeof folderFilter.value === "number" ? folderFilter.value : undefined;
 }
 
+function folderQuery(): number | "unfiled" | undefined {
+  if (folderFilter.value === "unfiled") return "unfiled";
+  if (typeof folderFilter.value === "number") return folderFilter.value;
+  return undefined;
+}
+
 watch(
   () => uploads.jobs.map((job) => `${job.id}:${job.status}:${job.ebookId ?? ""}`).join("|"),
   async () => {
@@ -99,8 +97,7 @@ watch(
       shouldReload = true;
     }
     if (!shouldReload) return;
-    await loadEbooks();
-    await loadFolders();
+    await Promise.all([loadEbooks(), loadFolders()]);
   },
 );
 
@@ -162,18 +159,24 @@ function chipClass(active: boolean) {
 async function loadFolders() {
   const data = await api.listEbookFolders();
   folders.value = data.folders;
+  totalCount.value = data.totalCount;
+  unfiledCount.value = data.unfiledCount;
+}
+
+async function loadEbooks() {
+  const data = await api.listEbooks(folderQuery());
+  revokeCovers();
+  ebooks.value = data.ebooks;
+  void Promise.all(
+    data.ebooks.map((item) => (isAlbum(item) ? loadAlbumCover(item) : loadPdfCover(item))),
+  );
 }
 
 async function loadLibrary() {
   loading.value = true;
   error.value = null;
   try {
-    const [ebookData] = await Promise.all([api.listEbooks(), loadFolders()]);
-    revokeCovers();
-    ebooks.value = ebookData.ebooks;
-    void Promise.all(
-      ebookData.ebooks.map((item) => (isAlbum(item) ? loadAlbumCover(item) : loadPdfCover(item))),
-    );
+    await Promise.all([loadEbooks(), loadFolders()]);
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to load ebooks";
   } finally {
@@ -188,12 +191,10 @@ async function createFolder() {
   error.value = null;
   try {
     const { folder } = await api.createEbookFolder(name);
-    folders.value = [...folders.value, folder].sort(
-      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
-    );
     newFolderName.value = "";
     newFolderOpen.value = false;
     folderFilter.value = folder.id;
+    await loadFolders();
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to create folder";
   } finally {
@@ -261,9 +262,8 @@ async function moveEbook(ebook: Ebook, folderId: number | null) {
   busyId.value = ebook.id;
   error.value = null;
   try {
-    const { ebook: updated } = await api.moveEbook(ebook.id, folderId);
-    ebooks.value = ebooks.value.map((item) => (item.id === updated.id ? updated : item));
-    await loadFolders();
+    await api.moveEbook(ebook.id, folderId);
+    await Promise.all([loadEbooks(), loadFolders()]);
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to move book";
   } finally {
@@ -297,10 +297,10 @@ async function confirmRenameEbook() {
   busyId.value = target.id;
   error.value = null;
   try {
-    const { ebook: updated } = await api.updateEbook(target.id, { title });
-    ebooks.value = ebooks.value.map((item) => (item.id === updated.id ? updated : item));
+    await api.updateEbook(target.id, { title });
     renameEbookOpen.value = false;
     renameEbookTarget.value = null;
+    await loadEbooks();
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to rename book";
   } finally {
@@ -309,25 +309,17 @@ async function confirmRenameEbook() {
 }
 
 async function moveFolder(folder: EbookFolder, direction: -1 | 1) {
-  const ordered = [...folders.value].sort(
-    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
-  );
-  const index = ordered.findIndex((item) => item.id === folder.id);
-  const swapWith = ordered[index + direction];
+  const index = folders.value.findIndex((item) => item.id === folder.id);
+  const swapWith = folders.value[index + direction];
   if (index < 0 || !swapWith) return;
   folderBusy.value = true;
   error.value = null;
   try {
-    const [a, b] = await Promise.all([
+    await Promise.all([
       api.updateEbookFolder(folder.id, { sortOrder: swapWith.sortOrder }),
       api.updateEbookFolder(swapWith.id, { sortOrder: folder.sortOrder }),
     ]);
-    const byId = new Map(folders.value.map((item) => [item.id, item]));
-    byId.set(a.folder.id, a.folder);
-    byId.set(b.folder.id, b.folder);
-    folders.value = [...byId.values()].sort(
-      (x, y) => x.sortOrder - y.sortOrder || x.name.localeCompare(y.name),
-    );
+    await loadFolders();
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to reorder folder";
   } finally {
@@ -336,11 +328,8 @@ async function moveFolder(folder: EbookFolder, direction: -1 | 1) {
 }
 
 function canMoveFolder(folder: EbookFolder, direction: -1 | 1): boolean {
-  const ordered = [...folders.value].sort(
-    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
-  );
-  const index = ordered.findIndex((item) => item.id === folder.id);
-  return index >= 0 && Boolean(ordered[index + direction]);
+  const index = folders.value.findIndex((item) => item.id === folder.id);
+  return index >= 0 && Boolean(folders.value[index + direction]);
 }
 
 async function onFileChange(event: Event) {
@@ -372,16 +361,8 @@ async function confirmDelete() {
   error.value = null;
   try {
     await api.deleteEbook(target.id);
-    if (covers.value[target.id]) {
-      URL.revokeObjectURL(covers.value[target.id]);
-      const next = { ...covers.value };
-      delete next[target.id];
-      covers.value = next;
-    }
-    ebooks.value = ebooks.value.filter((item) => item.id !== target.id);
     deleteTarget.value = null;
-    await loadFolders();
-    await refreshCacheCount();
+    await Promise.all([loadEbooks(), loadFolders(), refreshCacheCount()]);
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to delete ebook";
   } finally {
@@ -444,6 +425,18 @@ async function confirmClearCache() {
 watch(folders, (list) => {
   if (typeof folderFilter.value === "number" && !list.some((folder) => folder.id === folderFilter.value)) {
     folderFilter.value = "all";
+  }
+});
+
+watch(folderFilter, async () => {
+  loading.value = true;
+  error.value = null;
+  try {
+    await loadEbooks();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : "Failed to load ebooks";
+  } finally {
+    loading.value = false;
   }
 });
 
@@ -578,7 +571,7 @@ onUnmounted(() => {
           @click="folderFilter = 'all'"
         >
           All
-          <span class="opacity-70"> · {{ ebooks.length }}</span>
+          <span class="opacity-70"> · {{ totalCount }}</span>
         </button>
         <button
           type="button"
@@ -660,7 +653,7 @@ onUnmounted(() => {
       Loading library…
     </Message>
     <Message v-else-if="error" class="mt-10" severity="error">{{ error }}</Message>
-    <p v-else-if="!visibleEbooks.length" class="mt-10 text-[#6b6560]">
+    <p v-else-if="!ebooks.length" class="mt-10 text-[#6b6560]">
       <template v-if="folderFilter === 'all'">No books yet. Add a PDF to start reading.</template>
       <template v-else-if="folderFilter === 'unfiled'">No unfiled books.</template>
       <template v-else>This folder is empty.</template>
@@ -668,7 +661,7 @@ onUnmounted(() => {
 
     <ul v-else class="mt-8 space-y-3">
       <li
-        v-for="ebook in visibleEbooks"
+        v-for="ebook in ebooks"
         :key="ebook.id"
         class="rounded-2xl border border-[#ece7de] bg-white p-4 shadow-[0_8px_24px_rgba(28,25,23,0.04)] sm:p-5"
       >
