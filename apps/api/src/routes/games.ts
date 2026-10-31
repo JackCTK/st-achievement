@@ -3,7 +3,11 @@ import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { achievements, trackedGames, userAchievements } from "../db/schema";
 import { env } from "../env";
-import { parseIconUrl, serializeAchievement } from "../lib/achievement-helpers";
+import {
+  compareAchievements,
+  parseIconUrl,
+  serializeAchievement,
+} from "../lib/achievement-helpers";
 import { sniffImage } from "../lib/image";
 import { authPlugin, requireSteamId, requireUser } from "../plugins/auth";
 import {
@@ -331,13 +335,14 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
             eq(userAchievements.apiName, achievements.apiName),
           ),
         )
-        .where(and(...conditions))
-        .orderBy(asc(achievements.displayName));
+        .where(and(...conditions));
+
+      const sorted = [...rows].sort(compareAchievements);
 
       return {
         appId,
         rareThreshold: env.RARE_THRESHOLD,
-        achievements: rows.map(serializeAchievement),
+        achievements: sorted.map(serializeAchievement),
       };
     },
     {

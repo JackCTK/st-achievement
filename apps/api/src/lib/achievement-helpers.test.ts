@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  compareAchievements,
   completionFromCounts,
   parseIconUrl,
   serializeAchievement,
@@ -26,6 +27,50 @@ describe("parseIconUrl", () => {
     expect(() => parseIconUrl("ftp://x/y")).toThrow("INVALID_ICON_URL");
     expect(() => parseIconUrl("not-a-url")).toThrow("INVALID_ICON_URL");
     expect(() => parseIconUrl("x".repeat(2049))).toThrow("INVALID_ICON_URL");
+  });
+});
+
+describe("compareAchievements", () => {
+  test("unlocked newest first, then locked rarest first", () => {
+    const items = [
+      {
+        apiName: "L_COMMON",
+        displayName: "Common locked",
+        unlocked: false,
+        unlockTime: null,
+        globalPercent: 80,
+      },
+      {
+        apiName: "U_OLD",
+        displayName: "Old unlock",
+        unlocked: true,
+        unlockTime: new Date("2024-01-01T00:00:00.000Z"),
+        globalPercent: 5,
+      },
+      {
+        apiName: "L_RARE",
+        displayName: "Rare locked",
+        unlocked: false,
+        unlockTime: null,
+        globalPercent: 1.5,
+      },
+      {
+        apiName: "U_NEW",
+        displayName: "New unlock",
+        unlocked: true,
+        unlockTime: new Date("2024-06-01T00:00:00.000Z"),
+        globalPercent: 50,
+      },
+      {
+        apiName: "L_UNKNOWN",
+        displayName: "Unknown locked",
+        unlocked: false,
+        unlockTime: null,
+        globalPercent: null,
+      },
+    ];
+    const sorted = [...items].sort(compareAchievements).map((item) => item.apiName);
+    expect(sorted).toEqual(["U_NEW", "U_OLD", "L_RARE", "L_COMMON", "L_UNKNOWN"]);
   });
 });
 

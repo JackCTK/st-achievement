@@ -1,3 +1,57 @@
+/**
+ * Unlocked first (newest unlockTime first), then locked by rarity
+ * (lowest globalPercent = rarest first). Null rarity / unlock time last within group.
+ */
+export function compareAchievements(
+  a: {
+    unlocked: boolean;
+    unlockTime: Date | string | null;
+    globalPercent: string | number | null;
+    displayName?: string;
+    apiName?: string;
+  },
+  b: {
+    unlocked: boolean;
+    unlockTime: Date | string | null;
+    globalPercent: string | number | null;
+    displayName?: string;
+    apiName?: string;
+  },
+): number {
+  if (a.unlocked !== b.unlocked) {
+    return a.unlocked ? -1 : 1;
+  }
+
+  if (a.unlocked) {
+    const ta = unlockTimeMs(a.unlockTime);
+    const tb = unlockTimeMs(b.unlockTime);
+    if (ta !== tb) return tb - ta;
+  } else {
+    const ra = rarityRank(a.globalPercent);
+    const rb = rarityRank(b.globalPercent);
+    if (ra !== rb) return ra - rb;
+  }
+
+  const nameA = a.displayName ?? a.apiName ?? "";
+  const nameB = b.displayName ?? b.apiName ?? "";
+  return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+}
+
+function unlockTimeMs(value: Date | string | null): number {
+  if (!value) return 0;
+  const ms = value instanceof Date ? value.getTime() : Date.parse(value);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/** Lower rank = rarer. Missing percent sorts last among locked. */
+function rarityRank(globalPercent: string | number | null): number {
+  if (globalPercent === null || globalPercent === undefined) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const n = typeof globalPercent === "number" ? globalPercent : Number(globalPercent);
+  return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY;
+}
+
 export function serializeAchievement(row: {
   apiName: string;
   displayName: string;
