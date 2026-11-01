@@ -50,6 +50,14 @@ export function makePdfStorageKey(userId: number): string {
   return `${userId}/${crypto.randomUUID()}.pdf`;
 }
 
+/** Cover JPEG stored beside the PDF: `user/uuid.pdf` → `user/uuid.cover.jpg`. */
+export function makePdfCoverStorageKey(pdfStorageKey: string): string {
+  if (!pdfStorageKey.toLowerCase().endsWith(".pdf")) {
+    throw new Error("INVALID_STORAGE_KEY");
+  }
+  return `${pdfStorageKey.slice(0, -4)}.cover.jpg`;
+}
+
 export function makeAlbumStorageKey(userId: number): string {
   return `${userId}/albums/${crypto.randomUUID()}`;
 }

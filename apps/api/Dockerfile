@@ -1,7 +1,7 @@
 FROM oven/bun:1.1.26-alpine
 
-# sharp prebuilds need libstdc++ on Alpine
-RUN apk add --no-cache libstdc++
+# sharp needs libstdc++; qpdf/zip for Split PDF; poppler for PDF cover thumbs
+RUN apk add --no-cache libstdc++ qpdf zip poppler-utils
 
 WORKDIR /app
 

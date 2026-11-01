@@ -29,6 +29,7 @@ import {
   fileStartsWithPdf,
   makeAlbumImageKey,
   makeAlbumStorageKey,
+  makePdfCoverStorageKey,
   makePdfStorageKey,
   MAX_CHUNK_BYTES,
   readUploadMeta,
@@ -36,6 +37,7 @@ import {
   writeUploadFile,
   writeUploadMeta,
 } from "../services/ebook-storage";
+import { ensurePdfCover, tryEnsurePdfCover } from "../services/pdf-cover";
 
 const MAX_ALBUM_IMAGES = 100;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -323,6 +325,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           await deleteUploadTree(row.storageKey);
         } else {
           await deleteUploadFile(row.storageKey);
+          await deleteUploadFile(makePdfCoverStorageKey(row.storageKey)).catch(() => undefined);
         }
       }
 
@@ -615,10 +618,12 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           })
           .returning();
 
+        await tryEnsurePdfCover(storageKey);
         set.status = 201;
         return { ebook: toEbookDto(row) };
       } catch (error) {
         await deleteUploadFile(storageKey).catch(() => undefined);
+        await deleteUploadFile(makePdfCoverStorageKey(storageKey)).catch(() => undefined);
         throw error;
       }
     },
@@ -768,10 +773,12 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           .returning();
 
         await deleteTmpUpload(current.id, params.uploadId).catch(() => undefined);
+        await tryEnsurePdfCover(storageKey);
         set.status = 201;
         return { ebook: toEbookDto(row) };
       } catch (error) {
         await deleteUploadFile(storageKey).catch(() => undefined);
+        await deleteUploadFile(makePdfCoverStorageKey(storageKey)).catch(() => undefined);
         throw error;
       }
     },
@@ -877,6 +884,66 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       detail: {
         tags: ["Ebooks"],
         summary: "Download a PDF or an image album as a zip",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+      query: t.Object({ token: t.Optional(t.String()) }),
+    },
+  )
+  .get(
+    "/:id/cover",
+    async ({ user, params, set, request, query, jwt }) => {
+      const current = await resolveDownloadUser(user, query.token, (token) =>
+        jwt.verify(token),
+      );
+      const id = Number(params.id);
+      if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
+
+      const [row] = await db
+        .select()
+        .from(ebooks)
+        .where(and(eq(ebooks.id, id), eq(ebooks.userId, current.id)))
+        .limit(1);
+      if (!row) throw new Error("NOT_FOUND");
+      if (row.kind === "album") throw new Error("INVALID_ALBUM");
+
+      let coverKey: string;
+      try {
+        coverKey = await ensurePdfCover(row.storageKey);
+      } catch {
+        set.status = 404;
+        return { error: "Cover unavailable" };
+      }
+
+      const file = Bun.file(absolutePathForKey(coverKey));
+      if (!(await file.exists())) {
+        set.status = 404;
+        return { error: "Cover missing on disk" };
+      }
+
+      const etag = `"${coverKey}:${file.size}"`;
+      const ifNoneMatch = request.headers.get("if-none-match");
+      if (ifNoneMatch === etag) {
+        return new Response(null, {
+          status: 304,
+          headers: { ETag: etag, "Cache-Control": "private, max-age=31536000, immutable" },
+        });
+      }
+
+      return new Response(file, {
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Content-Disposition": "inline",
+          "Content-Length": String(file.size),
+          "Cache-Control": "private, max-age=31536000, immutable",
+          ETag: etag,
+        },
+      });
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "PDF cover thumbnail (JPEG); lazy-generates if missing",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
@@ -1112,6 +1179,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         await deleteUploadTree(row.storageKey);
       } else {
         await deleteUploadFile(row.storageKey);
+        await deleteUploadFile(makePdfCoverStorageKey(row.storageKey)).catch(() => undefined);
       }
 
       set.status = 204;

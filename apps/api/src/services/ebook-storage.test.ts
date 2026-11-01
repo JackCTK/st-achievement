@@ -7,6 +7,7 @@ import {
   makeAlbumImageKey,
   makeAlbumStorageKey,
   makeAvatarStorageKey,
+  makePdfCoverStorageKey,
   makePdfStorageKey,
   publicAchievementIconUrl,
   publicAvatarUrl,
@@ -19,6 +20,8 @@ describe("ebook-storage keys", () => {
     expect(makePdfStorageKey(7)).toMatch(/^7\/.+\.pdf$/);
     expect(makeAlbumStorageKey(7)).toMatch(/^7\/albums\/.+$/);
     expect(makeAlbumImageKey("7/albums/abc", 0, "jpg")).toBe("7/albums/abc/0000.jpg");
+    expect(makePdfCoverStorageKey("7/abc.pdf")).toBe("7/abc.cover.jpg");
+    expect(() => makePdfCoverStorageKey("7/abc")).toThrow();
   });
 
   test("achievement icon urls round-trip", () => {

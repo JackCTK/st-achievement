@@ -19,7 +19,13 @@ watch(
     root.classList.add("p-dark");
     root.style.setProperty("--p-font-family", "var(--font-body)");
       document.title =
-        name === "home" ? "Apps" : name === "watchlist" ? "Watchlist" : "Steam Achievement Tracker";
+        name === "home"
+          ? "Apps"
+          : name === "watchlist"
+            ? "Watchlist"
+            : name === "pdf-split"
+              ? "Split PDF"
+              : "Steam Achievement Tracker";
   },
   { immediate: true },
 );

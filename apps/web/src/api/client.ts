@@ -238,6 +238,23 @@ export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_ACHIEVEMENT_ICON_BYTES = 2 * 1024 * 1024;
 const EBOOK_CHUNK_BYTES = 32 * 1024 * 1024;
 
+export type PdfSplitJob = {
+  id: number;
+  userId: number;
+  status: "uploading" | "processing" | "ready" | "failed";
+  originalFilename: string;
+  pagesPerPart: number;
+  pageCount: number;
+  partCount: number;
+  fileSizeBytes: number;
+  zipBytes: number;
+  libraryFolderId: number | null;
+  libraryEbookCount: number;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export const api = {
   register: (username: string, password: string) =>
     request<AuthSession>("/auth/register", {
@@ -511,6 +528,12 @@ export const api = {
     if (token) headers.Authorization = `Bearer ${token}`;
     return headers;
   },
+  /** Cover JPEG for `<img src>` (token query — browsers cannot set Authorization on images). */
+  ebookCoverUrl: (id: number) => {
+    const token = getToken();
+    const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+    return `/api/ebooks/${id}/cover${qs}`;
+  },
   getVapidPublicKey: () => request<{ publicKey: string }>("/push/vapid-public-key"),
   subscribePush: (subscription: {
     endpoint: string;
@@ -584,4 +607,92 @@ export const api = {
     }),
   deleteWatchlistItem: (id: number) =>
     request<void>(`/watchlist/${id}`, { method: "DELETE" }),
+  /** Chunked PDF split — no client-side size cap (supports ~1GB+). */
+  splitPdf: async (
+    file: File,
+    pagesPerPart: number,
+    options?: {
+      onProgress?: (percent: number) => void;
+      partLabel?: string;
+      saveToLibrary?: boolean;
+      folderName?: string;
+    },
+  ) => {
+    const onProgress = options?.onProgress;
+    const report = (percent: number) => onProgress?.(Math.min(100, Math.max(0, percent)));
+    report(0);
+
+    const { uploadId } = await request<{ uploadId: string; job: PdfSplitJob }>(
+      "/pdf-split/uploads",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          originalFilename: file.name || "document.pdf",
+          fileSizeBytes: file.size,
+          pagesPerPart,
+          partLabel: options?.partLabel?.trim() || "Vol.",
+          mimeType: file.type || "application/pdf",
+          ...(options?.saveToLibrary
+            ? {
+                saveToLibrary: true,
+                folderName: options.folderName?.trim() || undefined,
+              }
+            : {}),
+        }),
+      },
+    );
+
+    const totalChunks = Math.max(1, Math.ceil(file.size / EBOOK_CHUNK_BYTES));
+    for (let index = 0; index < totalChunks; index++) {
+      const start = index * EBOOK_CHUNK_BYTES;
+      const chunk = file.slice(start, start + EBOOK_CHUNK_BYTES);
+      await request<{ receivedBytes: number; chunkCount: number }>(
+        `/pdf-split/uploads/${uploadId}?index=${index}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: chunk,
+        },
+      );
+      // Reserve last ~8% for server-side split/zip.
+      report(Math.round(((index + 1) / totalChunks) * 92));
+    }
+
+    report(93);
+    const started = await request<{ job: PdfSplitJob }>(
+      `/pdf-split/uploads/${uploadId}/complete`,
+      { method: "POST" },
+    );
+
+    // Split runs async on the API (avoids Cloudflare 100s gateway timeout).
+    let job = started.job;
+    const startedAt = Date.now();
+    const maxWaitMs = 60 * 60 * 1000;
+    while (job.status === "processing" || job.status === "uploading") {
+      if (Date.now() - startedAt > maxWaitMs) {
+        throw new ApiError(504, "PDF split timed out on the server");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const polled = await request<{ job: PdfSplitJob }>(`/pdf-split/jobs/${job.id}`);
+      job = polled.job;
+      const elapsed = Date.now() - startedAt;
+      report(Math.min(99, 93 + Math.floor(elapsed / 5000)));
+    }
+
+    if (job.status === "failed") {
+      throw new ApiError(500, job.error || "Failed to split PDF");
+    }
+
+    report(100);
+    return { job };
+  },
+  getPdfSplitJob: (id: number) =>
+    request<{ job: PdfSplitJob }>(`/pdf-split/jobs/${id}`),
+  deletePdfSplitJob: (id: number) =>
+    request<void>(`/pdf-split/jobs/${id}`, { method: "DELETE" }),
+  pdfSplitDownloadUrl: (id: number) => {
+    const token = getToken();
+    const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+    return `/api/pdf-split/jobs/${id}/download${qs}`;
+  },
 };

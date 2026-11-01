@@ -107,6 +107,29 @@ onMounted(async () => {
       </RouterLink>
 
       <RouterLink
+        :to="{ name: 'pdf-split' }"
+        class="group relative overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.28)] transition hover:border-[color:var(--color-signal)]/50 sm:p-7"
+      >
+        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[color:var(--color-signal)]">
+          Tools
+        </p>
+        <h2
+          class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
+        >
+          Split PDF
+        </h2>
+        <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
+          Chunk-upload a large PDF, split into part_1, part_2, … by pages, then download a ZIP.
+        </p>
+        <span
+          class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-signal)]"
+        >
+          Open splitter
+          <span class="transition group-hover:translate-x-0.5">→</span>
+        </span>
+      </RouterLink>
+
+      <RouterLink
         :to="{ name: 'discount' }"
         class="group relative overflow-hidden rounded-2xl border border-[#e4dfd6] bg-white p-5 text-[#1c1917] shadow-[0_20px_50px_rgba(0,0,0,0.12)] transition hover:border-[#cfc8bb] sm:col-span-2 sm:p-7"
       >

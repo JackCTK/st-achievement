@@ -239,6 +239,35 @@ export const watchlistItems = pgTable(
   ],
 );
 
+export const pdfSplitJobs = pgTable(
+  "pdf_split_jobs",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** uploading | processing | ready | failed */
+    status: varchar("status", { length: 16 }).notNull().default("uploading"),
+    originalFilename: text("original_filename").notNull().default(""),
+    pagesPerPart: integer("pages_per_part").notNull().default(50),
+    pageCount: integer("page_count").notNull().default(0),
+    partCount: integer("part_count").notNull().default(0),
+    fileSizeBytes: integer("file_size_bytes").notNull().default(0),
+    zipBytes: integer("zip_bytes").notNull().default(0),
+    zipStorageKey: text("zip_storage_key").notNull().default(""),
+    libraryFolderId: integer("library_folder_id").references(() => ebookFolders.id, {
+      onDelete: "set null",
+    }),
+    libraryEbookCount: integer("library_ebook_count").notNull().default(0),
+    error: text("error").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("pdf_split_jobs_user_created_idx").on(table.userId, table.createdAt.desc()),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type TrackedGame = typeof trackedGames.$inferSelect;
 export type Achievement = typeof achievements.$inferSelect;
@@ -248,3 +277,4 @@ export type Ebook = typeof ebooks.$inferSelect;
 export type EbookImage = typeof ebookImages.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type WatchlistItem = typeof watchlistItems.$inferSelect;
+export type PdfSplitJob = typeof pdfSplitJobs.$inferSelect;

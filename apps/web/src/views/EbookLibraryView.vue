@@ -8,7 +8,6 @@ import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 import { formatCompletion, formatLastPlayed } from "../lib/format";
 import { listCachedPdfIds, removeCachedPdfs } from "../lib/pdf-cache";
-import { renderPdfCoverUrl } from "../lib/pdf-cover";
 import { discardLiveIfEbook } from "../lib/pdf-session";
 import { useUploadsStore } from "../stores/uploads";
 
@@ -30,6 +29,7 @@ const uploads = useUploadsStore();
 const { busyCount, recentJobs } = storeToRefs(uploads);
 const seenDoneIds = ref(new Set<string>());
 const covers = ref<Record<number, string>>({});
+const coverFailed = ref<Record<number, boolean>>({});
 const titleInput = ref("");
 const busyId = ref<number | null>(null);
 const deleteTarget = ref<Ebook | null>(null);
@@ -106,6 +106,7 @@ function revokeCovers() {
     URL.revokeObjectURL(url);
   }
   covers.value = {};
+  coverFailed.value = {};
 }
 
 async function loadAlbumCover(ebook: Ebook) {
@@ -125,11 +126,14 @@ async function loadAlbumCover(ebook: Ebook) {
   }
 }
 
-async function loadPdfCover(ebook: Ebook) {
-  if (isAlbum(ebook) || covers.value[ebook.id]) return;
-  const url = await renderPdfCoverUrl(ebook.id);
-  if (!url) return;
-  covers.value = { ...covers.value, [ebook.id]: url };
+function coverSrc(ebook: Ebook): string | null {
+  if (coverFailed.value[ebook.id]) return null;
+  if (isAlbum(ebook)) return covers.value[ebook.id] ?? null;
+  return api.ebookCoverUrl(ebook.id);
+}
+
+function onCoverError(ebookId: number) {
+  coverFailed.value = { ...coverFailed.value, [ebookId]: true };
 }
 
 function formatBytes(bytes: number): string {
@@ -167,9 +171,7 @@ async function loadEbooks() {
   const data = await api.listEbooks(folderQuery());
   revokeCovers();
   ebooks.value = data.ebooks;
-  void Promise.all(
-    data.ebooks.map((item) => (isAlbum(item) ? loadAlbumCover(item) : loadPdfCover(item))),
-  );
+  void Promise.all(data.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
 }
 
 async function loadLibrary() {
@@ -674,15 +676,16 @@ onUnmounted(() => {
             @click="openReader(ebook)"
           >
             <img
-              v-if="covers[ebook.id]"
-              :src="covers[ebook.id]"
+              v-if="coverSrc(ebook)"
+              :src="coverSrc(ebook)!"
               alt=""
               class="pointer-events-none absolute inset-0 h-full w-full object-cover"
               draggable="false"
+              @error="onCoverError(ebook.id)"
             />
             <span
               class="relative line-clamp-3 text-[10px] font-semibold leading-tight text-[#1c1917]/80"
-              :class="covers[ebook.id] ? 'text-white drop-shadow' : ''"
+              :class="coverSrc(ebook) ? 'text-white drop-shadow' : ''"
             >
               {{ ebook.title }}
             </span>

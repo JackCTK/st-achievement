@@ -7,6 +7,7 @@ import { dashboardRoutes } from "./routes/dashboard";
 import { ebookLiveRoutes } from "./routes/ebook-live";
 import { ebookRoutes } from "./routes/ebooks";
 import { gamesRoutes } from "./routes/games";
+import { pdfSplitRoutes } from "./routes/pdf-split";
 import { pushRoutes } from "./routes/push";
 import { watchlistRoutes } from "./routes/watchlist";
 
@@ -40,6 +41,7 @@ export function createApp() {
             { name: "Games", description: "Tracked games + sync + achievements" },
             { name: "Ebooks", description: "PDF upload + reading progress" },
             { name: "Watchlist", description: "Movie / TV / anime watchlist + metadata search" },
+            { name: "PdfSplit", description: "Chunked large PDF split into part_N.zip" },
             { name: "Push", description: "Web Push subscriptions + upload notifications" },
           ],
           components: {
@@ -72,6 +74,7 @@ export function createApp() {
     .use(ebookLiveRoutes)
     .use(ebookRoutes)
     .use(watchlistRoutes)
+    .use(pdfSplitRoutes)
     .use(pushRoutes);
 }
 
