@@ -192,6 +192,53 @@ export const pushSubscriptions = pgTable(
   ],
 );
 
+export const watchlistItems = pgTable(
+  "watchlist_items",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** movie | tv | anime */
+    mediaType: varchar("media_type", { length: 16 }).notNull(),
+    /** tmdb | anilist | manual */
+    externalSource: varchar("external_source", { length: 16 }).notNull(),
+    externalId: varchar("external_id", { length: 64 }).notNull(),
+    title: text("title").notNull().default(""),
+    originalTitle: text("original_title").notNull().default(""),
+    posterUrl: text("poster_url").notNull().default(""),
+    backdropUrl: text("backdrop_url").notNull().default(""),
+    year: integer("year"),
+    overview: text("overview").notNull().default(""),
+    /** Normalized 0–10 score from TMDB / AniList (AniList ÷10). */
+    rating: numeric("rating", { precision: 3, scale: 1 }),
+    ratingCount: integer("rating_count"),
+    /** Cached TMDB watch providers JSON for providersRegion (JustWatch via TMDB). */
+    providersJson: text("providers_json").notNull().default("[]"),
+    providersRegion: varchar("providers_region", { length: 8 }).notNull().default("TH"),
+    isWatched: boolean("is_watched").notNull().default(false),
+    watchedAt: timestamp("watched_at", { withTimezone: true }),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("watchlist_items_user_source_id_unique").on(
+      table.userId,
+      table.mediaType,
+      table.externalSource,
+      table.externalId,
+    ),
+    index("watchlist_items_user_watched_idx").on(table.userId, table.isWatched),
+    index("watchlist_items_user_media_idx").on(table.userId, table.mediaType),
+    index("watchlist_items_user_recent_idx").on(
+      table.userId,
+      table.createdAt.desc(),
+      table.title,
+    ),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type TrackedGame = typeof trackedGames.$inferSelect;
 export type Achievement = typeof achievements.$inferSelect;
@@ -200,3 +247,4 @@ export type EbookFolder = typeof ebookFolders.$inferSelect;
 export type Ebook = typeof ebooks.$inferSelect;
 export type EbookImage = typeof ebookImages.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+export type WatchlistItem = typeof watchlistItems.$inferSelect;

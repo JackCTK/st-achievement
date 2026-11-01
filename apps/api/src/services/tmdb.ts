@@ -1,0 +1,206 @@
+import { env } from "../env";
+import {
+  normalizeRating,
+  normalizeRatingCount,
+  WATCH_PROVIDERS_REGION,
+  type WatchlistOfferType,
+  type WatchlistProvider,
+  type WatchlistSearchResult,
+  yearFromDate,
+} from "../lib/watchlist-helpers";
+
+const TMDB_BASE = "https://api.themoviedb.org/3";
+const IMAGE_BASE = "https://image.tmdb.org/t/p";
+
+type TmdbMovieResult = {
+  id: number;
+  title?: string;
+  original_title?: string;
+  overview?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  release_date?: string;
+  vote_average?: number;
+  vote_count?: number;
+};
+
+type TmdbTvResult = {
+  id: number;
+  name?: string;
+  original_name?: string;
+  overview?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  first_air_date?: string;
+  vote_average?: number;
+  vote_count?: number;
+};
+
+type TmdbPaged<T> = {
+  results?: T[];
+};
+
+function requireKey(): string {
+  if (!env.TMDB_API_KEY) {
+    throw new Error("TMDB_NOT_CONFIGURED");
+  }
+  return env.TMDB_API_KEY;
+}
+
+function posterUrl(path: string | null | undefined): string {
+  if (!path) return "";
+  return `${IMAGE_BASE}/w500${path}`;
+}
+
+function backdropUrl(path: string | null | undefined): string {
+  if (!path) return "";
+  return `${IMAGE_BASE}/w780${path}`;
+}
+
+async function tmdbGet<T>(path: string, params: Record<string, string>): Promise<T> {
+  const key = requireKey();
+  const url = new URL(`${TMDB_BASE}${path}`);
+  url.searchParams.set("api_key", key);
+  for (const [k, v] of Object.entries(params)) {
+    url.searchParams.set(k, v);
+  }
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`TMDB_HTTP_${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+function mapMovie(row: TmdbMovieResult): WatchlistSearchResult {
+  return {
+    mediaType: "movie",
+    externalSource: "tmdb",
+    externalId: String(row.id),
+    title: row.title?.trim() || row.original_title?.trim() || "Untitled",
+    originalTitle: row.original_title?.trim() || "",
+    posterUrl: posterUrl(row.poster_path),
+    backdropUrl: backdropUrl(row.backdrop_path),
+    year: yearFromDate(row.release_date),
+    overview: row.overview?.trim() || "",
+    rating: normalizeRating(row.vote_average, "tmdb"),
+    ratingCount: normalizeRatingCount(row.vote_count),
+  };
+}
+
+function mapTv(row: TmdbTvResult): WatchlistSearchResult {
+  return {
+    mediaType: "tv",
+    externalSource: "tmdb",
+    externalId: String(row.id),
+    title: row.name?.trim() || row.original_name?.trim() || "Untitled",
+    originalTitle: row.original_name?.trim() || "",
+    posterUrl: posterUrl(row.poster_path),
+    backdropUrl: backdropUrl(row.backdrop_path),
+    year: yearFromDate(row.first_air_date),
+    overview: row.overview?.trim() || "",
+    rating: normalizeRating(row.vote_average, "tmdb"),
+    ratingCount: normalizeRatingCount(row.vote_count),
+  };
+}
+
+export async function searchTmdbMovies(query: string, limit = 12): Promise<WatchlistSearchResult[]> {
+  const data = await tmdbGet<TmdbPaged<TmdbMovieResult>>("/search/movie", {
+    query,
+    include_adult: "false",
+    language: "en-US",
+  });
+  return (data.results ?? []).slice(0, limit).map(mapMovie);
+}
+
+export async function searchTmdbTv(query: string, limit = 12): Promise<WatchlistSearchResult[]> {
+  const data = await tmdbGet<TmdbPaged<TmdbTvResult>>("/search/tv", {
+    query,
+    include_adult: "false",
+    language: "en-US",
+  });
+  return (data.results ?? []).slice(0, limit).map(mapTv);
+}
+
+export async function fetchTmdbMovie(id: string): Promise<WatchlistSearchResult> {
+  const data = await tmdbGet<TmdbMovieResult>(`/movie/${encodeURIComponent(id)}`, {
+    language: "en-US",
+  });
+  return mapMovie(data);
+}
+
+export async function fetchTmdbTv(id: string): Promise<WatchlistSearchResult> {
+  const data = await tmdbGet<TmdbTvResult>(`/tv/${encodeURIComponent(id)}`, {
+    language: "en-US",
+  });
+  return mapTv(data);
+}
+
+type TmdbProvider = {
+  provider_id: number;
+  provider_name?: string;
+  logo_path?: string | null;
+  display_priority?: number;
+};
+
+type TmdbWatchProvidersResponse = {
+  results?: Record<
+    string,
+    {
+      link?: string;
+      flatrate?: TmdbProvider[];
+      rent?: TmdbProvider[];
+      buy?: TmdbProvider[];
+      ads?: TmdbProvider[];
+      free?: TmdbProvider[];
+    }
+  >;
+};
+
+function logoUrl(path: string | null | undefined): string {
+  if (!path) return "";
+  return `${IMAGE_BASE}/w45${path}`;
+}
+
+function mapProviders(
+  rows: TmdbProvider[] | undefined,
+  offerType: WatchlistOfferType,
+): WatchlistProvider[] {
+  if (!rows?.length) return [];
+  return rows
+    .map((row) => ({
+      id: row.provider_id,
+      name: row.provider_name?.trim() || "Unknown",
+      logoUrl: logoUrl(row.logo_path),
+      offerType,
+      priority: row.display_priority ?? 999,
+    }))
+    .filter((row) => Number.isFinite(row.id) && row.name)
+    .sort((a, b) => a.priority - b.priority)
+    .map(({ id, name, logoUrl: logo, offerType: type }) => ({
+      id,
+      name,
+      logoUrl: logo,
+      offerType: type,
+    }));
+}
+
+export async function fetchTmdbWatchProviders(
+  mediaType: "movie" | "tv",
+  id: string,
+  region = WATCH_PROVIDERS_REGION,
+): Promise<WatchlistProvider[]> {
+  const path =
+    mediaType === "movie"
+      ? `/movie/${encodeURIComponent(id)}/watch/providers`
+      : `/tv/${encodeURIComponent(id)}/watch/providers`;
+  const data = await tmdbGet<TmdbWatchProvidersResponse>(path, {});
+  const local = data.results?.[region];
+  if (!local) return [];
+  return [
+    ...mapProviders(local.flatrate, "flatrate"),
+    ...mapProviders(local.free, "free"),
+    ...mapProviders(local.ads, "ads"),
+    ...mapProviders(local.rent, "rent"),
+    ...mapProviders(local.buy, "buy"),
+  ];
+}

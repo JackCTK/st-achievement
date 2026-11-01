@@ -1,0 +1,212 @@
+export const WATCHLIST_MEDIA_TYPES = ["movie", "tv", "anime"] as const;
+export type WatchlistMediaType = (typeof WATCHLIST_MEDIA_TYPES)[number];
+
+export const WATCHLIST_SOURCES = ["tmdb", "anilist", "manual"] as const;
+export type WatchlistSource = (typeof WATCHLIST_SOURCES)[number];
+
+export function isWatchlistMediaType(value: string): value is WatchlistMediaType {
+  return (WATCHLIST_MEDIA_TYPES as readonly string[]).includes(value);
+}
+
+export function isWatchlistSource(value: string): value is WatchlistSource {
+  return (WATCHLIST_SOURCES as readonly string[]).includes(value);
+}
+
+export function compareWatchlistTitles(
+  a: { id?: number; title?: string | null },
+  b: { id?: number; title?: string | null },
+): number {
+  const byTitle = (a.title ?? "").localeCompare(b.title ?? "", "th", {
+    numeric: true,
+    sensitivity: "base",
+  });
+  if (byTitle !== 0) return byTitle;
+  return (a.id ?? 0) - (b.id ?? 0);
+}
+
+export function stripHtml(input: string): string {
+  return input
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/?[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+}
+
+export function yearFromDate(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const match = /^(\d{4})/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  return Number.isFinite(year) ? year : null;
+}
+
+/** Normalize provider scores to a shared 0–10 scale (1 decimal). */
+export function normalizeRating(
+  value: number | null | undefined,
+  scale: "tmdb" | "anilist" = "tmdb",
+): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+  const outOfTen = scale === "anilist" ? value / 10 : value;
+  if (outOfTen <= 0) return null;
+  return Math.round(Math.min(10, outOfTen) * 10) / 10;
+}
+
+export function normalizeRatingCount(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return Math.floor(value);
+}
+
+export const WATCH_PROVIDERS_REGION = "TH";
+
+export const WATCHLIST_OFFER_TYPES = [
+  "flatrate",
+  "free",
+  "ads",
+  "rent",
+  "buy",
+] as const;
+export type WatchlistOfferType = (typeof WATCHLIST_OFFER_TYPES)[number];
+
+export type WatchlistProvider = {
+  id: number;
+  name: string;
+  logoUrl: string;
+  offerType: WatchlistOfferType;
+};
+
+export function serializeProviders(providers: WatchlistProvider[]): string {
+  return JSON.stringify(providers);
+}
+
+export function parseProvidersJson(raw: string | null | undefined): WatchlistProvider[] {
+  if (!raw || raw === "[]") return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const out: WatchlistProvider[] = [];
+    for (const row of parsed) {
+      if (!row || typeof row !== "object") continue;
+      const item = row as Record<string, unknown>;
+      const id = Number(item.id);
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      const logoUrl = typeof item.logoUrl === "string" ? item.logoUrl : "";
+      const offerType = item.offerType;
+      if (
+        !Number.isFinite(id) ||
+        !name ||
+        typeof offerType !== "string" ||
+        !(WATCHLIST_OFFER_TYPES as readonly string[]).includes(offerType)
+      ) {
+        continue;
+      }
+      out.push({
+        id,
+        name,
+        logoUrl,
+        offerType: offerType as WatchlistOfferType,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** Prefer subscription / free offers first for compact card display. */
+export function prioritizeProviders(
+  providers: WatchlistProvider[],
+  limit = 6,
+): WatchlistProvider[] {
+  const rank: Record<WatchlistOfferType, number> = {
+    flatrate: 0,
+    free: 1,
+    ads: 2,
+    rent: 3,
+    buy: 4,
+  };
+  const seen = new Set<number>();
+  return [...providers]
+    .sort((a, b) => rank[a.offerType] - rank[b.offerType] || a.name.localeCompare(b.name))
+    .filter((p) => {
+      if (seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    })
+    .slice(0, limit);
+}
+
+export function toWatchlistDto(row: {
+  id: number;
+  userId: number;
+  mediaType: string;
+  externalSource: string;
+  externalId: string;
+  title: string;
+  originalTitle: string;
+  posterUrl: string;
+  backdropUrl: string;
+  year: number | null;
+  overview: string;
+  rating?: string | number | null;
+  ratingCount?: number | null;
+  providersJson?: string | null;
+  providersRegion?: string | null;
+  isWatched: boolean;
+  watchedAt: Date | null;
+  notes: string;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  const ratingRaw =
+    row.rating === null || row.rating === undefined || row.rating === ""
+      ? null
+      : Number(row.rating);
+  const providers = prioritizeProviders(parseProvidersJson(row.providersJson));
+  return {
+    id: row.id,
+    userId: row.userId,
+    mediaType: row.mediaType as WatchlistMediaType,
+    externalSource: row.externalSource as WatchlistSource,
+    externalId: row.externalId,
+    title: row.title,
+    originalTitle: row.originalTitle,
+    posterUrl: row.posterUrl,
+    backdropUrl: row.backdropUrl,
+    year: row.year,
+    overview: row.overview,
+    rating: ratingRaw !== null && Number.isFinite(ratingRaw) ? ratingRaw : null,
+    ratingCount:
+      row.ratingCount === null || row.ratingCount === undefined
+        ? null
+        : Number(row.ratingCount),
+    providers,
+    providersRegion: row.providersRegion || WATCH_PROVIDERS_REGION,
+    isWatched: Boolean(row.isWatched),
+    watchedAt: row.watchedAt?.toISOString() ?? null,
+    notes: row.notes,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export type WatchlistSearchResult = {
+  mediaType: WatchlistMediaType;
+  externalSource: WatchlistSource;
+  externalId: string;
+  title: string;
+  originalTitle: string;
+  posterUrl: string;
+  backdropUrl: string;
+  year: number | null;
+  overview: string;
+  rating: number | null;
+  ratingCount: number | null;
+};

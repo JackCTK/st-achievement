@@ -18,7 +18,8 @@ watch(
     delete root.dataset.theme;
     root.classList.add("p-dark");
     root.style.setProperty("--p-font-family", "var(--font-body)");
-    document.title = name === "home" ? "Apps" : "Steam Achievement Tracker";
+      document.title =
+        name === "home" ? "Apps" : name === "watchlist" ? "Watchlist" : "Steam Achievement Tracker";
   },
   { immediate: true },
 );

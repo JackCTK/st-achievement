@@ -1,0 +1,577 @@
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { Elysia, t } from "elysia";
+import { db } from "../db";
+import { watchlistItems } from "../db/schema";
+import {
+  compareWatchlistTitles,
+  isWatchlistMediaType,
+  isWatchlistSource,
+  parseProvidersJson,
+  serializeProviders,
+  toWatchlistDto,
+  WATCH_PROVIDERS_REGION,
+  type WatchlistMediaType,
+  type WatchlistProvider,
+  type WatchlistSearchResult,
+  type WatchlistSource,
+} from "../lib/watchlist-helpers";
+import { authPlugin, requireUser } from "../plugins/auth";
+import { fetchAnilistAnime, searchAnilistAnime } from "../services/anilist";
+import {
+  fetchTmdbMovie,
+  fetchTmdbTv,
+  fetchTmdbWatchProviders,
+  searchTmdbMovies,
+  searchTmdbTv,
+} from "../services/tmdb";
+
+const providerDto = t.Object({
+  id: t.Number(),
+  name: t.String(),
+  logoUrl: t.String(),
+  offerType: t.Union([
+    t.Literal("flatrate"),
+    t.Literal("free"),
+    t.Literal("ads"),
+    t.Literal("rent"),
+    t.Literal("buy"),
+  ]),
+});
+
+const itemDto = t.Object({
+  id: t.Number(),
+  userId: t.Number(),
+  mediaType: t.Union([t.Literal("movie"), t.Literal("tv"), t.Literal("anime")]),
+  externalSource: t.Union([
+    t.Literal("tmdb"),
+    t.Literal("anilist"),
+    t.Literal("manual"),
+  ]),
+  externalId: t.String(),
+  title: t.String(),
+  originalTitle: t.String(),
+  posterUrl: t.String(),
+  backdropUrl: t.String(),
+  year: t.Union([t.Number(), t.Null()]),
+  overview: t.String(),
+  rating: t.Union([t.Number(), t.Null()]),
+  ratingCount: t.Union([t.Number(), t.Null()]),
+  providers: t.Array(providerDto),
+  providersRegion: t.String(),
+  isWatched: t.Boolean(),
+  watchedAt: t.Union([t.String(), t.Null()]),
+  notes: t.String(),
+  createdAt: t.String(),
+  updatedAt: t.String(),
+});
+
+const searchResultDto = t.Object({
+  mediaType: t.Union([t.Literal("movie"), t.Literal("tv"), t.Literal("anime")]),
+  externalSource: t.Union([
+    t.Literal("tmdb"),
+    t.Literal("anilist"),
+    t.Literal("manual"),
+  ]),
+  externalId: t.String(),
+  title: t.String(),
+  originalTitle: t.String(),
+  posterUrl: t.String(),
+  backdropUrl: t.String(),
+  year: t.Union([t.Number(), t.Null()]),
+  overview: t.String(),
+  rating: t.Union([t.Number(), t.Null()]),
+  ratingCount: t.Union([t.Number(), t.Null()]),
+});
+
+async function resolveMeta(input: {
+  mediaType: WatchlistMediaType;
+  externalSource: WatchlistSource;
+  externalId: string;
+}): Promise<WatchlistSearchResult> {
+  if (input.externalSource === "tmdb" && input.mediaType === "movie") {
+    return fetchTmdbMovie(input.externalId);
+  }
+  if (input.externalSource === "tmdb" && input.mediaType === "tv") {
+    return fetchTmdbTv(input.externalId);
+  }
+  if (input.externalSource === "anilist" && input.mediaType === "anime") {
+    return fetchAnilistAnime(input.externalId);
+  }
+  throw new Error("META_UNSUPPORTED");
+}
+
+async function resolveProviders(input: {
+  mediaType: WatchlistMediaType;
+  externalSource: WatchlistSource;
+  externalId: string;
+}): Promise<WatchlistProvider[]> {
+  if (input.externalSource !== "tmdb") return [];
+  if (input.mediaType !== "movie" && input.mediaType !== "tv") return [];
+  try {
+    return await fetchTmdbWatchProviders(input.mediaType, input.externalId);
+  } catch {
+    return [];
+  }
+}
+
+export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
+  .use(authPlugin)
+  .onError(({ error, set }) => {
+    if (error instanceof Error && error.message === "UNAUTHORIZED") {
+      set.status = 401;
+      return { error: "Unauthorized" };
+    }
+    if (error instanceof Error && error.message === "NOT_FOUND") {
+      set.status = 404;
+      return { error: "Watchlist item not found" };
+    }
+    if (error instanceof Error && error.message === "DUPLICATE") {
+      set.status = 409;
+      return { error: "Already on your watchlist" };
+    }
+    if (error instanceof Error && error.message === "TMDB_NOT_CONFIGURED") {
+      set.status = 503;
+      return { error: "TMDB API key is not configured" };
+    }
+    if (error instanceof Error && error.message === "META_UNSUPPORTED") {
+      set.status = 400;
+      return { error: "Unsupported media source combination" };
+    }
+    if (error instanceof Error && error.message === "ANILIST_NOT_FOUND") {
+      set.status = 404;
+      return { error: "Anime not found on AniList" };
+    }
+    if (error instanceof Error && error.message.startsWith("TMDB_HTTP_")) {
+      set.status = 502;
+      return { error: "TMDB request failed" };
+    }
+    if (error instanceof Error && error.message.startsWith("ANILIST_HTTP_")) {
+      set.status = 502;
+      return { error: "AniList request failed" };
+    }
+    if (error instanceof Error && error.message === "INVALID_QUERY") {
+      set.status = 400;
+      return { error: "Search query is required" };
+    }
+    if (error instanceof Error && error.message === "INVALID_TYPE") {
+      set.status = 400;
+      return { error: "Invalid media type" };
+    }
+  })
+  .get(
+    "/",
+    async ({ user, query }) => {
+      const current = requireUser(user);
+      const conditions = [eq(watchlistItems.userId, current.id)];
+
+      if (query.mediaType) {
+        if (!isWatchlistMediaType(query.mediaType)) {
+          throw new Error("INVALID_TYPE");
+        }
+        conditions.push(eq(watchlistItems.mediaType, query.mediaType));
+      }
+
+      if (query.watched === "true") {
+        conditions.push(eq(watchlistItems.isWatched, true));
+      } else if (query.watched === "false") {
+        conditions.push(eq(watchlistItems.isWatched, false));
+      }
+
+      const rows = await db
+        .select()
+        .from(watchlistItems)
+        .where(and(...conditions))
+        .orderBy(desc(watchlistItems.createdAt), asc(watchlistItems.id));
+
+      const sorted =
+        query.sort === "title"
+          ? [...rows].sort(compareWatchlistTitles)
+          : rows;
+
+      const [counts] = await db
+        .select({
+          totalCount: sql<number>`cast(count(*) as int)`,
+          watchedCount: sql<number>`cast(count(*) filter (where ${watchlistItems.isWatched}) as int)`,
+          unwatchedCount: sql<number>`cast(count(*) filter (where not ${watchlistItems.isWatched}) as int)`,
+          movieCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'movie') as int)`,
+          tvCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'tv') as int)`,
+          animeCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'anime') as int)`,
+        })
+        .from(watchlistItems)
+        .where(eq(watchlistItems.userId, current.id));
+
+      return {
+        items: sorted.map(toWatchlistDto),
+        totalCount: Number(counts?.totalCount) || 0,
+        watchedCount: Number(counts?.watchedCount) || 0,
+        unwatchedCount: Number(counts?.unwatchedCount) || 0,
+        movieCount: Number(counts?.movieCount) || 0,
+        tvCount: Number(counts?.tvCount) || 0,
+        animeCount: Number(counts?.animeCount) || 0,
+      };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "List watchlist items with filter counts",
+        security: [{ bearerAuth: [] }],
+      },
+      query: t.Object({
+        mediaType: t.Optional(t.String()),
+        watched: t.Optional(t.String()),
+        sort: t.Optional(t.Union([t.Literal("recent"), t.Literal("title")])),
+      }),
+      response: {
+        200: t.Object({
+          items: t.Array(itemDto),
+          totalCount: t.Number(),
+          watchedCount: t.Number(),
+          unwatchedCount: t.Number(),
+          movieCount: t.Number(),
+          tvCount: t.Number(),
+          animeCount: t.Number(),
+        }),
+      },
+    },
+  )
+  .get(
+    "/search",
+    async ({ user, query }) => {
+      requireUser(user);
+      const q = query.q?.trim() ?? "";
+      if (q.length < 1) {
+        throw new Error("INVALID_QUERY");
+      }
+      const type = query.type?.trim() || "all";
+      if (type !== "all" && !isWatchlistMediaType(type)) {
+        throw new Error("INVALID_TYPE");
+      }
+
+      const results: WatchlistSearchResult[] = [];
+      if (type === "all" || type === "movie") {
+        results.push(...(await searchTmdbMovies(q)));
+      }
+      if (type === "all" || type === "tv") {
+        results.push(...(await searchTmdbTv(q)));
+      }
+      if (type === "all" || type === "anime") {
+        results.push(...(await searchAnilistAnime(q)));
+      }
+
+      return { results };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Search TMDB / AniList metadata",
+        security: [{ bearerAuth: [] }],
+      },
+      query: t.Object({
+        q: t.String({ minLength: 1, maxLength: 120 }),
+        type: t.Optional(t.String()),
+      }),
+      response: {
+        200: t.Object({
+          results: t.Array(searchResultDto),
+        }),
+      },
+    },
+  )
+  .post(
+    "/",
+    async ({ user, body, set }) => {
+      const current = requireUser(user);
+
+      let mediaType: WatchlistMediaType;
+      let externalSource: WatchlistSource;
+      let externalId: string;
+      let title: string;
+      let originalTitle = "";
+      let posterUrl = "";
+      let backdropUrl = "";
+      let year: number | null = null;
+      let overview = "";
+      let rating: number | null = null;
+      let ratingCount: number | null = null;
+      let providers: WatchlistProvider[] = [];
+      let notes = body.notes?.trim() ?? "";
+
+      if (body.externalSource === "manual" || (!body.externalId && body.title)) {
+        mediaType = body.mediaType;
+        if (!isWatchlistMediaType(mediaType)) {
+          throw new Error("INVALID_TYPE");
+        }
+        externalSource = "manual";
+        externalId = body.externalId?.trim() || crypto.randomUUID();
+        title = body.title?.trim() || "Untitled";
+        originalTitle = body.originalTitle?.trim() || "";
+        posterUrl = body.posterUrl?.trim() || "";
+        backdropUrl = body.backdropUrl?.trim() || "";
+        year = body.year ?? null;
+        overview = body.overview?.trim() || "";
+        rating = body.rating ?? null;
+        ratingCount = body.ratingCount ?? null;
+      } else {
+        if (!body.mediaType || !body.externalSource || !body.externalId) {
+          set.status = 400;
+          return { error: "mediaType, externalSource, and externalId are required" };
+        }
+        if (!isWatchlistMediaType(body.mediaType) || !isWatchlistSource(body.externalSource)) {
+          throw new Error("INVALID_TYPE");
+        }
+        mediaType = body.mediaType;
+        externalSource = body.externalSource;
+        externalId = body.externalId.trim();
+        const meta = await resolveMeta({ mediaType, externalSource, externalId });
+        title = meta.title;
+        originalTitle = meta.originalTitle;
+        posterUrl = meta.posterUrl;
+        backdropUrl = meta.backdropUrl;
+        year = meta.year;
+        overview = meta.overview;
+        rating = meta.rating;
+        ratingCount = meta.ratingCount;
+        providers = await resolveProviders({ mediaType, externalSource, externalId });
+      }
+
+      const existing = await db
+        .select({ id: watchlistItems.id })
+        .from(watchlistItems)
+        .where(
+          and(
+            eq(watchlistItems.userId, current.id),
+            eq(watchlistItems.mediaType, mediaType),
+            eq(watchlistItems.externalSource, externalSource),
+            eq(watchlistItems.externalId, externalId),
+          ),
+        )
+        .limit(1);
+      if (existing.length) {
+        throw new Error("DUPLICATE");
+      }
+
+      const [row] = await db
+        .insert(watchlistItems)
+        .values({
+          userId: current.id,
+          mediaType,
+          externalSource,
+          externalId,
+          title,
+          originalTitle,
+          posterUrl,
+          backdropUrl,
+          year,
+          overview,
+          rating: rating !== null ? String(rating) : null,
+          ratingCount,
+          providersJson: serializeProviders(providers),
+          providersRegion: WATCH_PROVIDERS_REGION,
+          notes,
+          isWatched: Boolean(body.isWatched),
+          watchedAt: body.isWatched ? new Date() : null,
+          updatedAt: new Date(),
+        })
+        .returning();
+
+      set.status = 201;
+      return { item: toWatchlistDto(row) };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Add a watchlist item from meta or manual entry",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Object({
+        mediaType: t.Union([t.Literal("movie"), t.Literal("tv"), t.Literal("anime")]),
+        externalSource: t.Optional(
+          t.Union([t.Literal("tmdb"), t.Literal("anilist"), t.Literal("manual")]),
+        ),
+        externalId: t.Optional(t.String({ maxLength: 64 })),
+        title: t.Optional(t.String({ maxLength: 300 })),
+        originalTitle: t.Optional(t.String({ maxLength: 300 })),
+        posterUrl: t.Optional(t.String({ maxLength: 1000 })),
+        backdropUrl: t.Optional(t.String({ maxLength: 1000 })),
+        year: t.Optional(t.Union([t.Number({ minimum: 1870, maximum: 2100 }), t.Null()])),
+        overview: t.Optional(t.String({ maxLength: 4000 })),
+        rating: t.Optional(t.Union([t.Number({ minimum: 0, maximum: 10 }), t.Null()])),
+        ratingCount: t.Optional(t.Union([t.Number({ minimum: 0 }), t.Null()])),
+        notes: t.Optional(t.String({ maxLength: 2000 })),
+        isWatched: t.Optional(t.Boolean()),
+      }),
+      response: {
+        201: t.Object({ item: itemDto }),
+      },
+    },
+  )
+  .post(
+    "/refresh-meta",
+    async ({ user, body }) => {
+      const current = requireUser(user);
+      const onlyMissing = body?.onlyMissing !== false;
+
+      const rows = await db
+        .select()
+        .from(watchlistItems)
+        .where(eq(watchlistItems.userId, current.id));
+
+      const targets = rows.filter((row) => {
+        if (row.externalSource === "manual") return false;
+        if (!onlyMissing) return true;
+        const missingRating = row.rating === null || row.rating === undefined;
+        const missingProviders = parseProvidersJson(row.providersJson).length === 0;
+        return missingRating || missingProviders;
+      });
+
+      let updated = 0;
+      for (const row of targets) {
+        if (!isWatchlistMediaType(row.mediaType) || !isWatchlistSource(row.externalSource)) {
+          continue;
+        }
+        try {
+          const meta = await resolveMeta({
+            mediaType: row.mediaType,
+            externalSource: row.externalSource,
+            externalId: row.externalId,
+          });
+          const providers = await resolveProviders({
+            mediaType: row.mediaType,
+            externalSource: row.externalSource,
+            externalId: row.externalId,
+          });
+          await db
+            .update(watchlistItems)
+            .set({
+              title: meta.title || row.title,
+              originalTitle: meta.originalTitle || row.originalTitle,
+              posterUrl: meta.posterUrl || row.posterUrl,
+              backdropUrl: meta.backdropUrl || row.backdropUrl,
+              year: meta.year ?? row.year,
+              overview: meta.overview || row.overview,
+              rating: meta.rating !== null ? String(meta.rating) : null,
+              ratingCount: meta.ratingCount,
+              providersJson: serializeProviders(providers),
+              providersRegion: WATCH_PROVIDERS_REGION,
+              updatedAt: new Date(),
+            })
+            .where(eq(watchlistItems.id, row.id));
+          updated += 1;
+        } catch {
+          // Skip failed refreshes; keep existing snapshot.
+        }
+      }
+
+      return { updated, total: targets.length };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Refresh metadata (rating, poster, providers) from TMDB / AniList",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Optional(
+        t.Object({
+          onlyMissing: t.Optional(t.Boolean()),
+        }),
+      ),
+      response: {
+        200: t.Object({
+          updated: t.Number(),
+          total: t.Number(),
+        }),
+      },
+    },
+  )
+  .patch(
+    "/:id",
+    async ({ user, params, body }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id) || id <= 0) {
+        throw new Error("NOT_FOUND");
+      }
+
+      const [existing] = await db
+        .select()
+        .from(watchlistItems)
+        .where(and(eq(watchlistItems.id, id), eq(watchlistItems.userId, current.id)))
+        .limit(1);
+      if (!existing) {
+        throw new Error("NOT_FOUND");
+      }
+
+      const updates: Partial<typeof watchlistItems.$inferInsert> = {
+        updatedAt: new Date(),
+      };
+
+      if (body.title !== undefined) updates.title = body.title.trim() || existing.title;
+      if (body.notes !== undefined) updates.notes = body.notes.trim();
+      if (body.overview !== undefined) updates.overview = body.overview.trim();
+      if (body.year !== undefined) updates.year = body.year;
+
+      if (body.isWatched === true) {
+        updates.isWatched = true;
+        updates.watchedAt = existing.watchedAt ?? new Date();
+      } else if (body.isWatched === false) {
+        updates.isWatched = false;
+        updates.watchedAt = null;
+      }
+
+      const [row] = await db
+        .update(watchlistItems)
+        .set(updates)
+        .where(eq(watchlistItems.id, existing.id))
+        .returning();
+
+      return { item: toWatchlistDto(row) };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Update notes / toggle watched",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+      body: t.Object({
+        title: t.Optional(t.String({ maxLength: 300 })),
+        notes: t.Optional(t.String({ maxLength: 2000 })),
+        overview: t.Optional(t.String({ maxLength: 4000 })),
+        year: t.Optional(t.Union([t.Number({ minimum: 1870, maximum: 2100 }), t.Null()])),
+        isWatched: t.Optional(t.Boolean()),
+      }),
+      response: {
+        200: t.Object({ item: itemDto }),
+      },
+    },
+  )
+  .delete(
+    "/:id",
+    async ({ user, params, set }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id) || id <= 0) {
+        throw new Error("NOT_FOUND");
+      }
+
+      const [existing] = await db
+        .select({ id: watchlistItems.id })
+        .from(watchlistItems)
+        .where(and(eq(watchlistItems.id, id), eq(watchlistItems.userId, current.id)))
+        .limit(1);
+      if (!existing) {
+        throw new Error("NOT_FOUND");
+      }
+
+      await db.delete(watchlistItems).where(eq(watchlistItems.id, existing.id));
+      set.status = 204;
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Remove a watchlist item",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+    },
+  );

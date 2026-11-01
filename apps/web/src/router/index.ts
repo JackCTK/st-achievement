@@ -46,6 +46,12 @@ export const router = createRouter({
       meta: { requiresAuth: true, theme: "ebook" },
     },
     {
+      path: "/watchlist",
+      name: "watchlist",
+      component: () => import("../views/WatchlistView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/ebooks/:id",
       name: "ebook-reader",
       component: () => import("../views/EbookReaderView.vue"),

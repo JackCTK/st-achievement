@@ -6,6 +6,7 @@ describe("createEnv", () => {
     const env = createEnv({
       DATABASE_URL: "postgresql://x",
       STEAM_API_KEY: "",
+      TMDB_API_KEY: "",
       JWT_SECRET: "secret",
       PORT: 3001,
       RARE_THRESHOLD: 10,
@@ -24,6 +25,7 @@ describe("createEnv", () => {
       createEnv({
         DATABASE_URL: "postgresql://x",
         STEAM_API_KEY: "",
+        TMDB_API_KEY: "",
         JWT_SECRET: "",
         PORT: 3001,
         RARE_THRESHOLD: 10,

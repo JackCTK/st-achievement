@@ -1,6 +1,7 @@
 type EnvShape = {
   DATABASE_URL: string;
   STEAM_API_KEY: string;
+  TMDB_API_KEY: string;
   JWT_SECRET: string;
   PORT: number;
   RARE_THRESHOLD: number;

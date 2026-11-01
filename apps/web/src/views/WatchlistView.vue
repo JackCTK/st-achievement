@@ -1,0 +1,528 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import {
+  api,
+  type WatchlistItem,
+  type WatchlistMediaType,
+  type WatchlistSearchResult,
+} from "../api/client";
+import { getToken } from "../auth/token";
+import AppNav from "../components/AppNav.vue";
+import { useAuth } from "../composables/useAuth";
+
+type WatchedFilter = "all" | "unwatched" | "watched";
+type MediaFilter = "all" | WatchlistMediaType;
+
+const router = useRouter();
+const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
+
+const items = ref<WatchlistItem[]>([]);
+const totalCount = ref(0);
+const watchedCount = ref(0);
+const unwatchedCount = ref(0);
+const movieCount = ref(0);
+const tvCount = ref(0);
+const animeCount = ref(0);
+
+const mediaFilter = ref<MediaFilter>("all");
+const watchedFilter = ref<WatchedFilter>("all");
+const sort = ref<"recent" | "title">("recent");
+
+const loading = ref(true);
+const error = ref<string | null>(null);
+const busyId = ref<number | null>(null);
+
+const searchOpen = ref(false);
+const searchQ = ref("");
+const searchType = ref<MediaFilter>("all");
+const searchLoading = ref(false);
+const searchError = ref<string | null>(null);
+const searchResults = ref<WatchlistSearchResult[]>([]);
+const addingKey = ref<string | null>(null);
+
+const deleteTarget = ref<WatchlistItem | null>(null);
+
+const mediaOptions = [
+  { label: "All", value: "all" as const },
+  { label: "Movies", value: "movie" as const },
+  { label: "TV", value: "tv" as const },
+  { label: "Anime", value: "anime" as const },
+];
+
+const watchedOptions = [
+  { label: "All", value: "all" as const },
+  { label: "To watch", value: "unwatched" as const },
+  { label: "Watched", value: "watched" as const },
+];
+
+const sortOptions = [
+  { label: "Newest", value: "recent" as const },
+  { label: "Title", value: "title" as const },
+];
+
+const emptyHint = computed(() => {
+  if (totalCount.value === 0) return "Search TMDB or AniList to add your first title.";
+  return "Nothing matches these filters.";
+});
+
+function mediaLabel(type: WatchlistMediaType): string {
+  if (type === "movie") return "Movie";
+  if (type === "tv") return "TV";
+  return "Anime";
+}
+
+function watchedLabel(item: WatchlistItem): string {
+  return item.isWatched ? "Unwatch" : "Watched";
+}
+
+function watchedIcon(item: WatchlistItem): string {
+  return item.isWatched ? "pi pi-eye-slash" : "pi pi-check";
+}
+
+function mediaFilterLabel(opt: { label: string; value: MediaFilter }): string {
+  if (opt.value === "all") return `${opt.label} (${totalCount.value})`;
+  if (opt.value === "movie") return `${opt.label} (${movieCount.value})`;
+  if (opt.value === "tv") return `${opt.label} (${tvCount.value})`;
+  return `${opt.label} (${animeCount.value})`;
+}
+
+function formatRating(rating: number | null | undefined): string | null {
+  if (rating === null || rating === undefined || !Number.isFinite(rating)) return null;
+  return rating.toFixed(1);
+}
+
+function resultKey(result: WatchlistSearchResult): string {
+  return `${result.mediaType}:${result.externalSource}:${result.externalId}`;
+}
+
+async function loadList(opts: { refreshMissing?: boolean } = {}) {
+  loading.value = true;
+  error.value = null;
+  try {
+    if (opts.refreshMissing) {
+      await api.refreshWatchlistMeta(true).catch(() => undefined);
+    }
+    const data = await api.listWatchlist({
+      mediaType: mediaFilter.value === "all" ? undefined : mediaFilter.value,
+      watched:
+        watchedFilter.value === "all"
+          ? undefined
+          : watchedFilter.value === "watched",
+      sort: sort.value,
+    });
+    items.value = data.items;
+    totalCount.value = data.totalCount;
+    watchedCount.value = data.watchedCount;
+    unwatchedCount.value = data.unwatchedCount;
+    movieCount.value = data.movieCount;
+    tvCount.value = data.tvCount;
+    animeCount.value = data.animeCount;
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Failed to load watchlist";
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function toggleWatched(item: WatchlistItem) {
+  busyId.value = item.id;
+  error.value = null;
+  try {
+    const { item: updated } = await api.updateWatchlistItem(item.id, {
+      isWatched: !item.isWatched,
+    });
+    items.value = items.value.map((row) => (row.id === updated.id ? updated : row));
+    await loadList();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Failed to update";
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function confirmDelete() {
+  const target = deleteTarget.value;
+  if (!target) return;
+  busyId.value = target.id;
+  error.value = null;
+  try {
+    await api.deleteWatchlistItem(target.id);
+    deleteTarget.value = null;
+    await loadList();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Failed to delete";
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function runSearch() {
+  const q = searchQ.value.trim();
+  if (!q) {
+    searchError.value = "Enter a title to search";
+    return;
+  }
+  searchLoading.value = true;
+  searchError.value = null;
+  try {
+    const { results } = await api.searchWatchlist(
+      q,
+      searchType.value === "all" ? "all" : searchType.value,
+    );
+    searchResults.value = results;
+    if (!results.length) searchError.value = "No results";
+  } catch (e) {
+    searchError.value = e instanceof Error ? e.message : "Search failed";
+    searchResults.value = [];
+  } finally {
+    searchLoading.value = false;
+  }
+}
+
+async function addFromSearch(result: WatchlistSearchResult) {
+  const key = resultKey(result);
+  addingKey.value = key;
+  searchError.value = null;
+  try {
+    await api.addWatchlistFromMeta({
+      mediaType: result.mediaType,
+      externalSource: result.externalSource,
+      externalId: result.externalId,
+    });
+    searchResults.value = searchResults.value.filter((row) => resultKey(row) !== key);
+    await loadList();
+  } catch (e) {
+    searchError.value = e instanceof Error ? e.message : "Could not add";
+  } finally {
+    addingKey.value = null;
+  }
+}
+
+function openSearch() {
+  searchOpen.value = true;
+  searchError.value = null;
+}
+
+function closeSearch() {
+  searchOpen.value = false;
+  searchQ.value = "";
+  searchResults.value = [];
+  searchError.value = null;
+}
+
+watch([mediaFilter, watchedFilter, sort], () => {
+  void loadList();
+});
+
+onMounted(async () => {
+  await bootstrap();
+  if (!getToken() || !isAuthenticated.value) {
+    await router.replace({ name: "login" });
+    return;
+  }
+  await loadList({ refreshMissing: true });
+});
+</script>
+
+<template>
+  <div class="mx-auto min-h-screen max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+    <AppNav />
+
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="min-w-0">
+        <p
+          class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.28em] text-[color:var(--color-signal)]"
+        >
+          Watchlist
+        </p>
+        <h1
+          class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
+        >
+          Movies &amp; anime
+        </h1>
+        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+          {{ unwatchedCount }} to watch · {{ watchedCount }} watched · {{ totalCount }} total
+        </p>
+      </div>
+      <Button
+        type="button"
+        label="Add"
+        icon="pi pi-search"
+        class="w-full sm:w-auto"
+        @click="openSearch"
+      />
+    </header>
+
+    <div class="mt-6 flex flex-col gap-3 sm:mt-8">
+      <div class="flex flex-wrap gap-2">
+        <Button
+          v-for="opt in mediaOptions"
+          :key="opt.value"
+          type="button"
+          size="small"
+          :severity="mediaFilter !== opt.value ? 'outlined' : undefined"
+          :label="mediaFilterLabel(opt)"
+          @click="mediaFilter = opt.value"
+        />
+      </div>
+      <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div class="flex flex-wrap gap-2">
+          <Button
+            v-for="opt in watchedOptions"
+            :key="opt.value"
+            type="button"
+            size="small"
+            severity="secondary"
+            :outlined="watchedFilter !== opt.value"
+            :label="opt.label"
+            @click="watchedFilter = opt.value"
+          />
+        </div>
+        <Select
+          v-model="sort"
+          :options="sortOptions"
+          option-label="label"
+          option-value="value"
+          class="w-full sm:w-40"
+          size="small"
+        />
+      </div>
+    </div>
+
+    <Message v-if="error" class="mt-4" severity="error" size="small">{{ error }}</Message>
+    <Message v-else-if="authLoading || loading" class="mt-6" severity="info" size="small">
+      Loading…
+    </Message>
+
+    <p
+      v-else-if="!items.length"
+      class="mt-10 rounded-2xl border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)]"
+    >
+      {{ emptyHint }}
+    </p>
+
+    <ul v-else class="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-3">
+      <li
+        v-for="item in items"
+        :key="item.id"
+        class="flex gap-3 overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-3"
+      >
+        <div
+          class="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-black/30 sm:h-32 sm:w-[5.5rem]"
+        >
+          <img
+            v-if="item.posterUrl"
+            :src="item.posterUrl"
+            :alt="item.title"
+            class="h-full w-full object-cover"
+            loading="lazy"
+          />
+          <div
+            v-else
+            class="flex h-full items-center justify-center px-1 text-center text-[10px] text-[color:var(--color-mist)]"
+          >
+            No poster
+          </div>
+        </div>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="truncate font-medium text-[color:var(--color-foam)]">{{ item.title }}</p>
+              <p class="mt-0.5 text-xs text-[color:var(--color-mist)]">
+                {{ mediaLabel(item.mediaType) }}
+                <template v-if="item.year"> · {{ item.year }}</template>
+                <template v-if="formatRating(item.rating)">
+                  ·
+                  <span class="font-medium text-[color:var(--color-ember)]"
+                    >★ {{ formatRating(item.rating) }}</span
+                  >
+                </template>
+              </p>
+            </div>
+            <span
+              class="shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide"
+              :class="
+                item.isWatched
+                  ? 'bg-[color:var(--color-signal)]/20 text-[color:var(--color-signal)]'
+                  : 'bg-white/5 text-[color:var(--color-mist)]'
+              "
+            >
+              {{ item.isWatched ? "Watched" : "Queue" }}
+            </span>
+          </div>
+          <p
+            v-if="item.overview"
+            class="mt-2 line-clamp-2 text-xs leading-relaxed text-[color:var(--color-mist)]"
+          >
+            {{ item.overview }}
+          </p>
+          <div
+            v-if="item.providers?.length"
+            class="mt-2 flex flex-wrap items-center gap-1.5"
+            :title="`Streaming in ${item.providersRegion || 'TH'}`"
+          >
+            <img
+              v-for="provider in item.providers"
+              :key="`${item.id}-${provider.offerType}-${provider.id}`"
+              :src="provider.logoUrl"
+              :alt="provider.name"
+              :title="`${provider.name} (${provider.offerType})`"
+              class="h-6 w-6 rounded-md bg-black/40 object-cover ring-1 ring-white/10"
+              loading="lazy"
+            />
+          </div>
+          <div class="mt-auto flex flex-wrap gap-2 pt-3">
+            <Button
+              type="button"
+              size="small"
+              :label="watchedLabel(item)"
+              :icon="watchedIcon(item)"
+              :loading="busyId === item.id"
+              :disabled="busyId === item.id"
+              @click="toggleWatched(item)"
+            />
+            <Button
+              type="button"
+              size="small"
+              severity="danger"
+              outlined
+              icon="pi pi-trash"
+              :disabled="busyId === item.id"
+              aria-label="Remove"
+              @click="deleteTarget = item"
+            />
+          </div>
+        </div>
+      </li>
+    </ul>
+
+    <p class="mt-8 text-center text-[11px] text-[color:var(--color-mist)]/80">
+      Movie &amp; TV data from
+      <a
+        class="underline underline-offset-2"
+        href="https://www.themoviedb.org/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >TMDB</a>
+      · Watch providers via
+      <a
+        class="underline underline-offset-2"
+        href="https://www.justwatch.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >JustWatch</a>
+      (TH)
+      · Anime from
+      <a
+        class="underline underline-offset-2"
+        href="https://anilist.co/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >AniList</a>
+    </p>
+
+    <Dialog
+      v-model:visible="searchOpen"
+      modal
+      header="Add to watchlist"
+      class="w-[min(100vw-1.5rem,32rem)]"
+      :dismissable-mask="true"
+      @hide="closeSearch"
+    >
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap gap-2">
+          <Button
+            v-for="opt in mediaOptions"
+            :key="`s-${opt.value}`"
+            type="button"
+            size="small"
+            :outlined="searchType !== opt.value"
+            :label="opt.label"
+            @click="searchType = opt.value"
+          />
+        </div>
+        <div class="flex gap-2">
+          <InputText
+            v-model="searchQ"
+            class="flex-1"
+            placeholder="Search title…"
+            @keyup.enter="runSearch"
+          />
+          <Button
+            type="button"
+            icon="pi pi-search"
+            :loading="searchLoading"
+            aria-label="Search"
+            @click="runSearch"
+          />
+        </div>
+        <Message v-if="searchError" severity="warn" size="small">{{ searchError }}</Message>
+        <ul class="max-h-[50vh] space-y-2 overflow-y-auto">
+          <li
+            v-for="result in searchResults"
+            :key="resultKey(result)"
+            class="flex gap-3 rounded-xl border border-[color:var(--color-line)] p-2"
+          >
+            <div class="h-16 w-12 shrink-0 overflow-hidden rounded bg-black/30">
+              <img
+                v-if="result.posterUrl"
+                :src="result.posterUrl"
+                :alt="result.title"
+                class="h-full w-full object-cover"
+                loading="lazy"
+              />
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-medium">{{ result.title }}</p>
+              <p class="text-xs text-[color:var(--color-mist)]">
+                {{ mediaLabel(result.mediaType) }}
+                <template v-if="result.year"> · {{ result.year }}</template>
+                <template v-if="formatRating(result.rating)">
+                  ·
+                  <span class="font-medium text-[color:var(--color-ember)]"
+                    >★ {{ formatRating(result.rating) }}</span
+                  >
+                </template>
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="small"
+              icon="pi pi-plus"
+              :loading="addingKey === resultKey(result)"
+              :disabled="addingKey === resultKey(result)"
+              aria-label="Add"
+              @click="addFromSearch(result)"
+            />
+          </li>
+        </ul>
+      </div>
+    </Dialog>
+
+    <Dialog
+      :visible="Boolean(deleteTarget)"
+      modal
+      header="Remove title?"
+      class="w-[min(100vw-1.5rem,24rem)]"
+      :dismissable-mask="true"
+      @update:visible="(value: boolean) => { if (!value) deleteTarget = null }"
+    >
+      <p class="text-sm text-[color:var(--color-mist)]">
+        Remove
+        <span class="font-medium text-[color:var(--color-foam)]">{{ deleteTarget?.title }}</span>
+        from your watchlist?
+      </p>
+      <template #footer>
+        <Button type="button" label="Cancel" severity="secondary" text @click="deleteTarget = null" />
+        <Button
+          type="button"
+          label="Remove"
+          severity="danger"
+          :loading="busyId === deleteTarget?.id"
+          @click="confirmDelete"
+        />
+      </template>
+    </Dialog>
+  </div>
+</template>

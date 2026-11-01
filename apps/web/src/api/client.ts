@@ -134,6 +134,70 @@ export type EbookImage = {
   fileSizeBytes: number;
 };
 
+export type WatchlistMediaType = "movie" | "tv" | "anime";
+export type WatchlistSource = "tmdb" | "anilist" | "manual";
+export type WatchlistOfferType = "flatrate" | "free" | "ads" | "rent" | "buy";
+
+export type WatchlistProvider = {
+  id: number;
+  name: string;
+  logoUrl: string;
+  offerType: WatchlistOfferType;
+};
+
+export type WatchlistItem = {
+  id: number;
+  userId: number;
+  mediaType: WatchlistMediaType;
+  externalSource: WatchlistSource;
+  externalId: string;
+  title: string;
+  originalTitle: string;
+  posterUrl: string;
+  backdropUrl: string;
+  year: number | null;
+  overview: string;
+  rating: number | null;
+  ratingCount: number | null;
+  providers: WatchlistProvider[];
+  providersRegion: string;
+  isWatched: boolean;
+  watchedAt: string | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type WatchlistListResponse = {
+  items: WatchlistItem[];
+  totalCount: number;
+  watchedCount: number;
+  unwatchedCount: number;
+  movieCount: number;
+  tvCount: number;
+  animeCount: number;
+};
+
+export type WatchlistSearchResult = {
+  mediaType: WatchlistMediaType;
+  externalSource: WatchlistSource;
+  externalId: string;
+  title: string;
+  originalTitle: string;
+  posterUrl: string;
+  backdropUrl: string;
+  year: number | null;
+  overview: string;
+  rating: number | null;
+  ratingCount: number | null;
+};
+
+export type WatchlistFilters = {
+  mediaType?: WatchlistMediaType;
+  watched?: boolean;
+  sort?: "recent" | "title";
+};
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = getToken();
@@ -466,4 +530,58 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ ebookId }),
     }),
+  listWatchlist: (filters: WatchlistFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.mediaType) params.set("mediaType", filters.mediaType);
+    if (filters.watched === true) params.set("watched", "true");
+    if (filters.watched === false) params.set("watched", "false");
+    if (filters.sort) params.set("sort", filters.sort);
+    const qs = params.toString();
+    return request<WatchlistListResponse>(`/watchlist${qs ? `?${qs}` : ""}`);
+  },
+  searchWatchlist: (q: string, type?: WatchlistMediaType | "all") => {
+    const params = new URLSearchParams({ q });
+    if (type && type !== "all") params.set("type", type);
+    return request<{ results: WatchlistSearchResult[] }>(
+      `/watchlist/search?${params.toString()}`,
+    );
+  },
+  addWatchlistFromMeta: (input: {
+    mediaType: WatchlistMediaType;
+    externalSource: WatchlistSource;
+    externalId: string;
+    notes?: string;
+    isWatched?: boolean;
+  }) =>
+    request<{ item: WatchlistItem }>("/watchlist", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  addWatchlistManual: (input: {
+    mediaType: WatchlistMediaType;
+    title: string;
+    year?: number | null;
+    overview?: string;
+    notes?: string;
+    isWatched?: boolean;
+  }) =>
+    request<{ item: WatchlistItem }>("/watchlist", {
+      method: "POST",
+      body: JSON.stringify({ ...input, externalSource: "manual" }),
+    }),
+  updateWatchlistItem: (
+    id: number,
+    patch: { isWatched?: boolean; notes?: string; title?: string },
+  ) =>
+    request<{ item: WatchlistItem }>(`/watchlist/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  refreshWatchlistMeta: (onlyMissing = true) =>
+    request<{ updated: number; total: number }>("/watchlist/refresh-meta", {
+      method: "POST",
+      body: JSON.stringify({ onlyMissing }),
+    }),
+  deleteWatchlistItem: (id: number) =>
+    request<void>(`/watchlist/${id}`, { method: "DELETE" }),
 };

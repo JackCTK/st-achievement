@@ -81,6 +81,32 @@ onMounted(async () => {
       </RouterLink>
 
       <RouterLink
+        :to="{ name: 'watchlist' }"
+        class="group relative overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.28)] transition hover:border-[color:var(--color-ember)]/40 sm:p-7"
+      >
+        <div
+          class="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full bg-[radial-gradient(circle,rgba(255,180,0,0.16),transparent_70%)]"
+        />
+        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[color:var(--color-ember)]">
+          Watch
+        </p>
+        <h2
+          class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
+        >
+          Movie &amp; Anime Watchlist
+        </h2>
+        <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
+          Queue movies, TV, and anime from TMDB &amp; AniList — then tick them off when you finish.
+        </p>
+        <span
+          class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-ember)]"
+        >
+          Open watchlist
+          <span class="transition group-hover:translate-x-0.5">→</span>
+        </span>
+      </RouterLink>
+
+      <RouterLink
         :to="{ name: 'discount' }"
         class="group relative overflow-hidden rounded-2xl border border-[#e4dfd6] bg-white p-5 text-[#1c1917] shadow-[0_20px_50px_rgba(0,0,0,0.12)] transition hover:border-[#cfc8bb] sm:col-span-2 sm:p-7"
       >

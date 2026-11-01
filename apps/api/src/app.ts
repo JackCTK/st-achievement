@@ -8,6 +8,7 @@ import { ebookLiveRoutes } from "./routes/ebook-live";
 import { ebookRoutes } from "./routes/ebooks";
 import { gamesRoutes } from "./routes/games";
 import { pushRoutes } from "./routes/push";
+import { watchlistRoutes } from "./routes/watchlist";
 
 export function createApp() {
   return new Elysia({
@@ -38,6 +39,7 @@ export function createApp() {
             { name: "Dashboard", description: "Overview stats" },
             { name: "Games", description: "Tracked games + sync + achievements" },
             { name: "Ebooks", description: "PDF upload + reading progress" },
+            { name: "Watchlist", description: "Movie / TV / anime watchlist + metadata search" },
             { name: "Push", description: "Web Push subscriptions + upload notifications" },
           ],
           components: {
@@ -69,6 +71,7 @@ export function createApp() {
     .use(dashboardRoutes)
     .use(ebookLiveRoutes)
     .use(ebookRoutes)
+    .use(watchlistRoutes)
     .use(pushRoutes);
 }
 
