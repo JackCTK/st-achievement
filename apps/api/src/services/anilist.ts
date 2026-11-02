@@ -1,4 +1,6 @@
 import {
+  normalizeAnilistAiringStatus,
+  normalizeEpisodeCount,
   normalizeRating,
   stripHtml,
   type WatchlistSearchResult,
@@ -17,6 +19,8 @@ type AnilistMedia = {
   bannerImage?: string | null;
   seasonYear?: number | null;
   startDate?: { year?: number | null } | null;
+  episodes?: number | null;
+  status?: string | null;
   description?: string | null;
   averageScore?: number | null;
 };
@@ -68,6 +72,8 @@ function mapMedia(media: AnilistMedia): WatchlistSearchResult {
     posterUrl: media.coverImage?.extraLarge || media.coverImage?.large || "",
     backdropUrl: media.bannerImage || "",
     year: typeof year === "number" && Number.isFinite(year) ? year : null,
+    episodeCount: normalizeEpisodeCount(media.episodes),
+    airingStatus: normalizeAnilistAiringStatus(media.status),
     overview: stripHtml(media.description || ""),
     rating: normalizeRating(media.averageScore, "anilist"),
     // AniList does not expose a simple vote count on Media.
@@ -85,6 +91,8 @@ query ($search: String, $perPage: Int) {
       bannerImage
       seasonYear
       startDate { year }
+      episodes
+      status
       description(asHtml: false)
       averageScore
     }
@@ -101,6 +109,8 @@ query ($id: Int) {
     bannerImage
     seasonYear
     startDate { year }
+    episodes
+    status
     description(asHtml: false)
     averageScore
   }

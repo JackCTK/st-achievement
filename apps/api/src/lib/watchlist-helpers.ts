@@ -64,6 +64,62 @@ export function normalizeRatingCount(value: number | null | undefined): number |
   return Math.floor(value);
 }
 
+/** Episode totals below 1 are treated as unknown. */
+export function normalizeEpisodeCount(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value) || value < 1) {
+    return null;
+  }
+  return Math.floor(value);
+}
+
+export const WATCHLIST_AIRING_STATUSES = [
+  "ended",
+  "airing",
+  "upcoming",
+  "cancelled",
+  "hiatus",
+] as const;
+export type WatchlistAiringStatus = (typeof WATCHLIST_AIRING_STATUSES)[number];
+
+export function isWatchlistAiringStatus(value: string): value is WatchlistAiringStatus {
+  return (WATCHLIST_AIRING_STATUSES as readonly string[]).includes(value);
+}
+
+/** Map TMDB TV `status` strings to a shared airing status. */
+export function normalizeTmdbAiringStatus(
+  value: string | null | undefined,
+): WatchlistAiringStatus | null {
+  if (!value) return null;
+  const key = value.trim().toLowerCase();
+  if (key === "ended") return "ended";
+  if (key === "canceled" || key === "cancelled") return "cancelled";
+  if (key === "returning series") return "airing";
+  if (key === "in production" || key === "planned" || key === "pilot") return "upcoming";
+  return null;
+}
+
+/** Map AniList MediaStatus enum to a shared airing status. */
+export function normalizeAnilistAiringStatus(
+  value: string | null | undefined,
+): WatchlistAiringStatus | null {
+  if (!value) return null;
+  const key = value.trim().toUpperCase();
+  if (key === "FINISHED") return "ended";
+  if (key === "RELEASING") return "airing";
+  if (key === "NOT_YET_RELEASED") return "upcoming";
+  if (key === "CANCELLED" || key === "CANCELED") return "cancelled";
+  if (key === "HIATUS") return "hiatus";
+  return null;
+}
+
+export function normalizeAiringStatus(
+  value: string | null | undefined,
+): WatchlistAiringStatus | null {
+  if (!value) return null;
+  const trimmed = value.trim().toLowerCase();
+  return isWatchlistAiringStatus(trimmed) ? trimmed : null;
+}
+
 export const WATCH_PROVIDERS_REGION = "TH";
 
 export const WATCHLIST_OFFER_TYPES = [
@@ -154,6 +210,8 @@ export function toWatchlistDto(row: {
   posterUrl: string;
   backdropUrl: string;
   year: number | null;
+  episodeCount?: number | null;
+  airingStatus?: string | null;
   overview: string;
   rating?: string | number | null;
   ratingCount?: number | null;
@@ -181,6 +239,8 @@ export function toWatchlistDto(row: {
     posterUrl: row.posterUrl,
     backdropUrl: row.backdropUrl,
     year: row.year,
+    episodeCount: normalizeEpisodeCount(row.episodeCount),
+    airingStatus: normalizeAiringStatus(row.airingStatus),
     overview: row.overview,
     rating: ratingRaw !== null && Number.isFinite(ratingRaw) ? ratingRaw : null,
     ratingCount:
@@ -206,6 +266,8 @@ export type WatchlistSearchResult = {
   posterUrl: string;
   backdropUrl: string;
   year: number | null;
+  episodeCount: number | null;
+  airingStatus: WatchlistAiringStatus | null;
   overview: string;
   rating: number | null;
   ratingCount: number | null;

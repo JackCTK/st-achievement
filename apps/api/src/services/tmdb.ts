@@ -1,7 +1,9 @@
 import { env } from "../env";
 import {
+  normalizeEpisodeCount,
   normalizeRating,
   normalizeRatingCount,
+  normalizeTmdbAiringStatus,
   WATCH_PROVIDERS_REGION,
   type WatchlistOfferType,
   type WatchlistProvider,
@@ -34,6 +36,10 @@ type TmdbTvResult = {
   first_air_date?: string;
   vote_average?: number;
   vote_count?: number;
+  /** Present on detail; usually absent from search results. */
+  number_of_episodes?: number;
+  /** Present on detail: Returning Series | Ended | Canceled | … */
+  status?: string;
 };
 
 type TmdbPaged<T> = {
@@ -81,6 +87,8 @@ function mapMovie(row: TmdbMovieResult): WatchlistSearchResult {
     posterUrl: posterUrl(row.poster_path),
     backdropUrl: backdropUrl(row.backdrop_path),
     year: yearFromDate(row.release_date),
+    episodeCount: null,
+    airingStatus: null,
     overview: row.overview?.trim() || "",
     rating: normalizeRating(row.vote_average, "tmdb"),
     ratingCount: normalizeRatingCount(row.vote_count),
@@ -97,6 +105,8 @@ function mapTv(row: TmdbTvResult): WatchlistSearchResult {
     posterUrl: posterUrl(row.poster_path),
     backdropUrl: backdropUrl(row.backdrop_path),
     year: yearFromDate(row.first_air_date),
+    episodeCount: normalizeEpisodeCount(row.number_of_episodes),
+    airingStatus: normalizeTmdbAiringStatus(row.status),
     overview: row.overview?.trim() || "",
     rating: normalizeRating(row.vote_average, "tmdb"),
     ratingCount: normalizeRatingCount(row.vote_count),

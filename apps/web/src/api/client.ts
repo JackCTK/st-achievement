@@ -137,6 +137,12 @@ export type EbookImage = {
 export type WatchlistMediaType = "movie" | "tv" | "anime";
 export type WatchlistSource = "tmdb" | "anilist" | "manual";
 export type WatchlistOfferType = "flatrate" | "free" | "ads" | "rent" | "buy";
+export type WatchlistAiringStatus =
+  | "ended"
+  | "airing"
+  | "upcoming"
+  | "cancelled"
+  | "hiatus";
 
 export type WatchlistProvider = {
   id: number;
@@ -156,6 +162,8 @@ export type WatchlistItem = {
   posterUrl: string;
   backdropUrl: string;
   year: number | null;
+  episodeCount: number | null;
+  airingStatus: WatchlistAiringStatus | null;
   overview: string;
   rating: number | null;
   ratingCount: number | null;
@@ -187,6 +195,8 @@ export type WatchlistSearchResult = {
   posterUrl: string;
   backdropUrl: string;
   year: number | null;
+  episodeCount: number | null;
+  airingStatus: WatchlistAiringStatus | null;
   overview: string;
   rating: number | null;
   ratingCount: number | null;

@@ -9,6 +9,9 @@ import {
   serializeProviders,
   stripHtml,
   toWatchlistDto,
+  normalizeAnilistAiringStatus,
+  normalizeEpisodeCount,
+  normalizeTmdbAiringStatus,
   yearFromDate,
 } from "./watchlist-helpers";
 
@@ -41,6 +44,35 @@ describe("yearFromDate", () => {
   test("returns null for empty", () => {
     expect(yearFromDate("")).toBeNull();
     expect(yearFromDate(null)).toBeNull();
+  });
+});
+
+describe("normalizeEpisodeCount", () => {
+  test("keeps positive integers", () => {
+    expect(normalizeEpisodeCount(24)).toBe(24);
+    expect(normalizeEpisodeCount(12.9)).toBe(12);
+  });
+
+  test("treats zero/negative/null as unknown", () => {
+    expect(normalizeEpisodeCount(0)).toBeNull();
+    expect(normalizeEpisodeCount(-1)).toBeNull();
+    expect(normalizeEpisodeCount(null)).toBeNull();
+  });
+});
+
+describe("airing status normalize", () => {
+  test("maps TMDB TV status", () => {
+    expect(normalizeTmdbAiringStatus("Ended")).toBe("ended");
+    expect(normalizeTmdbAiringStatus("Canceled")).toBe("cancelled");
+    expect(normalizeTmdbAiringStatus("Returning Series")).toBe("airing");
+    expect(normalizeTmdbAiringStatus("Planned")).toBe("upcoming");
+  });
+
+  test("maps AniList status", () => {
+    expect(normalizeAnilistAiringStatus("FINISHED")).toBe("ended");
+    expect(normalizeAnilistAiringStatus("RELEASING")).toBe("airing");
+    expect(normalizeAnilistAiringStatus("NOT_YET_RELEASED")).toBe("upcoming");
+    expect(normalizeAnilistAiringStatus("HIATUS")).toBe("hiatus");
   });
 });
 
@@ -110,6 +142,8 @@ describe("toWatchlistDto", () => {
       posterUrl: "https://example.com/p.jpg",
       backdropUrl: "",
       year: 1999,
+      episodeCount: null,
+      airingStatus: null,
       overview: "…",
       rating: "8.4",
       ratingCount: 12000,
@@ -133,6 +167,8 @@ describe("toWatchlistDto", () => {
     expect(dto.createdAt).toBe("2024-01-01T00:00:00.000Z");
     expect(dto.rating).toBe(8.4);
     expect(dto.ratingCount).toBe(12000);
+    expect(dto.episodeCount).toBeNull();
+    expect(dto.airingStatus).toBeNull();
     expect(dto.providers[0]?.name).toBe("Netflix");
     expect(dto.providersRegion).toBe("TH");
   });

@@ -209,6 +209,13 @@ export const watchlistItems = pgTable(
     posterUrl: text("poster_url").notNull().default(""),
     backdropUrl: text("backdrop_url").notNull().default(""),
     year: integer("year"),
+    /** Total episodes for TV / anime (null for movies / unknown). */
+    episodeCount: integer("episode_count"),
+    /**
+     * Series release status for TV / anime:
+     * ended | airing | upcoming | cancelled | hiatus (null for movies / unknown).
+     */
+    airingStatus: varchar("airing_status", { length: 16 }),
     overview: text("overview").notNull().default(""),
     /** Normalized 0–10 score from TMDB / AniList (AniList ÷10). */
     rating: numeric("rating", { precision: 3, scale: 1 }),

@@ -6,10 +6,12 @@ import {
   compareWatchlistTitles,
   isWatchlistMediaType,
   isWatchlistSource,
+  normalizeAiringStatus,
   parseProvidersJson,
   serializeProviders,
   toWatchlistDto,
   WATCH_PROVIDERS_REGION,
+  type WatchlistAiringStatus,
   type WatchlistMediaType,
   type WatchlistProvider,
   type WatchlistSearchResult,
@@ -38,6 +40,15 @@ const providerDto = t.Object({
   ]),
 });
 
+const airingStatusDto = t.Union([
+  t.Literal("ended"),
+  t.Literal("airing"),
+  t.Literal("upcoming"),
+  t.Literal("cancelled"),
+  t.Literal("hiatus"),
+  t.Null(),
+]);
+
 const itemDto = t.Object({
   id: t.Number(),
   userId: t.Number(),
@@ -53,6 +64,8 @@ const itemDto = t.Object({
   posterUrl: t.String(),
   backdropUrl: t.String(),
   year: t.Union([t.Number(), t.Null()]),
+  episodeCount: t.Union([t.Number(), t.Null()]),
+  airingStatus: airingStatusDto,
   overview: t.String(),
   rating: t.Union([t.Number(), t.Null()]),
   ratingCount: t.Union([t.Number(), t.Null()]),
@@ -78,6 +91,8 @@ const searchResultDto = t.Object({
   posterUrl: t.String(),
   backdropUrl: t.String(),
   year: t.Union([t.Number(), t.Null()]),
+  episodeCount: t.Union([t.Number(), t.Null()]),
+  airingStatus: airingStatusDto,
   overview: t.String(),
   rating: t.Union([t.Number(), t.Null()]),
   ratingCount: t.Union([t.Number(), t.Null()]),
@@ -290,6 +305,8 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       let posterUrl = "";
       let backdropUrl = "";
       let year: number | null = null;
+      let episodeCount: number | null = null;
+      let airingStatus: WatchlistAiringStatus | null = null;
       let overview = "";
       let rating: number | null = null;
       let ratingCount: number | null = null;
@@ -308,6 +325,8 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         posterUrl = body.posterUrl?.trim() || "";
         backdropUrl = body.backdropUrl?.trim() || "";
         year = body.year ?? null;
+        episodeCount = body.episodeCount ?? null;
+        airingStatus = normalizeAiringStatus(body.airingStatus);
         overview = body.overview?.trim() || "";
         rating = body.rating ?? null;
         ratingCount = body.ratingCount ?? null;
@@ -328,6 +347,8 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         posterUrl = meta.posterUrl;
         backdropUrl = meta.backdropUrl;
         year = meta.year;
+        episodeCount = meta.episodeCount;
+        airingStatus = meta.airingStatus;
         overview = meta.overview;
         rating = meta.rating;
         ratingCount = meta.ratingCount;
@@ -362,6 +383,8 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
           posterUrl,
           backdropUrl,
           year,
+          episodeCount,
+          airingStatus,
           overview,
           rating: rating !== null ? String(rating) : null,
           ratingCount,
@@ -394,6 +417,8 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         posterUrl: t.Optional(t.String({ maxLength: 1000 })),
         backdropUrl: t.Optional(t.String({ maxLength: 1000 })),
         year: t.Optional(t.Union([t.Number({ minimum: 1870, maximum: 2100 }), t.Null()])),
+        episodeCount: t.Optional(t.Union([t.Number({ minimum: 1, maximum: 100000 }), t.Null()])),
+        airingStatus: t.Optional(airingStatusDto),
         overview: t.Optional(t.String({ maxLength: 4000 })),
         rating: t.Optional(t.Union([t.Number({ minimum: 0, maximum: 10 }), t.Null()])),
         ratingCount: t.Optional(t.Union([t.Number({ minimum: 0 }), t.Null()])),
@@ -421,7 +446,12 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         if (!onlyMissing) return true;
         const missingRating = row.rating === null || row.rating === undefined;
         const missingProviders = parseProvidersJson(row.providersJson).length === 0;
-        return missingRating || missingProviders;
+        const isSeries = row.mediaType === "tv" || row.mediaType === "anime";
+        const missingEpisodes =
+          isSeries && (row.episodeCount === null || row.episodeCount === undefined);
+        const missingAiringStatus =
+          isSeries && (row.airingStatus === null || row.airingStatus === undefined || row.airingStatus === "");
+        return missingRating || missingProviders || missingEpisodes || missingAiringStatus;
       });
 
       let updated = 0;
@@ -448,6 +478,8 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
               posterUrl: meta.posterUrl || row.posterUrl,
               backdropUrl: meta.backdropUrl || row.backdropUrl,
               year: meta.year ?? row.year,
+              episodeCount: meta.episodeCount ?? row.episodeCount,
+              airingStatus: meta.airingStatus ?? row.airingStatus,
               overview: meta.overview || row.overview,
               rating: meta.rating !== null ? String(meta.rating) : null,
               ratingCount: meta.ratingCount,
@@ -509,6 +541,10 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       if (body.notes !== undefined) updates.notes = body.notes.trim();
       if (body.overview !== undefined) updates.overview = body.overview.trim();
       if (body.year !== undefined) updates.year = body.year;
+      if (body.episodeCount !== undefined) updates.episodeCount = body.episodeCount;
+      if (body.airingStatus !== undefined) {
+        updates.airingStatus = normalizeAiringStatus(body.airingStatus);
+      }
 
       if (body.isWatched === true) {
         updates.isWatched = true;
@@ -538,6 +574,8 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         notes: t.Optional(t.String({ maxLength: 2000 })),
         overview: t.Optional(t.String({ maxLength: 4000 })),
         year: t.Optional(t.Union([t.Number({ minimum: 1870, maximum: 2100 }), t.Null()])),
+        episodeCount: t.Optional(t.Union([t.Number({ minimum: 1, maximum: 100000 }), t.Null()])),
+        airingStatus: t.Optional(airingStatusDto),
         isWatched: t.Optional(t.Boolean()),
       }),
       response: {

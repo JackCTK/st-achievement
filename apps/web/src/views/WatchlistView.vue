@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
   api,
+  type WatchlistAiringStatus,
   type WatchlistItem,
   type WatchlistMediaType,
   type WatchlistSearchResult,
@@ -90,6 +91,32 @@ function mediaFilterLabel(opt: { label: string; value: MediaFilter }): string {
 function formatRating(rating: number | null | undefined): string | null {
   if (rating === null || rating === undefined || !Number.isFinite(rating)) return null;
   return rating.toFixed(1);
+}
+
+function formatEpisodes(
+  mediaType: WatchlistMediaType,
+  episodeCount: number | null | undefined,
+): string | null {
+  if (mediaType === "movie") return null;
+  if (episodeCount === null || episodeCount === undefined || !Number.isFinite(episodeCount)) {
+    return null;
+  }
+  const n = Math.floor(episodeCount);
+  if (n < 1) return null;
+  return n === 1 ? "1 ep" : `${n} eps`;
+}
+
+function formatAiringStatus(
+  mediaType: WatchlistMediaType,
+  status: WatchlistAiringStatus | null | undefined,
+): string | null {
+  if (mediaType === "movie" || !status) return null;
+  if (status === "ended") return "Ended";
+  if (status === "airing") return "Airing";
+  if (status === "upcoming") return "Upcoming";
+  if (status === "cancelled") return "Cancelled";
+  if (status === "hiatus") return "Hiatus";
+  return null;
 }
 
 function resultKey(result: WatchlistSearchResult): string {
@@ -332,6 +359,12 @@ onMounted(async () => {
               <p class="mt-0.5 text-xs text-[color:var(--color-mist)]">
                 {{ mediaLabel(item.mediaType) }}
                 <template v-if="item.year"> · {{ item.year }}</template>
+                <template v-if="formatEpisodes(item.mediaType, item.episodeCount)">
+                  · {{ formatEpisodes(item.mediaType, item.episodeCount) }}
+                </template>
+                <template v-if="formatAiringStatus(item.mediaType, item.airingStatus)">
+                  · {{ formatAiringStatus(item.mediaType, item.airingStatus) }}
+                </template>
                 <template v-if="formatRating(item.rating)">
                   ·
                   <span class="font-medium text-[color:var(--color-ember)]"
@@ -478,6 +511,12 @@ onMounted(async () => {
               <p class="text-xs text-[color:var(--color-mist)]">
                 {{ mediaLabel(result.mediaType) }}
                 <template v-if="result.year"> · {{ result.year }}</template>
+                <template v-if="formatEpisodes(result.mediaType, result.episodeCount)">
+                  · {{ formatEpisodes(result.mediaType, result.episodeCount) }}
+                </template>
+                <template v-if="formatAiringStatus(result.mediaType, result.airingStatus)">
+                  · {{ formatAiringStatus(result.mediaType, result.airingStatus) }}
+                </template>
                 <template v-if="formatRating(result.rating)">
                   ·
                   <span class="font-medium text-[color:var(--color-ember)]"
