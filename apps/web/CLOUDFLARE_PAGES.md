@@ -14,11 +14,12 @@ API + ebook storage ยังอยู่เครื่องบ้าน / Tun
 |---------|--------|
 | Framework preset | Vite |
 | Root directory | `apps/web` |
-| Build command | `bun install && bun run build:cf` |
+| Build command | `npm run build` (หรือ `bun install && bun run build`) |
 | Build output directory | `dist` |
-| Node/Bun | Bun 1.x หรือ Node 20+ |
+| Node/Bun | Node 20+ หรือ Bun 1.x |
 
-`build:cf` = `vite build` (ข้าม `vue-tsc` — เร็วและเหมาะ CI; typecheck รันในเครื่องด้วย `bun run build` ได้)
+`npm run build` = `vite build` (เหมาะ CI/Pages)  
+Typecheck ในเครื่อง: `bun run typecheck` / `bun run build:check`
 
 ### Environment variable (Production)
 
@@ -40,7 +41,7 @@ VITE_API_ORIGIN=https://api.example.com
 cd apps/web
 # ชี้ไป Tunnel หรือ API จริง
 echo 'VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc/api' > .env.production.local
-bun run build:cf
+bun run build
 bun run preview
 ```
 
