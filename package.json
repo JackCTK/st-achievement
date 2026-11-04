@@ -11,7 +11,7 @@
     "test:web": "docker run --rm -v ./apps/web:/app -w /app oven/bun:1.1.26-alpine bun test",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
-    "docker:logs": "docker compose logs -f web api",
+    "docker:logs": "docker compose logs -f api",
     "db:generate": "bun run --filter api db:generate",
     "db:migrate": "bun run --filter api db:migrate",
     "db:push": "bun run --filter api db:push"

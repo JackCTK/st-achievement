@@ -70,7 +70,7 @@ Then open: `https://github.com/<owner>/<repo>/releases`
 
 | Secret | Purpose |
 |--------|---------|
-| `ANDROID_API_BASE_URL` | API origin baked into the APK (must end with `/`). Default: `https://st-achievement.ctk-playground.cc/api/` |
+| `ANDROID_API_BASE_URL` | API origin baked into the APK (must end with `/`). Default: `https://st-achievement.ctk-playground.cc/` |
 
 Repo → **Settings → Secrets and variables → Actions → New repository secret**
 

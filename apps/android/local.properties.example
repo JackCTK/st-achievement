@@ -9,4 +9,4 @@ api.base.url=http://10.0.2.2:3001/
 ## Physical device on same Wi‑Fi (replace with your LAN IP):
 # api.base.url=http://192.168.1.10:3001/
 ## Public Cloudflare tunnel (same Docker stack):
-# api.base.url=https://st-achievement.ctk-playground.cc/api/
+# api.base.url=https://st-achievement.ctk-playground.cc/

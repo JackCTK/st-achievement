@@ -21,24 +21,9 @@ services:
     ports:
       - "${API_PORT:-3001}:3001"
 
-  web:
-    build:
-      context: ./apps/web
-      dockerfile: Dockerfile
-      args:
-        # Empty = same-origin /api (recommended behind Cloudflare Tunnel → web:80)
-        VITE_API_ORIGIN: ${VITE_API_ORIGIN:-}
-    container_name: steam-tracker-web
-    restart: unless-stopped
-    depends_on:
-      - api
-    ports:
-      # Tunnel this port (or 80) from Cloudflare
-      - "${WEB_PORT:-3000}:80"
-
   # Optional: Cloudflare Tunnel connector (same compose network)
   # Setup: Zero Trust → Tunnels → create connector → copy token into .env
-  # Public Hostname service MUST be http://web:80 (not localhost) when using this container
+  # Public Hostname service MUST be http://api:3001 (SPA is on Cloudflare Pages)
   # Start with: docker compose --profile tunnel up -d
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -50,7 +35,7 @@ services:
       TUNNEL_TRANSPORT_PROTOCOL: http2
     command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
     depends_on:
-      - web
+      - api
     profiles:
       - tunnel
 

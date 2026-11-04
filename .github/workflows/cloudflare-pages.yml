@@ -38,7 +38,7 @@ jobs:
       - name: Build
         env:
           # Override via repo Variable `VITE_API_ORIGIN` if needed.
-          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://st-achievement.ctk-playground.cc/api' }}
+          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://st-achievement.ctk-playground.cc' }}
         run: bun run build
 
       - name: Deploy to Cloudflare Pages

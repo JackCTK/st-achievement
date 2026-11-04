@@ -17,7 +17,7 @@ android {
         versionName = (findProperty("versionName") as String?) ?: "0.1.0"
 
         // Priority: -Papi.base.url=… → local.properties → emulator default
-        // Tunnel/prod example: https://st-achievement.ctk-playground.cc/api/
+        // Tunnel/prod example: https://st-achievement.ctk-playground.cc/
         val localProps = rootProject.file("local.properties")
         val fromLocal = if (localProps.exists()) {
             localProps.readLines()

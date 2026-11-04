@@ -21,7 +21,8 @@ Deploy web → Cloudflare Pages (GitHub Actions auto): **[apps/web/CLOUDFLARE_PA
 
 ## Production on Windows (Docker Compose)
 
-รัน **web + api** เป็น prod stack (DB ใช้ Neon) — เหมาะเปิดทิ้งไว้ + Cloudflare Tunnel ชี้พอร์ต web
+รัน **api** เป็น prod (DB ใช้ Neon) — หน้าเว็บอยู่ Cloudflare Pages  
+Tunnel ชี้โดเมน API → `api:3001`
 
 ```bash
 # 1) สร้างไฟล์ env ที่ root
@@ -36,17 +37,17 @@ docker compose up -d --build
 
 | Service | URL / Port |
 |---------|------------|
-| Web (nginx) | `http://localhost:3000` — Tunnel ชี้ตรงนี้ |
-| API (debug/Swagger) | `http://localhost:3001` |
+| API | `http://localhost:3001` — Tunnel ชี้ตรงนี้ (Swagger ที่ `/swagger`) |
+| Web SPA | Cloudflare Pages |
 | Database | Neon (ตั้งใน `DATABASE_URL`) |
 
-Cloudflare Tunnel: map `https://YOUR_DOMAIN` → `http://localhost:3000`  
-nginx จะ proxy `/api/*` → API ภายใน Docker
+Cloudflare Tunnel: map `https://YOUR_DOMAIN` → `http://api:3001` (ใน Docker)  
+หรือ `http://localhost:3001` ถ้า `cloudflared` รันบน Windows
 
 ตรวจสถานะ:
 ```bash
 docker compose ps
-docker compose logs -f web api
+docker compose logs -f api
 ```
 
 หยุด:
@@ -103,7 +104,7 @@ bun run dev
 | Service | Port |
 |---------|------|
 | Emby (ของคุณ) | 8096 |
-| Web (prod/dev) | 3000 |
+| Web (Vite dev) | 3000 |
 | API | 3001 |
 
 ## Android APK (native)

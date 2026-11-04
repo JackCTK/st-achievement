@@ -10,13 +10,14 @@
 2. **Git** (clone โปรเจกต์)
 3. **Steam Web API Key** จาก [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey)
 4. (ถ้าเข้าจากนอกเครื่อง) **โดเมนบน Cloudflare** + Cloudflare Tunnel
+5. หน้าเว็บ production → **Cloudflare Pages** (ดู [apps/web/CLOUDFLARE_PAGES.md](apps/web/CLOUDFLARE_PAGES.md))
 
 พอร์ตที่ใช้ (ไม่ชน Emby `8096`):
 
 | บริการ | พอร์ตบนเครื่อง |
 |--------|----------------|
-| Web | `3000` |
 | API | `3001` |
+| Web (เฉพาะ `bun run dev`) | `3000` |
 | Database | Neon (`DATABASE_URL`) |
 
 ---
@@ -32,7 +33,7 @@
 PowerShell หรือ Windows Terminal:
 
 ```powershell
-cd path\to\Untitled
+cd path\to\st-achievement
 ```
 
 ### 3) สร้างไฟล์ `.env`
@@ -48,11 +49,11 @@ notepad .env
 DATABASE_URL=postgresql://USER:PASS@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require
 STEAM_API_KEY=YOUR_STEAM_API_KEY
 JWT_SECRET=ใส่ข้อความยาวๆสุ่มเอง
-VITE_API_ORIGIN=
 ```
 
 Auth เป็น username/password — ไม่ต้องตั้ง `FRONTEND_URL` / OpenID อีกแล้ว  
-DB ใช้ Neon — ไม่มี Postgres container ใน Docker แล้ว
+DB ใช้ Neon — ไม่มี Postgres container ใน Docker แล้ว  
+Web SPA อยู่ Cloudflare Pages — ไม่มี Docker `web` แล้ว
 
 ### 4) Build และรัน
 
@@ -68,17 +69,17 @@ docker compose up -d --build
 docker compose ps
 ```
 
-ควรเห็น `steam-tracker-web`, `steam-tracker-api` สถานะ **running**
+ควรเห็น `steam-tracker-api` สถานะ **running**
 
 เปิดเบราว์เซอร์:
 
-- แอป: [http://localhost:3000](http://localhost:3000)
-- สมัคร / login → ผูก Steam ID → ติดตามเกม
-- Swagger (optional): [http://localhost:3001/swagger](http://localhost:3001/swagger)
+- API / Swagger: [http://localhost:3001/swagger](http://localhost:3001/swagger)
+- แอป production: Cloudflare Pages (โดเมน Pages ของคุณ)
 
 ### 6) Cloudflare Tunnel — `st-achievement.ctk-playground.cc`
 
-ชี้ **เฉพาะ web** ไม่ต้องเปิด API ออกเน็ต — nginx ใน web จะ proxy `/api` ให้
+ชี้โดเมนไปที่ **API โดยตรง** — SPA อยู่ Pages คนละ origin  
+ตั้ง `VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc` (ไม่มี `/api`) ตอน build Pages
 
 #### วิธี A (แนะนำ): รัน tunnel ใน Docker
 
@@ -87,15 +88,14 @@ docker compose ps
 
 | Public hostname | Service |
 |-----------------|---------|
-| `st-achievement.ctk-playground.cc` | `http://web:80` |
+| `st-achievement.ctk-playground.cc` | `http://api:3001` |
 
-สำคัญ: ใช้ `http://web:80` (ชื่อ service ใน compose) **ไม่ใช่** `localhost:3000`
+สำคัญ: ใช้ `http://api:3001` (ชื่อ service ใน compose) **ไม่ใช่** `localhost:3001`
 
 3. คัดลอก **tunnel token** ใส่ใน `.env`:
 
 ```env
 TUNNEL_TOKEN=eyJ...วางtokenตรงนี้
-VITE_API_ORIGIN=
 ```
 
 4. รันพร้อม profile `tunnel`:
@@ -114,33 +114,33 @@ docker compose logs -f cloudflared
 
 | Public hostname | Service |
 |-----------------|---------|
-| `st-achievement.ctk-playground.cc` | `http://localhost:3000` |
+| `st-achievement.ctk-playground.cc` | `http://localhost:3001` |
 
 ```powershell
 cloudflared tunnel run --token วางTOKENตรงนี้
 ```
 
-จากนั้น rebuild API/web ถ้าจำเป็น:
+จากนั้น rebuild API ถ้าจำเป็น:
 
 ```powershell
-docker compose up -d --build web api
+docker compose up -d --build api
 ```
 
-เปิดทดสอบ: [https://st-achievement.ctk-playground.cc](https://st-achievement.ctk-playground.cc)
+เปิดทดสอบ API: [https://st-achievement.ctk-playground.cc/health](https://st-achievement.ctk-playground.cc/health)
 
 ### คำสั่งที่ใช้บ่อย
 
 ```powershell
 # ดู log
-docker compose logs -f web api
+docker compose logs -f api
 
 # รีสตาร์ท
 docker compose restart
 
-# หยุด (ข้อมูล DB ยังอยู่)
+# หยุด (ข้อมูล upload volume ยังอยู่)
 docker compose down
 
-# หยุดและลบ volume DB (ล้างข้อมูล)
+# หยุดและลบ volume uploads
 docker compose down -v
 ```
 
@@ -148,56 +148,43 @@ docker compose down -v
 
 ## Steam profile
 
-เพื่อให้ค้นหาเกมใน library ได้:
-
-Steam → Profile → Privacy → **Game details = Public**
-
-ถ้าค้นหาไม่เจอเกม ใช้ช่อง **Add by App ID** ใส่เลขจาก URL ร้าน เช่น  
-`https://store.steampowered.com/app/1245620/` → App ID = `1245620`
+หลัง login ครั้งแรก ไปหน้า **Link Steam** แล้วใส่ SteamID64 หรือ profile URL  
+API จะดึงชื่อ + รูปโปรไฟล์จาก Steam
 
 ---
 
-## โหมด Development (เขียนโค้ด / hot reload)
+## โหมด Development (hot reload)
 
-ต้องมี [Bun](https://bun.sh) ติดตั้งบน Windows และ `DATABASE_URL` ชี้ Neon
+ต้องการ Bun บนเครื่อง:
 
 ```powershell
-# ติดตั้ง dependency
+copy .env.docker.example .env
+# ใส่ DATABASE_URL + STEAM_API_KEY + JWT_SECRET
+# หรือใช้ไฟล์แยก:
+# - apps/api/.env (คัดลอกจาก apps/api/.env.example) — ใส่ Neon `DATABASE_URL`
+# - apps/web/.env (คัดลอกจาก apps/web/.env.example)
+
 bun install
-
-# sync schema ไป Neon
-cd apps\api
-bun run db:migrate
-cd ..\..
-
-# รัน API + Web พร้อมกัน
+cd apps/api; bun run db:migrate; cd ../..
 bun run dev
 ```
 
-ไฟล์ env สำหรับ dev:
+- Web Vite: [http://localhost:3000](http://localhost:3000) — proxy `/api` → API
+- API: [http://localhost:3001](http://localhost:3001)
+- Swagger: [http://localhost:3001/swagger](http://localhost:3001/swagger)
 
-- `apps/api/.env` (คัดลอกจาก `apps/api/.env.example`) — ใส่ Neon `DATABASE_URL`
+ถ้าทดสอบโดเมนกับ Vite dev:
+ใน `apps/web/vite.config.ts` ต้องมีโดเมนใน `server.allowedHosts` แล้วรีสตาร์ท Vite
 
 ---
 
-## แก้ปัญหาเบื้องต้น
+## แก้ปัญหา
 
-### `Blocked request. This host is not allowed` (ตอน `bun run dev`)
-
-ใน `apps/web/vite.config.ts` ต้องมีโดเมนใน `server.allowedHosts` แล้วรีสตาร์ท Vite
-
-### Login / ผูก Steam ID ไม่ได้
-
-1. ตรวจ `STEAM_API_KEY` ใน `.env`  
-2. Profile Steam → Game details = Public  
-3. ใส่ SteamID64 หรือ URL โปรไฟล์ให้ถูกต้อง
-
-### พอร์ตถูกใช้แล้ว
+### พอร์ตชน
 
 เปลี่ยนใน `.env`:
 
 ```env
-WEB_PORT=3000
 API_PORT=3001
 ```
 
@@ -217,7 +204,6 @@ docker compose up -d --build api
 
 ```powershell
 docker compose logs api
-docker compose logs web
 ```
 
 ---
@@ -227,5 +213,6 @@ docker compose logs web
 | เป้าหมาย | คำสั่ง |
 |----------|--------|
 | ใช้จริงบน Windows | `copy .env.docker.example .env` → ใส่ Neon `DATABASE_URL` → `docker compose up -d --build` |
-| เข้าจากเน็ต | Cloudflare Tunnel → web (`localhost:3000` หรือ `web:80` ใน Docker) |
+| เข้าจากเน็ต (API) | Cloudflare Tunnel → `api:3001` / `localhost:3001` |
+| หน้าเว็บ | Cloudflare Pages |
 | เขียนโค้ด | ใส่ Neon ใน `.env` + `bun run dev` |

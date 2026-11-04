@@ -74,7 +74,7 @@ jobs:
         env:
           API_BASE_URL: ${{ secrets.ANDROID_API_BASE_URL }}
         run: |
-          API_URL="${API_BASE_URL:-https://st-achievement.ctk-playground.cc/api/}"
+          API_URL="${API_BASE_URL:-https://st-achievement.ctk-playground.cc/}"
           [[ "$API_URL" == */ ]] || API_URL="${API_URL}/"
           echo "Using API_BASE_URL=$API_URL"
           chmod +x gradlew
@@ -102,7 +102,7 @@ jobs:
 
             - Version: `${{ steps.version.outputs.version }}` (versionCode ${{ steps.version.outputs.version_code }})
             - Install: download the `.apk`, open on the device, allow unknown sources if prompted
-            - API: set via repo secret `ANDROID_API_BASE_URL` (default `https://st-achievement.ctk-playground.cc/api/`)
+            - API: set via repo secret `ANDROID_API_BASE_URL` (default `https://st-achievement.ctk-playground.cc/`)
 
             Built by GitHub Actions from tag `${{ steps.version.outputs.tag }}`.
           files: ${{ steps.apk.outputs.path }}

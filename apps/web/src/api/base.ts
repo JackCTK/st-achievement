@@ -1,8 +1,8 @@
 /**
- * Empty `VITE_API_ORIGIN` → same-origin `/api/...` (Docker nginx / Vite proxy).
+ * Empty `VITE_API_ORIGIN` → same-origin `/api/...` (Vite dev proxy).
  * Set to API root without trailing slash, e.g.:
  * - `http://localhost:3001` (direct API)
- * - `https://st-achievement.ctk-playground.cc/api` (tunnel + nginx `/api` prefix)
+ * - `https://st-achievement.ctk-playground.cc` (Cloudflare Tunnel → api:3001)
  */
 function rawOrigin(): string {
   return String(import.meta.env.VITE_API_ORIGIN ?? "")
