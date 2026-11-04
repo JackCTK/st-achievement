@@ -11,6 +11,30 @@ import { pdfSplitRoutes } from "./routes/pdf-split";
 import { pushRoutes } from "./routes/push";
 import { watchlistRoutes } from "./routes/watchlist";
 
+/** Routes served at `/` (local/dev) and `/api` (Cloudflare Tunnel + Pages `VITE_API_ORIGIN=…/api`). */
+function apiRoutes() {
+  return new Elysia()
+    .get(
+      "/health",
+      () => ({ ok: true as const }),
+      {
+        detail: {
+          tags: ["Health"],
+          summary: "Health check",
+        },
+        response: t.Object({ ok: t.Boolean() }),
+      },
+    )
+    .use(authRoutes)
+    .use(gamesRoutes)
+    .use(dashboardRoutes)
+    .use(ebookLiveRoutes)
+    .use(ebookRoutes)
+    .use(watchlistRoutes)
+    .use(pdfSplitRoutes)
+    .use(pushRoutes);
+}
+
 export function createApp() {
   return new Elysia({
     serve: {
@@ -57,25 +81,8 @@ export function createApp() {
         },
       }),
     )
-    .get(
-      "/health",
-      () => ({ ok: true as const }),
-      {
-        detail: {
-          tags: ["Health"],
-          summary: "Health check",
-        },
-        response: t.Object({ ok: t.Boolean() }),
-      },
-    )
-    .use(authRoutes)
-    .use(gamesRoutes)
-    .use(dashboardRoutes)
-    .use(ebookLiveRoutes)
-    .use(ebookRoutes)
-    .use(watchlistRoutes)
-    .use(pdfSplitRoutes)
-    .use(pushRoutes);
+    .use(apiRoutes())
+    .group("/api", (app) => app.use(apiRoutes()));
 }
 
 export type App = ReturnType<typeof createApp>;
