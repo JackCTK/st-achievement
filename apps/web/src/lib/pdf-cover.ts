@@ -1,3 +1,4 @@
+import { apiUrl } from "../api/base";
 import { api } from "../api/client";
 import { loadPdfjs } from "./pdfjs";
 
@@ -12,7 +13,7 @@ export async function renderPdfCoverUrl(ebookId: number): Promise<string | null>
   let doc: Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]> | null = null;
   try {
     const task = pdfjs.getDocument({
-      url: `/api/ebooks/${ebookId}/file`,
+      url: apiUrl(`/ebooks/${ebookId}/file`),
       httpHeaders: api.ebookFileHeaders(),
       disableRange: false,
       disableStream: false,

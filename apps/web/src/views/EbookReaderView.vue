@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import { apiUrl } from "../api/base";
 import { api, type Ebook, type EbookImage } from "../api/client";
 import { getToken } from "../auth/token";
 import { connectEbookLive, type EbookLiveHandle } from "../lib/ebook-live";
@@ -425,7 +426,7 @@ async function renderPage(pageNum: number) {
 
 async function loadAlbumBlob(image: EbookImage) {
   if (albumBlobs.value[image.id]) return;
-  const res = await fetch(`/api/ebooks/${ebookId.value}/images/${image.id}/file`, {
+  const res = await fetch(apiUrl(`/ebooks/${ebookId.value}/images/${image.id}/file`), {
     headers: api.ebookFileHeaders(),
   });
   if (!res.ok) throw new Error("Failed to load image");
@@ -676,7 +677,7 @@ async function loadReader() {
     const pdfjs = await loadPdfjs();
     const cachePromise = readCachedPdfBlob(id);
     const networkTask = pdfjs.getDocument({
-      url: `/api/ebooks/${id}/file`,
+      url: apiUrl(`/ebooks/${id}/file`),
       httpHeaders: api.ebookFileHeaders(),
       disableRange: false,
       disableStream: false,

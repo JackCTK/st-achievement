@@ -1,3 +1,4 @@
+import { apiUrl } from "../api/base";
 import { getToken } from "../auth/token";
 
 const DB_NAME = "ebook-pdfs-idb-v1";
@@ -162,7 +163,7 @@ export async function fillCacheFromNetwork(id: number, fileSizeBytes: number): P
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   try {
-    const res = await fetch(`/api/ebooks/${id}/file`, { headers });
+    const res = await fetch(apiUrl(`/ebooks/${id}/file`), { headers });
     if (!res.ok) return;
     const blob = await res.blob();
     if (blob.size < 5) return;

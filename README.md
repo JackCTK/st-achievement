@@ -6,7 +6,8 @@ Monorepo สำหรับติดตาม Steam Achievement ส่วนต�
 - `apps/web` — Vue 3 + Vite + Tailwind
 - `apps/android` — Kotlin + Jetpack Compose (APK sideload)
 
-คู่มือ Android: **[apps/android/README.md](apps/android/README.md)**
+คู่มือ Android: **[apps/android/README.md](apps/android/README.md)**  
+Deploy web → Cloudflare Pages: **[apps/web/CLOUDFLARE_PAGES.md](apps/web/CLOUDFLARE_PAGES.md)**
 
 ## Prerequisites
 

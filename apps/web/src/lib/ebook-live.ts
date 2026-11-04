@@ -1,3 +1,4 @@
+import { apiUrl } from "../api/base";
 import { getToken } from "../auth/token";
 
 export type EbookLiveProgress = {
@@ -17,8 +18,9 @@ export type EbookLiveHandle = {
 };
 
 function liveUrl(ebookId: number, token: string): string {
-  const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${location.host}/api/ebooks/${ebookId}/live?token=${encodeURIComponent(token)}`;
+  const http = apiUrl(`/ebooks/${ebookId}/live`);
+  const ws = http.replace(/^http/i, "ws");
+  return `${ws}?token=${encodeURIComponent(token)}`;
 }
 
 export function connectEbookLive(options: {

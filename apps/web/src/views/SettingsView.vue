@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import { resolveApiAssetUrl } from "../api/base";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
@@ -34,6 +35,9 @@ const avatarBusy = ref(false);
 
 const hasCustomAvatar = computed(() =>
   Boolean(user.value?.avatarUrl?.includes("/auth/avatars/")),
+);
+const avatarSrc = computed(() =>
+  user.value?.avatarUrl ? resolveApiAssetUrl(user.value.avatarUrl) : "",
 );
 
 onMounted(async () => {
@@ -143,8 +147,8 @@ async function onRemoveAvatar() {
 
       <div class="mt-5 flex flex-wrap items-center gap-4">
         <Avatar
-          v-if="user?.avatarUrl"
-          :image="user.avatarUrl"
+          v-if="avatarSrc"
+          :image="avatarSrc"
           shape="circle"
           size="xlarge"
         />

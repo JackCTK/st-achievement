@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
+import { apiUrl } from "../api/base";
 import { api, type Ebook, type EbookFolder } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
@@ -115,7 +116,7 @@ async function loadAlbumCover(ebook: Ebook) {
     const { images } = await api.listEbookImages(ebook.id);
     const first = images[0];
     if (!first) return;
-    const res = await fetch(`/api/ebooks/${ebook.id}/images/${first.id}/file`, {
+    const res = await fetch(apiUrl(`/ebooks/${ebook.id}/images/${first.id}/file`), {
       headers: api.ebookFileHeaders(),
     });
     if (!res.ok) return;

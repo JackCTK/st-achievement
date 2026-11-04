@@ -1,6 +1,9 @@
 import { clearToken, getToken } from "../auth/token";
 import { removeCachedPdf } from "../lib/pdf-cache";
 import { discardLiveIfEbook } from "../lib/pdf-session";
+import { apiUrl } from "./base";
+
+export { apiUrl, resolveApiAssetUrl } from "./base";
 
 export class ApiError extends Error {
   status: number;
@@ -220,7 +223,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`/api${path}`, { ...init, headers });
+  const res = await fetch(apiUrl(path), { ...init, headers });
   if (res.status === 401) {
     clearToken();
   }
@@ -392,7 +395,7 @@ export const api = {
     const token = getToken();
     if (!token) throw new ApiError(401, "Unauthorized");
     const link = document.createElement("a");
-    link.href = `/api/ebooks/${ebook.id}/download?token=${encodeURIComponent(token)}`;
+    link.href = `${apiUrl(`/ebooks/${ebook.id}/download`)}?token=${encodeURIComponent(token)}`;
     link.rel = "noopener";
     document.body.appendChild(link);
     link.click();
@@ -541,8 +544,8 @@ export const api = {
   /** Cover JPEG for `<img src>` (token query — browsers cannot set Authorization on images). */
   ebookCoverUrl: (id: number) => {
     const token = getToken();
-    const qs = token ? `?token=${encodeURIComponent(token)}` : "";
-    return `/api/ebooks/${id}/cover${qs}`;
+    const base = apiUrl(`/ebooks/${id}/cover`);
+    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
   },
   getVapidPublicKey: () => request<{ publicKey: string }>("/push/vapid-public-key"),
   subscribePush: (subscription: {
@@ -702,7 +705,7 @@ export const api = {
     request<void>(`/pdf-split/jobs/${id}`, { method: "DELETE" }),
   pdfSplitDownloadUrl: (id: number) => {
     const token = getToken();
-    const qs = token ? `?token=${encodeURIComponent(token)}` : "";
-    return `/api/pdf-split/jobs/${id}/download${qs}`;
+    const base = apiUrl(`/pdf-split/jobs/${id}/download`);
+    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
   },
 };
