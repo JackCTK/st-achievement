@@ -32,7 +32,7 @@ Repo → **Settings → Secrets and variables → Actions**
 | Secret | `CLOUDFLARE_API_TOKEN` | token จากข้อ 1 |
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | `abc123...` |
 | Variable (optional) | `VITE_API_ORIGIN` | `https://st-achievement.ctk-playground.cc/api` |
-| Variable (optional) | `CLOUDFLARE_PAGES_PROJECT` | `st-achievement-web` |
+| Variable (optional) | `CLOUDFLARE_PAGES_PROJECT` | `st-achievement` |
 
 ถ้าไม่ตั้ง `VITE_API_ORIGIN` workflow ใช้ค่า default  
 `https://st-achievement.ctk-playground.cc/api`
@@ -42,7 +42,7 @@ Repo → **Settings → Secrets and variables → Actions**
 ถ้าเคย Connect repo ใน Cloudflare Pages แล้ว ให้ **Disconnect Git** / ปิด automatic builds ใน Pages  
 ไม่งั้นจะ deploy สองรอบ (CF + GitHub Actions)
 
-เก็บ project name ให้ตรงกับ `CLOUDFLARE_PAGES_PROJECT` (default `st-achievement-web`)
+เก็บ project name ให้ตรงกับ `CLOUDFLARE_PAGES_PROJECT` (default `st-achievement`)
 
 ### 4. ทดสอบ
 
@@ -86,7 +86,7 @@ bun run preview
 cd apps/web
 export VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc/api
 bun run build
-npx wrangler pages deploy dist --project-name=st-achievement-web
+npx wrangler pages deploy dist --project-name=st-achievement
 ```
 
 ## Checklist หลังขึ้น Pages
