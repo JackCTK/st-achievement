@@ -7,7 +7,7 @@ Monorepo สำหรับติดตาม Steam Achievement ส่วนต�
 - `apps/android` — Kotlin + Jetpack Compose (APK sideload)
 
 คู่มือ Android: **[apps/android/README.md](apps/android/README.md)**  
-Deploy web → Cloudflare Pages: **[apps/web/CLOUDFLARE_PAGES.md](apps/web/CLOUDFLARE_PAGES.md)**
+Deploy web → Cloudflare Pages (GitHub Actions auto): **[apps/web/CLOUDFLARE_PAGES.md](apps/web/CLOUDFLARE_PAGES.md)**
 
 ## Prerequisites
 

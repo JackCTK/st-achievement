@@ -2,61 +2,92 @@
 
 API + ebook storage ยังอยู่เครื่องบ้าน / Tunnel ตามเดิม — หน้าเว็บอย่างเดียวไป Pages
 
-## Prerequisites
+มี 2 ทาง: **GitHub Actions (แนะนำ)** หรือ Cloudflare Dashboard build
 
-- API เปิดอยู่และเข้าถึงได้จากอินเทอร์เน็ต เช่น  
-  `https://st-achievement.ctk-playground.cc` (nginx proxy `/api` → API)
-- Cloudflare account
+---
 
-## Build settings (Dashboard)
+## A) Auto deploy ด้วย GitHub Actions (แนะนำ)
+
+Workflow: [`.github/workflows/cloudflare-pages.yml`](../../.github/workflows/cloudflare-pages.yml)
+
+- Push ไฟล์ใน `apps/web/**` ขึ้น `main` → build + deploy อัตโนมัติ
+- หรือรันมือที่ **Actions → Deploy Web to Cloudflare Pages → Run workflow**
+
+### 1. สร้าง Cloudflare API Token
+
+1. [Cloudflare Dashboard](https://dash.cloudflare.com/) → My Profile → API Tokens → Create Token  
+2. ใช้ template **Edit Cloudflare Workers** หรือ Custom:
+   - Account → **Cloudflare Pages** → Edit  
+   - Account → **Account Settings** → Read (ถ้าต้องการ)
+3. คัดลอก token
+
+Account ID: หน้า Workers & Pages / Overview ด้านขวา
+
+### 2. GitHub repo secrets & variables
+
+Repo → **Settings → Secrets and variables → Actions**
+
+| Type | Name | ตัวอย่าง |
+|------|------|---------|
+| Secret | `CLOUDFLARE_API_TOKEN` | token จากข้อ 1 |
+| Secret | `CLOUDFLARE_ACCOUNT_ID` | `abc123...` |
+| Variable (optional) | `VITE_API_ORIGIN` | `https://st-achievement.ctk-playground.cc/api` |
+| Variable (optional) | `CLOUDFLARE_PAGES_PROJECT` | `st-achievement-web` |
+
+ถ้าไม่ตั้ง `VITE_API_ORIGIN` workflow ใช้ค่า default  
+`https://st-achievement.ctk-playground.cc/api`
+
+### 3. ปิด double deploy (สำคัญ)
+
+ถ้าเคย Connect repo ใน Cloudflare Pages แล้ว ให้ **Disconnect Git** / ปิด automatic builds ใน Pages  
+ไม่งั้นจะ deploy สองรอบ (CF + GitHub Actions)
+
+เก็บ project name ให้ตรงกับ `CLOUDFLARE_PAGES_PROJECT` (default `st-achievement-web`)
+
+### 4. ทดสอบ
+
+```bash
+git push origin main
+# หรือเปลี่ยนไฟล์ใน apps/web แล้ว push
+```
+
+ดูผลที่ GitHub Actions + Cloudflare Pages → Deployments
+
+---
+
+## B) Build ใน Cloudflare Dashboard (ทางเลือก)
 
 | Setting | Value |
 |---------|--------|
 | Framework preset | Vite |
 | Root directory | `apps/web` |
-| Build command | `npm run build` (หรือ `bun install && bun run build`) |
+| Build command | `npm run build` |
 | Build output directory | `dist` |
-| Node/Bun | Node 20+ หรือ Bun 1.x |
+| Env | `VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc/api` |
 
-`npm run build` = `vite build` (เหมาะ CI/Pages)  
-Typecheck ในเครื่อง: `bun run typecheck` / `bun run build:check`
+ไม่ต้องใช้ทางนี้ถ้าใช้ GitHub Actions แล้ว
 
-### Environment variable (Production)
-
-```text
-VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc/api
-```
-
-ใช้โดเมน Tunnel / โดเมนที่ชี้ไป nginx ของคุณ (ต้องมี path `/api` ถ้า reverse-proxy แบบ Docker ปัจจุบัน)
-
-ถ้าชี้ตรงพอร์ต API (ไม่มี `/api` prefix):
-
-```text
-VITE_API_ORIGIN=https://api.example.com
-```
+---
 
 ## Local test (จำลอง Pages)
 
 ```bash
 cd apps/web
-# ชี้ไป Tunnel หรือ API จริง
 echo 'VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc/api' > .env.production.local
 bun run build
 bun run preview
 ```
 
+เปิด `http://localhost:4173` — เรียก API คนละ origin (API ตั้ง CORS `origin: true` อยู่แล้ว)
 
-เปิด `http://localhost:4173` — เรียก API คนละ origin (ต้อง CORS ซึ่ง API ตั้ง `origin: true` อยู่แล้ว)
-
-## Deploy ด้วย Wrangler (ทางเลือก)
+## Deploy ด้วย Wrangler จากเครื่อง
 
 ```bash
 cd apps/web
+export VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc/api
 bun run build
 npx wrangler pages deploy dist --project-name=st-achievement-web
 ```
-
-ตั้ง `VITE_API_ORIGIN` ก่อน `bun run build` เพราะ Vite bake ค่าตอน build
 
 ## Checklist หลังขึ้น Pages
 
