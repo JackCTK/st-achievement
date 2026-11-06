@@ -32,5 +32,6 @@ watch(
 </script>
 
 <template>
+  <Toast position="top-center" />
   <RouterView />
 </template>

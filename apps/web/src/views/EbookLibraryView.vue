@@ -6,8 +6,10 @@ import { apiUrl } from "../api/base";
 import { api, type Ebook, type EbookFolder } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
+import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { formatCompletion, formatLastPlayed } from "../lib/format";
+import { errorMessage, runOptimistic } from "../lib/optimistic";
 import { listCachedPdfIds, removeCachedPdfs } from "../lib/pdf-cache";
 import { discardLiveIfEbook } from "../lib/pdf-session";
 import { useUploadsStore } from "../stores/uploads";
@@ -16,6 +18,7 @@ type FolderFilter = "all" | "unfiled" | number;
 
 const router = useRouter();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
+const { showError } = useAppToast();
 
 const ebooks = ref<Ebook[]>([]);
 const folders = ref<EbookFolder[]>([]);
@@ -262,28 +265,78 @@ async function confirmDeleteFolder() {
 
 async function moveEbook(ebook: Ebook, folderId: number | null) {
   if (ebook.folderId === folderId) return;
+  if (busyId.value === ebook.id) return;
+  const snapshot = {
+    ebooks: ebooks.value.slice(),
+    folders: folders.value.slice(),
+    unfiledCount: unfiledCount.value,
+  };
+  const leavingCurrentFilter =
+    folderFilter.value === "unfiled"
+      ? folderId !== null
+      : typeof folderFilter.value === "number"
+        ? folderId !== folderFilter.value
+        : false;
   busyId.value = ebook.id;
-  error.value = null;
   try {
-    await api.moveEbook(ebook.id, folderId);
-    await Promise.all([loadEbooks(), loadFolders()]);
+    await runOptimistic({
+      apply: () => {
+        const optimistic = { ...ebook, folderId };
+        if (leavingCurrentFilter) {
+          ebooks.value = ebooks.value.filter((item) => item.id !== ebook.id);
+        } else {
+          ebooks.value = ebooks.value.map((item) => (item.id === ebook.id ? optimistic : item));
+        }
+        folders.value = folders.value.map((folder) => {
+          let ebookCount = folder.ebookCount;
+          if (ebook.folderId === folder.id) ebookCount = Math.max(0, ebookCount - 1);
+          if (folderId === folder.id) ebookCount += 1;
+          return ebookCount === folder.ebookCount ? folder : { ...folder, ebookCount };
+        });
+        if (ebook.folderId === null && folderId !== null) {
+          unfiledCount.value = Math.max(0, unfiledCount.value - 1);
+        } else if (ebook.folderId !== null && folderId === null) {
+          unfiledCount.value += 1;
+        }
+      },
+      rollback: () => {
+        ebooks.value = snapshot.ebooks;
+        folders.value = snapshot.folders;
+        unfiledCount.value = snapshot.unfiledCount;
+      },
+      request: () => api.moveEbook(ebook.id, folderId),
+    });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to move book";
+    showError(errorMessage(err, "Failed to move book"));
   } finally {
-    busyId.value = null;
+    if (busyId.value === ebook.id) busyId.value = null;
   }
 }
 
 async function toggleRead(ebook: Ebook) {
+  if (busyId.value === ebook.id) return;
+  const nextRead = !ebook.isRead;
+  const snapshot = ebooks.value.slice();
   busyId.value = ebook.id;
-  error.value = null;
   try {
-    const { ebook: updated } = await api.markEbookRead(ebook.id, !ebook.isRead);
-    ebooks.value = ebooks.value.map((item) => (item.id === updated.id ? updated : item));
+    await runOptimistic({
+      apply: () => {
+        ebooks.value = ebooks.value.map((item) =>
+          item.id === ebook.id ? { ...item, isRead: nextRead } : item,
+        );
+      },
+      rollback: () => {
+        ebooks.value = snapshot;
+      },
+      request: () => api.markEbookRead(ebook.id, nextRead),
+      onSuccess: ({ ebook: updated }) => {
+        ebooks.value = ebooks.value.map((item) => (item.id === updated.id ? updated : item));
+      },
+    });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to update read status";
+    showError(errorMessage(err, "Failed to update read status"));
   } finally {
-    busyId.value = null;
+    if (busyId.value === ebook.id) busyId.value = null;
   }
 }
 
@@ -297,17 +350,32 @@ async function confirmRenameEbook() {
   const target = renameEbookTarget.value;
   const title = renameEbookTitle.value.trim();
   if (!target || !title) return;
+  const snapshot = ebooks.value.slice();
   busyId.value = target.id;
-  error.value = null;
+  renameEbookOpen.value = false;
+  renameEbookTarget.value = null;
   try {
-    await api.updateEbook(target.id, { title });
-    renameEbookOpen.value = false;
-    renameEbookTarget.value = null;
-    await loadEbooks();
+    await runOptimistic({
+      apply: () => {
+        ebooks.value = ebooks.value.map((item) =>
+          item.id === target.id ? { ...item, title } : item,
+        );
+      },
+      rollback: () => {
+        ebooks.value = snapshot;
+        renameEbookTarget.value = target;
+        renameEbookTitle.value = title;
+        renameEbookOpen.value = true;
+      },
+      request: () => api.updateEbook(target.id, { title }),
+      onSuccess: ({ ebook: updated }) => {
+        ebooks.value = ebooks.value.map((item) => (item.id === updated.id ? updated : item));
+      },
+    });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to rename book";
+    showError(errorMessage(err, "Failed to rename book"));
   } finally {
-    busyId.value = null;
+    if (busyId.value === target.id) busyId.value = null;
   }
 }
 
@@ -315,16 +383,32 @@ async function moveFolder(folder: EbookFolder, direction: -1 | 1) {
   const index = folders.value.findIndex((item) => item.id === folder.id);
   const swapWith = folders.value[index + direction];
   if (index < 0 || !swapWith) return;
+  const snapshot = folders.value.slice();
   folderBusy.value = true;
-  error.value = null;
   try {
-    await Promise.all([
-      api.updateEbookFolder(folder.id, { sortOrder: swapWith.sortOrder }),
-      api.updateEbookFolder(swapWith.id, { sortOrder: folder.sortOrder }),
-    ]);
-    await loadFolders();
+    await runOptimistic({
+      apply: () => {
+        const next = snapshot.map((item) => ({ ...item }));
+        const a = next[index]!;
+        const b = next[index + direction]!;
+        const tmp = a.sortOrder;
+        a.sortOrder = b.sortOrder;
+        b.sortOrder = tmp;
+        folders.value = next.sort(
+          (left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name),
+        );
+      },
+      rollback: () => {
+        folders.value = snapshot;
+      },
+      request: () =>
+        Promise.all([
+          api.updateEbookFolder(folder.id, { sortOrder: swapWith.sortOrder }),
+          api.updateEbookFolder(swapWith.id, { sortOrder: folder.sortOrder }),
+        ]),
+    });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to reorder folder";
+    showError(errorMessage(err, "Failed to reorder folder"));
   } finally {
     folderBusy.value = false;
   }
@@ -360,16 +444,45 @@ function openReader(ebook: Ebook) {
 async function confirmDelete() {
   const target = deleteTarget.value;
   if (!target) return;
+  const snapshot = {
+    ebooks: ebooks.value.slice(),
+    folders: folders.value.slice(),
+    totalCount: totalCount.value,
+    unfiledCount: unfiledCount.value,
+  };
   busyId.value = target.id;
-  error.value = null;
+  deleteTarget.value = null;
   try {
-    await api.deleteEbook(target.id);
-    deleteTarget.value = null;
-    await Promise.all([loadEbooks(), loadFolders(), refreshCacheCount()]);
+    await runOptimistic({
+      apply: () => {
+        ebooks.value = ebooks.value.filter((item) => item.id !== target.id);
+        totalCount.value = Math.max(0, totalCount.value - 1);
+        if (target.folderId === null) {
+          unfiledCount.value = Math.max(0, unfiledCount.value - 1);
+        } else {
+          folders.value = folders.value.map((folder) =>
+            folder.id === target.folderId
+              ? { ...folder, ebookCount: Math.max(0, folder.ebookCount - 1) }
+              : folder,
+          );
+        }
+      },
+      rollback: () => {
+        ebooks.value = snapshot.ebooks;
+        folders.value = snapshot.folders;
+        totalCount.value = snapshot.totalCount;
+        unfiledCount.value = snapshot.unfiledCount;
+        deleteTarget.value = target;
+      },
+      request: () => api.deleteEbook(target.id),
+      onSuccess: async () => {
+        await refreshCacheCount();
+      },
+    });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to delete ebook";
+    showError(errorMessage(err, "Failed to delete ebook"));
   } finally {
-    busyId.value = null;
+    if (busyId.value === target.id) busyId.value = null;
   }
 }
 

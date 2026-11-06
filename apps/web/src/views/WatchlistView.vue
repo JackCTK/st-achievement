@@ -10,13 +10,16 @@ import {
 } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
+import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
+import { errorMessage, runOptimistic } from "../lib/optimistic";
 
 type WatchedFilter = "all" | "unwatched" | "watched";
 type MediaFilter = "all" | WatchlistMediaType;
 
 const router = useRouter();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
+const { showError } = useAppToast();
 
 const items = ref<WatchlistItem[]>([]);
 const totalCount = ref(0);
@@ -152,35 +155,107 @@ async function loadList(opts: { refreshMissing?: boolean } = {}) {
   }
 }
 
+function matchesWatchedFilter(isWatched: boolean): boolean {
+  if (watchedFilter.value === "all") return true;
+  if (watchedFilter.value === "watched") return isWatched;
+  return !isWatched;
+}
+
 async function toggleWatched(item: WatchlistItem) {
+  if (busyId.value === item.id) return;
+  const nextWatched = !item.isWatched;
+  const snapshot = {
+    items: items.value.slice(),
+    watchedCount: watchedCount.value,
+    unwatchedCount: unwatchedCount.value,
+  };
   busyId.value = item.id;
-  error.value = null;
   try {
-    const { item: updated } = await api.updateWatchlistItem(item.id, {
-      isWatched: !item.isWatched,
+    await runOptimistic({
+      apply: () => {
+        const optimistic: WatchlistItem = {
+          ...item,
+          isWatched: nextWatched,
+          watchedAt: nextWatched ? new Date().toISOString() : null,
+        };
+        if (matchesWatchedFilter(nextWatched)) {
+          items.value = items.value.map((row) => (row.id === item.id ? optimistic : row));
+        } else {
+          items.value = items.value.filter((row) => row.id !== item.id);
+        }
+        if (nextWatched) {
+          watchedCount.value += 1;
+          unwatchedCount.value = Math.max(0, unwatchedCount.value - 1);
+        } else {
+          unwatchedCount.value += 1;
+          watchedCount.value = Math.max(0, watchedCount.value - 1);
+        }
+      },
+      rollback: () => {
+        items.value = snapshot.items;
+        watchedCount.value = snapshot.watchedCount;
+        unwatchedCount.value = snapshot.unwatchedCount;
+      },
+      request: () => api.updateWatchlistItem(item.id, { isWatched: nextWatched }),
+      onSuccess: ({ item: updated }) => {
+        if (!matchesWatchedFilter(updated.isWatched)) {
+          items.value = items.value.filter((row) => row.id !== updated.id);
+          return;
+        }
+        items.value = items.value.map((row) => (row.id === updated.id ? updated : row));
+      },
     });
-    items.value = items.value.map((row) => (row.id === updated.id ? updated : row));
-    await loadList();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : "Failed to update";
+    showError(errorMessage(e, "Failed to update watched status"));
   } finally {
-    busyId.value = null;
+    if (busyId.value === item.id) busyId.value = null;
   }
 }
 
 async function confirmDelete() {
   const target = deleteTarget.value;
   if (!target) return;
+  const snapshot = {
+    items: items.value.slice(),
+    totalCount: totalCount.value,
+    watchedCount: watchedCount.value,
+    unwatchedCount: unwatchedCount.value,
+    movieCount: movieCount.value,
+    tvCount: tvCount.value,
+    animeCount: animeCount.value,
+  };
   busyId.value = target.id;
-  error.value = null;
+  deleteTarget.value = null;
   try {
-    await api.deleteWatchlistItem(target.id);
-    deleteTarget.value = null;
-    await loadList();
+    await runOptimistic({
+      apply: () => {
+        items.value = items.value.filter((row) => row.id !== target.id);
+        totalCount.value = Math.max(0, totalCount.value - 1);
+        if (target.isWatched) {
+          watchedCount.value = Math.max(0, watchedCount.value - 1);
+        } else {
+          unwatchedCount.value = Math.max(0, unwatchedCount.value - 1);
+        }
+        if (target.mediaType === "movie") movieCount.value = Math.max(0, movieCount.value - 1);
+        if (target.mediaType === "tv") tvCount.value = Math.max(0, tvCount.value - 1);
+        if (target.mediaType === "anime") animeCount.value = Math.max(0, animeCount.value - 1);
+      },
+      rollback: () => {
+        items.value = snapshot.items;
+        totalCount.value = snapshot.totalCount;
+        watchedCount.value = snapshot.watchedCount;
+        unwatchedCount.value = snapshot.unwatchedCount;
+        movieCount.value = snapshot.movieCount;
+        tvCount.value = snapshot.tvCount;
+        animeCount.value = snapshot.animeCount;
+        deleteTarget.value = target;
+      },
+      request: () => api.deleteWatchlistItem(target.id),
+    });
   } catch (e) {
-    error.value = e instanceof Error ? e.message : "Failed to delete";
+    showError(errorMessage(e, "Failed to delete"));
   } finally {
-    busyId.value = null;
+    if (busyId.value === target.id) busyId.value = null;
   }
 }
 
@@ -411,7 +486,6 @@ onMounted(async () => {
               size="small"
               :label="watchedLabel(item)"
               :icon="watchedIcon(item)"
-              :loading="busyId === item.id"
               :disabled="busyId === item.id"
               @click="toggleWatched(item)"
             />

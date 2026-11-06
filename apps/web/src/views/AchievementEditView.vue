@@ -6,7 +6,9 @@ import type { AchievementItem, TrackedGame } from "../api/client";
 import { MAX_ACHIEVEMENT_ICON_BYTES } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
+import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
+import { errorMessage } from "../lib/optimistic";
 import { useGamesStore } from "../stores/games";
 
 type Draft = { displayName: string; description: string; iconUrl: string };
@@ -14,6 +16,7 @@ type Draft = { displayName: string; description: string; iconUrl: string };
 const route = useRoute();
 const router = useRouter();
 const { bootstrap, isAuthenticated } = useAuth();
+const { showError } = useAppToast();
 const gamesStore = useGamesStore();
 const { gamesById } = storeToRefs(gamesStore);
 
@@ -85,7 +88,9 @@ async function withSaving(item: AchievementItem, work: () => Promise<void>) {
   try {
     await work();
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to save achievement";
+    const message = errorMessage(err, "Failed to save achievement");
+    error.value = message;
+    showError(message);
   } finally {
     const { [item.apiName]: _done, ...rest } = saving.value;
     saving.value = rest;

@@ -15,6 +15,8 @@ import Menu from "primevue/menu";
 import Avatar from "primevue/avatar";
 import InputNumber from "primevue/inputnumber";
 import Textarea from "primevue/textarea";
+import Toast from "primevue/toast";
+import ToastService from "primevue/toastservice";
 import "primeicons/primeicons.css";
 
 const AppPreset = definePreset(Aura, {
@@ -46,6 +48,7 @@ export function setupPrimeVue(app: App) {
       },
     },
   });
+  app.use(ToastService);
 
   app.component("Button", Button);
   app.component("InputText", InputText);
@@ -60,4 +63,5 @@ export function setupPrimeVue(app: App) {
   app.component("Avatar", Avatar);
   app.component("InputNumber", InputNumber);
   app.component("Textarea", Textarea);
+  app.component("Toast", Toast);
 }
