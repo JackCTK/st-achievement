@@ -26,6 +26,13 @@ type TmdbMovieResult = {
   vote_count?: number;
 };
 
+type TmdbTvSeason = {
+  season_number?: number;
+  name?: string;
+  episode_count?: number;
+  air_date?: string | null;
+};
+
 type TmdbTvResult = {
   id: number;
   name?: string;
@@ -38,8 +45,17 @@ type TmdbTvResult = {
   vote_count?: number;
   /** Present on detail; usually absent from search results. */
   number_of_episodes?: number;
+  number_of_seasons?: number;
   /** Present on detail: Returning Series | Ended | Canceled | … */
   status?: string;
+  seasons?: TmdbTvSeason[];
+};
+
+export type TmdbTvSeasonMeta = {
+  seasonNumber: number;
+  name: string;
+  episodeCount: number | null;
+  airDate: string;
 };
 
 type TmdbPaged<T> = {
@@ -143,6 +159,34 @@ export async function fetchTmdbTv(id: string): Promise<WatchlistSearchResult> {
     language: "en-US",
   });
   return mapTv(data);
+}
+
+/** Regular seasons only (excludes TMDB season 0 specials). */
+export function mapTmdbTvSeasons(row: {
+  seasons?: TmdbTvSeason[];
+}): TmdbTvSeasonMeta[] {
+  return (row.seasons ?? [])
+    .map((season) => {
+      const seasonNumber = Number(season.season_number);
+      if (!Number.isFinite(seasonNumber) || seasonNumber < 1) return null;
+      return {
+        seasonNumber: Math.floor(seasonNumber),
+        name: season.name?.trim() || `Season ${Math.floor(seasonNumber)}`,
+        episodeCount: normalizeEpisodeCount(season.episode_count),
+        airDate: typeof season.air_date === "string" ? season.air_date : "",
+      } satisfies TmdbTvSeasonMeta;
+    })
+    .filter((row): row is TmdbTvSeasonMeta => row !== null)
+    .sort((a, b) => a.seasonNumber - b.seasonNumber);
+}
+
+export async function fetchTmdbTvWithSeasons(
+  id: string,
+): Promise<{ meta: WatchlistSearchResult; seasons: TmdbTvSeasonMeta[] }> {
+  const data = await tmdbGet<TmdbTvResult>(`/tv/${encodeURIComponent(id)}`, {
+    language: "en-US",
+  });
+  return { meta: mapTv(data), seasons: mapTmdbTvSeasons(data) };
 }
 
 type TmdbProvider = {

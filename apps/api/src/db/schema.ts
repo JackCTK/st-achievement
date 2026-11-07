@@ -246,6 +246,27 @@ export const watchlistItems = pgTable(
   ],
 );
 
+/** Per-season watched progress for TMDB TV (independent from parent isWatched). */
+export const watchlistSeasonProgress = pgTable(
+  "watchlist_season_progress",
+  {
+    id: serial("id").primaryKey(),
+    watchlistItemId: integer("watchlist_item_id")
+      .notNull()
+      .references(() => watchlistItems.id, { onDelete: "cascade" }),
+    seasonNumber: integer("season_number").notNull(),
+    name: text("name").notNull().default(""),
+    episodeCount: integer("episode_count"),
+    airDate: text("air_date").notNull().default(""),
+    isWatched: boolean("is_watched").notNull().default(false),
+    watchedAt: timestamp("watched_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("watchlist_season_item_number_unique").on(table.watchlistItemId, table.seasonNumber),
+    index("watchlist_season_item_idx").on(table.watchlistItemId),
+  ],
+);
+
 export const pdfSplitJobs = pgTable(
   "pdf_split_jobs",
   {
@@ -284,4 +305,5 @@ export type Ebook = typeof ebooks.$inferSelect;
 export type EbookImage = typeof ebookImages.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type WatchlistItem = typeof watchlistItems.$inferSelect;
+export type WatchlistSeasonProgress = typeof watchlistSeasonProgress.$inferSelect;
 export type PdfSplitJob = typeof pdfSplitJobs.$inferSelect;

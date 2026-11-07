@@ -169,6 +169,7 @@ describe("toWatchlistDto", () => {
     expect(dto.ratingCount).toBe(12000);
     expect(dto.episodeCount).toBeNull();
     expect(dto.airingStatus).toBeNull();
+    expect(dto.seasons).toEqual([]);
     expect(dto.providers[0]?.name).toBe("Netflix");
     expect(dto.providersRegion).toBe("TH");
   });

@@ -36,6 +36,8 @@ const sort = ref<"recent" | "title">("recent");
 const loading = ref(true);
 const error = ref<string | null>(null);
 const busyId = ref<number | null>(null);
+const busySeasonKey = ref<string | null>(null);
+const expandedSeasons = ref<Record<number, boolean>>({});
 
 const searchOpen = ref(false);
 const searchQ = ref("");
@@ -159,6 +161,74 @@ function matchesWatchedFilter(isWatched: boolean): boolean {
   if (watchedFilter.value === "all") return true;
   if (watchedFilter.value === "watched") return isWatched;
   return !isWatched;
+}
+
+function hasSeasons(item: WatchlistItem): boolean {
+  return item.mediaType === "tv" && (item.seasons?.length ?? 0) > 0;
+}
+
+function seasonProgressLabel(item: WatchlistItem): string | null {
+  if (!hasSeasons(item)) return null;
+  const total = item.seasons.length;
+  const done = item.seasons.filter((season) => season.isWatched).length;
+  return `${done}/${total} seasons`;
+}
+
+function isSeasonsOpen(item: WatchlistItem): boolean {
+  return Boolean(expandedSeasons.value[item.id]);
+}
+
+function toggleSeasonsOpen(item: WatchlistItem) {
+  expandedSeasons.value = {
+    ...expandedSeasons.value,
+    [item.id]: !expandedSeasons.value[item.id],
+  };
+}
+
+function seasonKey(itemId: number, seasonNumber: number): string {
+  return `${itemId}:${seasonNumber}`;
+}
+
+async function toggleSeasonWatched(item: WatchlistItem, seasonNumber: number) {
+  const key = seasonKey(item.id, seasonNumber);
+  if (busySeasonKey.value === key) return;
+  const season = item.seasons.find((row) => row.seasonNumber === seasonNumber);
+  if (!season) return;
+  const nextWatched = !season.isWatched;
+  const snapshot = items.value.slice();
+  busySeasonKey.value = key;
+  try {
+    await runOptimistic({
+      apply: () => {
+        items.value = items.value.map((row) => {
+          if (row.id !== item.id) return row;
+          return {
+            ...row,
+            seasons: row.seasons.map((entry) =>
+              entry.seasonNumber === seasonNumber
+                ? {
+                    ...entry,
+                    isWatched: nextWatched,
+                    watchedAt: nextWatched ? new Date().toISOString() : null,
+                  }
+                : entry,
+            ),
+          };
+        });
+      },
+      rollback: () => {
+        items.value = snapshot;
+      },
+      request: () => api.updateWatchlistSeason(item.id, seasonNumber, nextWatched),
+      onSuccess: ({ item: updated }) => {
+        items.value = items.value.map((row) => (row.id === updated.id ? updated : row));
+      },
+    });
+  } catch (e) {
+    showError(errorMessage(e, "Failed to update season"));
+  } finally {
+    if (busySeasonKey.value === key) busySeasonKey.value = null;
+  }
 }
 
 async function toggleWatched(item: WatchlistItem) {
@@ -437,6 +507,9 @@ onMounted(async () => {
                 <template v-if="formatEpisodes(item.mediaType, item.episodeCount)">
                   · {{ formatEpisodes(item.mediaType, item.episodeCount) }}
                 </template>
+                <template v-if="seasonProgressLabel(item)">
+                  · {{ seasonProgressLabel(item) }}
+                </template>
                 <template v-if="formatAiringStatus(item.mediaType, item.airingStatus)">
                   · {{ formatAiringStatus(item.mediaType, item.airingStatus) }}
                 </template>
@@ -490,6 +563,16 @@ onMounted(async () => {
               @click="toggleWatched(item)"
             />
             <Button
+              v-if="hasSeasons(item)"
+              type="button"
+              size="small"
+              severity="secondary"
+              outlined
+              :label="isSeasonsOpen(item) ? 'Hide seasons' : 'Seasons'"
+              :icon="isSeasonsOpen(item) ? 'pi pi-chevron-up' : 'pi pi-list'"
+              @click="toggleSeasonsOpen(item)"
+            />
+            <Button
               type="button"
               size="small"
               severity="danger"
@@ -500,6 +583,38 @@ onMounted(async () => {
               @click="deleteTarget = item"
             />
           </div>
+          <ul
+            v-if="hasSeasons(item) && isSeasonsOpen(item)"
+            class="mt-3 space-y-1.5 rounded-xl border border-[color:var(--color-line)] bg-black/20 p-2"
+          >
+            <li
+              v-for="season in item.seasons"
+              :key="`${item.id}-${season.seasonNumber}`"
+              class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5"
+            >
+              <div class="min-w-0">
+                <p class="truncate text-xs font-medium text-[color:var(--color-foam)]">
+                  {{ season.name || `Season ${season.seasonNumber}` }}
+                </p>
+                <p class="text-[10px] text-[color:var(--color-mist)]">
+                  <template v-if="season.episodeCount">{{ season.episodeCount }} eps</template>
+                  <template v-if="season.airDate">
+                    <template v-if="season.episodeCount"> · </template>{{ season.airDate.slice(0, 4) }}
+                  </template>
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="small"
+                :severity="season.isWatched ? 'secondary' : undefined"
+                :outlined="season.isWatched"
+                :label="season.isWatched ? 'Watched' : 'Watch'"
+                :icon="season.isWatched ? 'pi pi-check' : 'pi pi-eye'"
+                :disabled="busySeasonKey === seasonKey(item.id, season.seasonNumber)"
+                @click="toggleSeasonWatched(item, season.seasonNumber)"
+              />
+            </li>
+          </ul>
         </div>
       </li>
     </ul>

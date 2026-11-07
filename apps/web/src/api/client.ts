@@ -147,6 +147,15 @@ export type WatchlistAiringStatus =
   | "cancelled"
   | "hiatus";
 
+export type WatchlistSeason = {
+  seasonNumber: number;
+  name: string;
+  episodeCount: number | null;
+  airDate: string;
+  isWatched: boolean;
+  watchedAt: string | null;
+};
+
 export type WatchlistProvider = {
   id: number;
   name: string;
@@ -175,6 +184,7 @@ export type WatchlistItem = {
   isWatched: boolean;
   watchedAt: string | null;
   notes: string;
+  seasons: WatchlistSeason[];
   createdAt: string;
   updatedAt: string;
 };
@@ -613,6 +623,14 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+  updateWatchlistSeason: (id: number, seasonNumber: number, isWatched: boolean) =>
+    request<{ season: WatchlistSeason; item: WatchlistItem }>(
+      `/watchlist/${id}/seasons/${seasonNumber}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ isWatched }),
+      },
+    ),
   refreshWatchlistMeta: (onlyMissing = true) =>
     request<{ updated: number; total: number }>("/watchlist/refresh-meta", {
       method: "POST",

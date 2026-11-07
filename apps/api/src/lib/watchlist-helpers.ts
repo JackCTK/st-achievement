@@ -199,30 +199,42 @@ export function prioritizeProviders(
     .slice(0, limit);
 }
 
-export function toWatchlistDto(row: {
-  id: number;
-  userId: number;
-  mediaType: string;
-  externalSource: string;
-  externalId: string;
-  title: string;
-  originalTitle: string;
-  posterUrl: string;
-  backdropUrl: string;
-  year: number | null;
-  episodeCount?: number | null;
-  airingStatus?: string | null;
-  overview: string;
-  rating?: string | number | null;
-  ratingCount?: number | null;
-  providersJson?: string | null;
-  providersRegion?: string | null;
+export type WatchlistSeasonDto = {
+  seasonNumber: number;
+  name: string;
+  episodeCount: number | null;
+  airDate: string;
   isWatched: boolean;
-  watchedAt: Date | null;
-  notes: string;
-  createdAt: Date;
-  updatedAt: Date;
-}) {
+  watchedAt: string | null;
+};
+
+export function toWatchlistDto(
+  row: {
+    id: number;
+    userId: number;
+    mediaType: string;
+    externalSource: string;
+    externalId: string;
+    title: string;
+    originalTitle: string;
+    posterUrl: string;
+    backdropUrl: string;
+    year: number | null;
+    episodeCount?: number | null;
+    airingStatus?: string | null;
+    overview: string;
+    rating?: string | number | null;
+    ratingCount?: number | null;
+    providersJson?: string | null;
+    providersRegion?: string | null;
+    isWatched: boolean;
+    watchedAt: Date | null;
+    notes: string;
+    createdAt: Date;
+    updatedAt: Date;
+  },
+  seasons: WatchlistSeasonDto[] = [],
+) {
   const ratingRaw =
     row.rating === null || row.rating === undefined || row.rating === ""
       ? null
@@ -252,6 +264,7 @@ export function toWatchlistDto(row: {
     isWatched: Boolean(row.isWatched),
     watchedAt: row.watchedAt?.toISOString() ?? null,
     notes: row.notes,
+    seasons,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

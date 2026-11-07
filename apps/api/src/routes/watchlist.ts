@@ -26,6 +26,13 @@ import {
   searchTmdbMovies,
   searchTmdbTv,
 } from "../services/tmdb";
+import {
+  countSeasonsForItem,
+  listSeasonsForItem,
+  listSeasonsForItems,
+  setSeasonWatched,
+  syncSeasonsFromTmdb,
+} from "../services/watchlist-seasons";
 
 const providerDto = t.Object({
   id: t.Number(),
@@ -48,6 +55,15 @@ const airingStatusDto = t.Union([
   t.Literal("hiatus"),
   t.Null(),
 ]);
+
+const seasonDto = t.Object({
+  seasonNumber: t.Number(),
+  name: t.String(),
+  episodeCount: t.Union([t.Number(), t.Null()]),
+  airDate: t.String(),
+  isWatched: t.Boolean(),
+  watchedAt: t.Union([t.String(), t.Null()]),
+});
 
 const itemDto = t.Object({
   id: t.Number(),
@@ -74,6 +90,7 @@ const itemDto = t.Object({
   isWatched: t.Boolean(),
   watchedAt: t.Union([t.String(), t.Null()]),
   notes: t.String(),
+  seasons: t.Array(seasonDto),
   createdAt: t.String(),
   updatedAt: t.String(),
 });
@@ -172,6 +189,10 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       set.status = 400;
       return { error: "Invalid media type" };
     }
+    if (error instanceof Error && error.message === "SEASON_UNSUPPORTED") {
+      set.status = 400;
+      return { error: "Season progress is only available for TMDB TV titles" };
+    }
   })
   .get(
     "/",
@@ -215,8 +236,9 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         .from(watchlistItems)
         .where(eq(watchlistItems.userId, current.id));
 
+      const seasonMap = await listSeasonsForItems(sorted.map((row) => row.id));
       return {
-        items: sorted.map(toWatchlistDto),
+        items: sorted.map((row) => toWatchlistDto(row, seasonMap.get(row.id) ?? [])),
         totalCount: Number(counts?.totalCount) || 0,
         watchedCount: Number(counts?.watchedCount) || 0,
         unwatchedCount: Number(counts?.unwatchedCount) || 0,
@@ -397,8 +419,17 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         })
         .returning();
 
+      let seasons: Awaited<ReturnType<typeof listSeasonsForItem>> = [];
+      if (mediaType === "tv" && externalSource === "tmdb") {
+        try {
+          seasons = await syncSeasonsFromTmdb(row.id, externalId);
+        } catch {
+          seasons = [];
+        }
+      }
+
       set.status = 201;
-      return { item: toWatchlistDto(row) };
+      return { item: toWatchlistDto(row, seasons) };
     },
     {
       detail: {
@@ -441,6 +472,15 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         .from(watchlistItems)
         .where(eq(watchlistItems.userId, current.id));
 
+      const seasonCounts = new Map<number, number>();
+      await Promise.all(
+        rows
+          .filter((row) => row.mediaType === "tv" && row.externalSource === "tmdb")
+          .map(async (row) => {
+            seasonCounts.set(row.id, await countSeasonsForItem(row.id));
+          }),
+      );
+
       const targets = rows.filter((row) => {
         if (row.externalSource === "manual") return false;
         if (!onlyMissing) return true;
@@ -451,7 +491,17 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
           isSeries && (row.episodeCount === null || row.episodeCount === undefined);
         const missingAiringStatus =
           isSeries && (row.airingStatus === null || row.airingStatus === undefined || row.airingStatus === "");
-        return missingRating || missingProviders || missingEpisodes || missingAiringStatus;
+        const missingSeasons =
+          row.mediaType === "tv" &&
+          row.externalSource === "tmdb" &&
+          (seasonCounts.get(row.id) ?? 0) === 0;
+        return (
+          missingRating ||
+          missingProviders ||
+          missingEpisodes ||
+          missingAiringStatus ||
+          missingSeasons
+        );
       });
 
       let updated = 0;
@@ -488,6 +538,9 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
               updatedAt: new Date(),
             })
             .where(eq(watchlistItems.id, row.id));
+          if (row.mediaType === "tv" && row.externalSource === "tmdb") {
+            await syncSeasonsFromTmdb(row.id, row.externalId).catch(() => undefined);
+          }
           updated += 1;
         } catch {
           // Skip failed refreshes; keep existing snapshot.
@@ -560,7 +613,8 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         .where(eq(watchlistItems.id, existing.id))
         .returning();
 
-      return { item: toWatchlistDto(row) };
+      const seasons = await listSeasonsForItem(row.id);
+      return { item: toWatchlistDto(row, seasons) };
     },
     {
       detail: {
@@ -580,6 +634,70 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       }),
       response: {
         200: t.Object({ item: itemDto }),
+      },
+    },
+  )
+  .patch(
+    "/:id/seasons/:seasonNumber",
+    async ({ user, params, body }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      const seasonNumber = Number(params.seasonNumber);
+      if (!Number.isFinite(id) || id <= 0 || !Number.isFinite(seasonNumber) || seasonNumber < 1) {
+        throw new Error("NOT_FOUND");
+      }
+
+      const [existing] = await db
+        .select()
+        .from(watchlistItems)
+        .where(and(eq(watchlistItems.id, id), eq(watchlistItems.userId, current.id)))
+        .limit(1);
+      if (!existing) throw new Error("NOT_FOUND");
+      if (existing.mediaType !== "tv" || existing.externalSource !== "tmdb") {
+        throw new Error("SEASON_UNSUPPORTED");
+      }
+
+      let season = await setSeasonWatched({
+        userId: current.id,
+        watchlistItemId: existing.id,
+        seasonNumber: Math.floor(seasonNumber),
+        isWatched: body.isWatched,
+      });
+      if (!season) {
+        await syncSeasonsFromTmdb(existing.id, existing.externalId).catch(() => undefined);
+        season = await setSeasonWatched({
+          userId: current.id,
+          watchlistItemId: existing.id,
+          seasonNumber: Math.floor(seasonNumber),
+          isWatched: body.isWatched,
+        });
+      }
+      if (!season) throw new Error("NOT_FOUND");
+
+      const seasons = await listSeasonsForItem(existing.id);
+      return {
+        season,
+        item: toWatchlistDto(existing, seasons),
+      };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Toggle watched for one TV season (independent of title watched)",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        id: t.String(),
+        seasonNumber: t.String(),
+      }),
+      body: t.Object({
+        isWatched: t.Boolean(),
+      }),
+      response: {
+        200: t.Object({
+          season: seasonDto,
+          item: itemDto,
+        }),
       },
     },
   )

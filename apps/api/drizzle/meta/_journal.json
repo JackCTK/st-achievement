@@ -120,6 +120,13 @@
       "when": 1794400000000,
       "tag": "0016_watchlist_airing_status",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794500000000,
+      "tag": "0017_watchlist_season_progress",
+      "breakpoints": true
     }
   ]
 }
