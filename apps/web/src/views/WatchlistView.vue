@@ -128,13 +128,12 @@ function resultKey(result: WatchlistSearchResult): string {
   return `${result.mediaType}:${result.externalSource}:${result.externalId}`;
 }
 
-async function loadList(opts: { refreshMissing?: boolean } = {}) {
-  loading.value = true;
-  error.value = null;
+async function loadList(opts: { refreshMissing?: boolean; silent?: boolean } = {}) {
+  if (!opts.silent) {
+    loading.value = true;
+    error.value = null;
+  }
   try {
-    if (opts.refreshMissing) {
-      await api.refreshWatchlistMeta(true).catch(() => undefined);
-    }
     const data = await api.listWatchlist({
       mediaType: mediaFilter.value === "all" ? undefined : mediaFilter.value,
       watched:
@@ -151,9 +150,27 @@ async function loadList(opts: { refreshMissing?: boolean } = {}) {
     tvCount.value = data.tvCount;
     animeCount.value = data.animeCount;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : "Failed to load watchlist";
+    if (!opts.silent) {
+      error.value = e instanceof Error ? e.message : "Failed to load watchlist";
+    }
   } finally {
-    loading.value = false;
+    if (!opts.silent) loading.value = false;
+  }
+
+  // Don't block first paint: refresh incomplete TMDB/AniList snapshots in background.
+  if (opts.refreshMissing) {
+    void refreshMissingInBackground();
+  }
+}
+
+async function refreshMissingInBackground() {
+  try {
+    const result = await api.refreshWatchlistMeta(true);
+    if (result.updated > 0) {
+      await loadList({ silent: true });
+    }
+  } catch {
+    // Keep the already-rendered list snapshot.
   }
 }
 

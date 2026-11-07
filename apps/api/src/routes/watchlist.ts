@@ -27,12 +27,34 @@ import {
   searchTmdbTv,
 } from "../services/tmdb";
 import {
-  countSeasonsForItem,
+  countSeasonsForItems,
   listSeasonsForItem,
   listSeasonsForItems,
   setSeasonWatched,
   syncSeasonsFromTmdb,
 } from "../services/watchlist-seasons";
+
+const REFRESH_META_CONCURRENCY = 3;
+
+async function mapPool<T>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
+  if (!items.length) return;
+  let next = 0;
+  const workers = Array.from(
+    { length: Math.min(concurrency, items.length) },
+    async () => {
+      while (next < items.length) {
+        const index = next;
+        next += 1;
+        await fn(items[index]!);
+      }
+    },
+  );
+  await Promise.all(workers);
+}
 
 const providerDto = t.Object({
   id: t.Number(),
@@ -213,28 +235,29 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         conditions.push(eq(watchlistItems.isWatched, false));
       }
 
-      const rows = await db
-        .select()
-        .from(watchlistItems)
-        .where(and(...conditions))
-        .orderBy(desc(watchlistItems.createdAt), asc(watchlistItems.id));
+      const [rows, [counts]] = await Promise.all([
+        db
+          .select()
+          .from(watchlistItems)
+          .where(and(...conditions))
+          .orderBy(desc(watchlistItems.createdAt), asc(watchlistItems.id)),
+        db
+          .select({
+            totalCount: sql<number>`cast(count(*) as int)`,
+            watchedCount: sql<number>`cast(count(*) filter (where ${watchlistItems.isWatched}) as int)`,
+            unwatchedCount: sql<number>`cast(count(*) filter (where not ${watchlistItems.isWatched}) as int)`,
+            movieCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'movie') as int)`,
+            tvCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'tv') as int)`,
+            animeCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'anime') as int)`,
+          })
+          .from(watchlistItems)
+          .where(eq(watchlistItems.userId, current.id)),
+      ]);
 
       const sorted =
         query.sort === "title"
           ? [...rows].sort(compareWatchlistTitles)
           : rows;
-
-      const [counts] = await db
-        .select({
-          totalCount: sql<number>`cast(count(*) as int)`,
-          watchedCount: sql<number>`cast(count(*) filter (where ${watchlistItems.isWatched}) as int)`,
-          unwatchedCount: sql<number>`cast(count(*) filter (where not ${watchlistItems.isWatched}) as int)`,
-          movieCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'movie') as int)`,
-          tvCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'tv') as int)`,
-          animeCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'anime') as int)`,
-        })
-        .from(watchlistItems)
-        .where(eq(watchlistItems.userId, current.id));
 
       const seasonMap = await listSeasonsForItems(sorted.map((row) => row.id));
       return {
@@ -472,14 +495,10 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         .from(watchlistItems)
         .where(eq(watchlistItems.userId, current.id));
 
-      const seasonCounts = new Map<number, number>();
-      await Promise.all(
-        rows
-          .filter((row) => row.mediaType === "tv" && row.externalSource === "tmdb")
-          .map(async (row) => {
-            seasonCounts.set(row.id, await countSeasonsForItem(row.id));
-          }),
-      );
+      const tvTmdbIds = rows
+        .filter((row) => row.mediaType === "tv" && row.externalSource === "tmdb")
+        .map((row) => row.id);
+      const seasonCounts = await countSeasonsForItems(tvTmdbIds);
 
       const targets = rows.filter((row) => {
         if (row.externalSource === "manual") return false;
@@ -505,21 +524,23 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       });
 
       let updated = 0;
-      for (const row of targets) {
+      await mapPool(targets, REFRESH_META_CONCURRENCY, async (row) => {
         if (!isWatchlistMediaType(row.mediaType) || !isWatchlistSource(row.externalSource)) {
-          continue;
+          return;
         }
         try {
-          const meta = await resolveMeta({
-            mediaType: row.mediaType,
-            externalSource: row.externalSource,
-            externalId: row.externalId,
-          });
-          const providers = await resolveProviders({
-            mediaType: row.mediaType,
-            externalSource: row.externalSource,
-            externalId: row.externalId,
-          });
+          const [meta, providers] = await Promise.all([
+            resolveMeta({
+              mediaType: row.mediaType,
+              externalSource: row.externalSource,
+              externalId: row.externalId,
+            }),
+            resolveProviders({
+              mediaType: row.mediaType,
+              externalSource: row.externalSource,
+              externalId: row.externalId,
+            }),
+          ]);
           await db
             .update(watchlistItems)
             .set({
@@ -545,7 +566,7 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         } catch {
           // Skip failed refreshes; keep existing snapshot.
         }
-      }
+      });
 
       return { updated, total: targets.length };
     },

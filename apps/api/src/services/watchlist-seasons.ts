@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db";
 import { watchlistSeasonProgress } from "../db/schema";
 import {
@@ -149,9 +149,26 @@ export async function setSeasonWatched(input: {
 }
 
 export async function countSeasonsForItem(watchlistItemId: number): Promise<number> {
+  const counts = await countSeasonsForItems([watchlistItemId]);
+  return counts.get(watchlistItemId) ?? 0;
+}
+
+/** One grouped COUNT query for many watchlist items (avoids N+1 on refresh-meta). */
+export async function countSeasonsForItems(
+  watchlistItemIds: number[],
+): Promise<Map<number, number>> {
+  const map = new Map<number, number>();
+  if (!watchlistItemIds.length) return map;
   const rows = await db
-    .select({ id: watchlistSeasonProgress.id })
+    .select({
+      watchlistItemId: watchlistSeasonProgress.watchlistItemId,
+      count: sql<number>`cast(count(*) as int)`,
+    })
     .from(watchlistSeasonProgress)
-    .where(eq(watchlistSeasonProgress.watchlistItemId, watchlistItemId));
-  return rows.length;
+    .where(inArray(watchlistSeasonProgress.watchlistItemId, watchlistItemIds))
+    .groupBy(watchlistSeasonProgress.watchlistItemId);
+  for (const row of rows) {
+    map.set(row.watchlistItemId, Number(row.count) || 0);
+  }
+  return map;
 }
