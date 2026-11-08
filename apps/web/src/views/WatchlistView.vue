@@ -30,7 +30,7 @@ const tvCount = ref(0);
 const animeCount = ref(0);
 
 const mediaFilter = ref<MediaFilter>("all");
-const watchedFilter = ref<WatchedFilter>("all");
+const watchedFilter = ref<WatchedFilter>("unwatched");
 const sort = ref<"recent" | "title">("recent");
 
 const loading = ref(true);
@@ -53,7 +53,6 @@ const mediaOptions = [
   { label: "All", value: "all" as const },
   { label: "Movies", value: "movie" as const },
   { label: "TV", value: "tv" as const },
-  { label: "Anime", value: "anime" as const },
 ];
 
 const watchedOptions = [
@@ -68,14 +67,14 @@ const sortOptions = [
 ];
 
 const emptyHint = computed(() => {
-  if (totalCount.value === 0) return "Search TMDB or AniList to add your first title.";
+  if (totalCount.value === 0) return "Search TMDB to add your first title.";
   return "Nothing matches these filters.";
 });
 
 function mediaLabel(type: WatchlistMediaType): string {
   if (type === "movie") return "Movie";
   if (type === "tv") return "TV";
-  return "Anime";
+  return type;
 }
 
 function watchedLabel(item: WatchlistItem): string {
@@ -89,8 +88,7 @@ function watchedIcon(item: WatchlistItem): string {
 function mediaFilterLabel(opt: { label: string; value: MediaFilter }): string {
   if (opt.value === "all") return `${opt.label} (${totalCount.value})`;
   if (opt.value === "movie") return `${opt.label} (${movieCount.value})`;
-  if (opt.value === "tv") return `${opt.label} (${tvCount.value})`;
-  return `${opt.label} (${animeCount.value})`;
+  return `${opt.label} (${tvCount.value})`;
 }
 
 function formatRating(rating: number | null | undefined): string | null {
@@ -428,7 +426,7 @@ onMounted(async () => {
         <h1
           class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
         >
-          Movies &amp; anime
+          Movies &amp; TV
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)]">
           {{ unwatchedCount }} to watch · {{ watchedCount }} watched · {{ totalCount }} total
@@ -652,13 +650,6 @@ onMounted(async () => {
         rel="noopener noreferrer"
       >JustWatch</a>
       (TH)
-      · Anime from
-      <a
-        class="underline underline-offset-2"
-        href="https://anilist.co/"
-        target="_blank"
-        rel="noopener noreferrer"
-      >AniList</a>
     </p>
 
     <Dialog

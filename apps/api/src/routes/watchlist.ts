@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { watchlistItems } from "../db/schema";
@@ -18,7 +18,7 @@ import {
   type WatchlistSource,
 } from "../lib/watchlist-helpers";
 import { authPlugin, requireUser } from "../plugins/auth";
-import { fetchAnilistAnime, searchAnilistAnime } from "../services/anilist";
+import { fetchAnilistAnime } from "../services/anilist";
 import {
   fetchTmdbMovie,
   fetchTmdbTv,
@@ -220,10 +220,14 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
     "/",
     async ({ user, query }) => {
       const current = requireUser(user);
-      const conditions = [eq(watchlistItems.userId, current.id)];
+      // Anime category removed from product — hide unless explicitly requested.
+      const conditions = [
+        eq(watchlistItems.userId, current.id),
+        ne(watchlistItems.mediaType, "anime"),
+      ];
 
       if (query.mediaType) {
-        if (!isWatchlistMediaType(query.mediaType)) {
+        if (!isWatchlistMediaType(query.mediaType) || query.mediaType === "anime") {
           throw new Error("INVALID_TYPE");
         }
         conditions.push(eq(watchlistItems.mediaType, query.mediaType));
@@ -234,6 +238,11 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       } else if (query.watched === "false") {
         conditions.push(eq(watchlistItems.isWatched, false));
       }
+
+      const countScope = and(
+        eq(watchlistItems.userId, current.id),
+        ne(watchlistItems.mediaType, "anime"),
+      );
 
       const [rows, [counts]] = await Promise.all([
         db
@@ -248,10 +257,10 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
             unwatchedCount: sql<number>`cast(count(*) filter (where not ${watchlistItems.isWatched}) as int)`,
             movieCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'movie') as int)`,
             tvCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'tv') as int)`,
-            animeCount: sql<number>`cast(count(*) filter (where ${watchlistItems.mediaType} = 'anime') as int)`,
+            animeCount: sql<number>`0`,
           })
           .from(watchlistItems)
-          .where(eq(watchlistItems.userId, current.id)),
+          .where(countScope),
       ]);
 
       const sorted =
@@ -307,15 +316,16 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         throw new Error("INVALID_TYPE");
       }
 
+      if (type === "anime") {
+        throw new Error("INVALID_TYPE");
+      }
+
       const results: WatchlistSearchResult[] = [];
       if (type === "all" || type === "movie") {
         results.push(...(await searchTmdbMovies(q)));
       }
       if (type === "all" || type === "tv") {
         results.push(...(await searchTmdbTv(q)));
-      }
-      if (type === "all" || type === "anime") {
-        results.push(...(await searchAnilistAnime(q)));
       }
 
       return { results };
@@ -360,7 +370,7 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
 
       if (body.externalSource === "manual" || (!body.externalId && body.title)) {
         mediaType = body.mediaType;
-        if (!isWatchlistMediaType(mediaType)) {
+        if (!isWatchlistMediaType(mediaType) || mediaType === "anime") {
           throw new Error("INVALID_TYPE");
         }
         externalSource = "manual";
@@ -380,7 +390,12 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
           set.status = 400;
           return { error: "mediaType, externalSource, and externalId are required" };
         }
-        if (!isWatchlistMediaType(body.mediaType) || !isWatchlistSource(body.externalSource)) {
+        if (
+          !isWatchlistMediaType(body.mediaType) ||
+          !isWatchlistSource(body.externalSource) ||
+          body.mediaType === "anime" ||
+          body.externalSource === "anilist"
+        ) {
           throw new Error("INVALID_TYPE");
         }
         mediaType = body.mediaType;

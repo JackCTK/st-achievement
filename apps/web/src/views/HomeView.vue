@@ -93,10 +93,10 @@ onMounted(async () => {
         <h2
           class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
         >
-          Movie &amp; Anime Watchlist
+          Movie &amp; TV Watchlist
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
-          Queue movies, TV, and anime from TMDB &amp; AniList — then tick them off when you finish.
+          Queue movies and TV from TMDB — then tick them off when you finish.
         </p>
         <span
           class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-ember)]"
