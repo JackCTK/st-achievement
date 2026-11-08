@@ -23,9 +23,11 @@ watch(
           ? "Apps"
           : name === "watchlist"
             ? "Watchlist"
-            : name === "pdf-split"
-              ? "Split PDF"
-              : "Steam Achievement Tracker";
+            : name === "supplies"
+              ? "ของใช้ในบ้าน"
+              : name === "pdf-split"
+                ? "Split PDF"
+                : "Steam Achievement Tracker";
   },
   { immediate: true },
 );

@@ -267,6 +267,30 @@ export const watchlistSeasonProgress = pgTable(
   ],
 );
 
+/** Household consumables — quantity left + low threshold for restock alerts. */
+export const supplyItems = pgTable(
+  "supply_items",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    quantity: numeric("quantity", { precision: 12, scale: 2 }).notNull().default("0"),
+    unit: varchar("unit", { length: 32 }).notNull().default("ชิ้น"),
+    lowThreshold: numeric("low_threshold", { precision: 12, scale: 2 }).notNull().default("1"),
+    notes: text("notes").notNull().default(""),
+    /** Cleared when restocked above threshold; set when a low-stock push was sent. */
+    lastNotifiedAt: timestamp("last_notified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("supply_items_user_name_idx").on(table.userId, table.name),
+    index("supply_items_user_updated_idx").on(table.userId, table.updatedAt.desc()),
+  ],
+);
+
 export const pdfSplitJobs = pgTable(
   "pdf_split_jobs",
   {
@@ -306,4 +330,5 @@ export type EbookImage = typeof ebookImages.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type WatchlistItem = typeof watchlistItems.$inferSelect;
 export type WatchlistSeasonProgress = typeof watchlistSeasonProgress.$inferSelect;
+export type SupplyItem = typeof supplyItems.$inferSelect;
 export type PdfSplitJob = typeof pdfSplitJobs.$inferSelect;

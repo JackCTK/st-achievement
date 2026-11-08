@@ -221,6 +221,27 @@ export type WatchlistFilters = {
   sort?: "recent" | "title";
 };
 
+export type SupplyItem = {
+  id: number;
+  userId: number;
+  name: string;
+  quantity: number;
+  unit: string;
+  lowThreshold: number;
+  notes: string;
+  isLow: boolean;
+  lastNotifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SuppliesListResponse = {
+  items: SupplyItem[];
+  totalCount: number;
+  lowCount: number;
+  okCount: number;
+};
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = getToken();
@@ -638,6 +659,46 @@ export const api = {
     }),
   deleteWatchlistItem: (id: number) =>
     request<void>(`/watchlist/${id}`, { method: "DELETE" }),
+  listSupplies: (filters?: { status?: "all" | "low" | "ok"; sort?: "recent" | "name" | "low-first" }) => {
+    const params = new URLSearchParams();
+    if (filters?.status && filters.status !== "all") params.set("status", filters.status);
+    if (filters?.sort) params.set("sort", filters.sort);
+    const qs = params.toString();
+    return request<SuppliesListResponse>(`/supplies${qs ? `?${qs}` : ""}`);
+  },
+  createSupply: (body: {
+    name: string;
+    quantity?: number;
+    unit?: string;
+    lowThreshold?: number;
+    notes?: string;
+  }) =>
+    request<{ item: SupplyItem }>("/supplies", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateSupply: (
+    id: number,
+    patch: {
+      name?: string;
+      quantity?: number;
+      delta?: number;
+      unit?: string;
+      lowThreshold?: number;
+      notes?: string;
+    },
+  ) =>
+    request<{ item: SupplyItem }>(`/supplies/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  remindLowSupplies: () =>
+    request<{ sent: boolean; lowCount: number }>("/supplies/remind-low", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  deleteSupply: (id: number) =>
+    request<void>(`/supplies/${id}`, { method: "DELETE" }),
   /** Chunked PDF split — no client-side size cap (supports ~1GB+). */
   splitPdf: async (
     file: File,

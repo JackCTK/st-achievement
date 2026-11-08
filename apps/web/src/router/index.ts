@@ -52,6 +52,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/supplies",
+      name: "supplies",
+      component: () => import("../views/SuppliesView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/pdf-split",
       name: "pdf-split",
       component: () => import("../views/PdfSplitView.vue"),

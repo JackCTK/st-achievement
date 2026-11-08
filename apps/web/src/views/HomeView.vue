@@ -107,6 +107,32 @@ onMounted(async () => {
       </RouterLink>
 
       <RouterLink
+        :to="{ name: 'supplies' }"
+        class="group relative overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.28)] transition hover:border-[color:var(--color-signal)]/50 sm:p-7"
+      >
+        <div
+          class="pointer-events-none absolute -right-6 -bottom-8 h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(120,220,180,0.14),transparent_70%)]"
+        />
+        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[color:var(--color-signal)]">
+          Home
+        </p>
+        <h2
+          class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
+        >
+          ของใช้ในบ้าน
+        </h2>
+        <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
+          ติดตามจำนวนที่เหลือ ตั้งเกณฑ์ใกล้หมด แล้วรับแจ้งเตือนเมื่อควรซื้อเพิ่ม
+        </p>
+        <span
+          class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-signal)]"
+        >
+          เปิดรายการ
+          <span class="transition group-hover:translate-x-0.5">→</span>
+        </span>
+      </RouterLink>
+
+      <RouterLink
         :to="{ name: 'pdf-split' }"
         class="group relative overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.28)] transition hover:border-[color:var(--color-signal)]/50 sm:p-7"
       >

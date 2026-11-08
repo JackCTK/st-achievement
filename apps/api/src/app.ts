@@ -9,6 +9,7 @@ import { ebookRoutes } from "./routes/ebooks";
 import { gamesRoutes } from "./routes/games";
 import { pdfSplitRoutes } from "./routes/pdf-split";
 import { pushRoutes } from "./routes/push";
+import { suppliesRoutes } from "./routes/supplies";
 import { watchlistRoutes } from "./routes/watchlist";
 
 /** Routes served at `/` (local/dev) and `/api` (Cloudflare Tunnel + Pages `VITE_API_ORIGIN=…/api`). */
@@ -31,6 +32,7 @@ function apiRoutes() {
     .use(ebookLiveRoutes)
     .use(ebookRoutes)
     .use(watchlistRoutes)
+    .use(suppliesRoutes)
     .use(pdfSplitRoutes)
     .use(pushRoutes);
 }
@@ -65,6 +67,7 @@ export function createApp() {
             { name: "Games", description: "Tracked games + sync + achievements" },
             { name: "Ebooks", description: "PDF upload + reading progress" },
             { name: "Watchlist", description: "Movie / TV / anime watchlist + metadata search" },
+            { name: "Supplies", description: "Household supplies quantity + low-stock alerts" },
             { name: "PdfSplit", description: "Chunked large PDF split into part_N.zip" },
             { name: "Push", description: "Web Push subscriptions + upload notifications" },
           ],
