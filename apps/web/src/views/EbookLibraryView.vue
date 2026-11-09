@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { apiUrl } from "../api/base";
 import { api, type Ebook, type EbookFolder } from "../api/client";
@@ -17,6 +18,7 @@ import { useUploadsStore } from "../stores/uploads";
 type FolderFilter = "all" | "unfiled" | number;
 
 const router = useRouter();
+const { t } = useI18n();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 const { showError } = useAppToast();
 
@@ -67,7 +69,7 @@ const allCacheSelected = computed(
 );
 
 const moveOptions = computed(() => [
-  { label: "Unfiled", value: null as number | null },
+  { label: t("ebooks.unfiled"), value: null as number | null },
   ...folders.value.map((folder) => ({ label: folder.name, value: folder.id as number | null })),
 ]);
 
@@ -184,7 +186,7 @@ async function loadLibrary() {
   try {
     await Promise.all([loadEbooks(), loadFolders()]);
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to load ebooks";
+    error.value = err instanceof Error ? err.message : t("ebooks.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -550,7 +552,7 @@ watch(folderFilter, async () => {
   try {
     await loadEbooks();
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to load ebooks";
+    error.value = err instanceof Error ? err.message : t("ebooks.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -571,14 +573,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
+  <div class="page-shell">
     <AppNav />
 
     <header class="flex max-w-xl flex-col gap-4 sm:max-w-none sm:flex-row sm:items-end sm:justify-between">
       <div class="max-w-xl">
-        <h1 class="text-3xl font-semibold tracking-tight text-[#1c1917] sm:text-4xl">Library</h1>
+        <h1 class="text-3xl font-semibold tracking-tight text-[#1c1917] sm:text-4xl">{{ t("ebooks.title") }}</h1>
         <p class="mt-2 text-sm leading-relaxed text-[#6b6560] sm:text-base">
-          A quiet place for PDFs and image albums. Upload a book or photos and continue from the last page you read.
+          {{ t("ebooks.subtitle") }}
         </p>
       </div>
       <Button
@@ -586,7 +588,7 @@ onUnmounted(() => {
         severity="secondary"
         outlined
         class="shrink-0 self-start sm:self-auto"
-        :label="cacheCount > 0 ? `Clear cache (${cacheCount})` : 'Clear cache'"
+        :label="cacheCount > 0 ? t('ebooks.clearCacheCount', { count: cacheCount }) : t('ebooks.clearCache')"
         :disabled="cacheCount <= 0"
         icon="pi pi-database"
         @click="openClearCache"
@@ -594,26 +596,25 @@ onUnmounted(() => {
     </header>
 
     <section class="mt-8 rounded-2xl border border-dashed border-[#ddd6cb] bg-white/70 p-5 sm:p-6">
-      <h2 class="text-base font-semibold text-[#1c1917]">Add PDFs or images</h2>
+      <h2 class="text-base font-semibold text-[#1c1917]">{{ t("ebooks.addTitle") }}</h2>
       <p class="mt-1 text-sm text-[#6b6560]">
-        Multiple PDFs upload in the background (one ebook each). Images in one pick become one album.
-        You can leave this page while uploads run — closing the browser will cancel unfinished jobs.
+        {{ t("ebooks.addBody") }}
         <template v-if="activeFolder">
-          New uploads go into “{{ activeFolder.name }}”.
+          {{ t("ebooks.uploadIntoFolder", { name: activeFolder.name }) }}
         </template>
         <template v-else>
-          New uploads stay Unfiled unless you pick a folder first.
+          {{ t("ebooks.uploadUnfiled") }}
         </template>
       </p>
 
       <label class="mt-5 block text-sm font-medium text-[#44403c]" for="ebook-title">
-        Title
+        {{ t("ebooks.bookTitle") }}
       </label>
       <InputText
         id="ebook-title"
         v-model="titleInput"
         maxlength="512"
-        placeholder="Optional — used for a single PDF or an image album"
+        :placeholder="t('ebooks.titlePlaceholder')"
         class="mt-2"
         fluid
       />
@@ -630,7 +631,7 @@ onUnmounted(() => {
         <Button
           type="button"
           icon="pi pi-upload"
-          :label="busyCount > 0 ? `Queue running (${busyCount})` : 'Choose PDFs or images'"
+          :label="busyCount > 0 ? t('ebooks.queueRunning', { count: busyCount }) : t('ebooks.chooseFiles')"
           @click="fileInput?.click()"
         />
         <Message
@@ -640,7 +641,7 @@ onUnmounted(() => {
           size="small"
           :closable="false"
         >
-          Uploads in progress — closing the browser will cancel them.
+          {{ t("ebooks.uploadsInProgress") }}
         </Message>
         <div
           v-if="recentJobs.length"
@@ -670,7 +671,7 @@ onUnmounted(() => {
             type="button"
             size="small"
             text
-            label="Clear finished"
+            :label="t('ebooks.clearFinished')"
             @click="uploads.clearFinished()"
           />
         </div>
@@ -686,7 +687,7 @@ onUnmounted(() => {
           :class="chipClass(folderFilter === 'all')"
           @click="folderFilter = 'all'"
         >
-          All
+          {{ t("ebooks.all") }}
           <span class="opacity-70"> · {{ totalCount }}</span>
         </button>
         <button
@@ -695,7 +696,7 @@ onUnmounted(() => {
           :class="chipClass(folderFilter === 'unfiled')"
           @click="folderFilter = 'unfiled'"
         >
-          Unfiled
+          {{ t("ebooks.unfiled") }}
           <span class="opacity-70"> · {{ unfiledCount }}</span>
         </button>
         <button
@@ -715,14 +716,14 @@ onUnmounted(() => {
           severity="secondary"
           outlined
           icon="pi pi-folder-plus"
-          label="New folder"
+          :label="t('ebooks.newFolder')"
           @click="newFolderOpen = true"
         />
       </div>
 
       <div v-if="activeFolder" class="mt-3 flex flex-wrap items-center gap-2">
         <p class="text-sm text-[#6b6560]">
-          Folder “{{ activeFolder.name }}”
+          {{ t("ebooks.folderLabel", { name: activeFolder.name }) }}
         </p>
         <Button
           type="button"
@@ -730,7 +731,7 @@ onUnmounted(() => {
           severity="secondary"
           text
           icon="pi pi-arrow-left"
-          label="Earlier"
+          :label="t('ebooks.earlier')"
           :disabled="folderBusy || !canMoveFolder(activeFolder, -1)"
           @click="moveFolder(activeFolder, -1)"
         />
@@ -740,7 +741,7 @@ onUnmounted(() => {
           severity="secondary"
           text
           icon="pi pi-arrow-right"
-          label="Later"
+          :label="t('ebooks.later')"
           :disabled="folderBusy || !canMoveFolder(activeFolder, 1)"
           @click="moveFolder(activeFolder, 1)"
         />
@@ -750,7 +751,7 @@ onUnmounted(() => {
           severity="secondary"
           text
           icon="pi pi-pencil"
-          label="Rename"
+          :label="t('ebooks.rename')"
           @click="openRenameFolder(activeFolder)"
         />
         <Button
@@ -759,20 +760,18 @@ onUnmounted(() => {
           severity="danger"
           text
           icon="pi pi-trash"
-          label="Delete folder"
+          :label="t('ebooks.deleteFolder')"
           @click="deleteFolderTarget = activeFolder"
         />
       </div>
     </section>
 
     <Message v-if="authLoading || loading" class="mt-10" severity="info" size="small">
-      Loading library…
+      {{ t("ebooks.loading") }}
     </Message>
     <Message v-else-if="error" class="mt-10" severity="error">{{ error }}</Message>
     <p v-else-if="!ebooks.length" class="mt-10 text-[#6b6560]">
-      <template v-if="folderFilter === 'all'">No books yet. Add a PDF to start reading.</template>
-      <template v-else-if="folderFilter === 'unfiled'">No unfiled books.</template>
-      <template v-else>This folder is empty.</template>
+      {{ t("ebooks.empty") }}
     </p>
 
     <ul v-else class="mt-8 space-y-3">
@@ -786,7 +785,7 @@ onUnmounted(() => {
             type="button"
             class="relative flex h-20 w-14 shrink-0 touch-pan-y items-end justify-start overflow-hidden rounded-lg px-2 py-2 text-left shadow-inner sm:h-24 sm:w-16"
             :style="{ background: coverTone(ebook.id) }"
-            :aria-label="`Open ${ebook.title}`"
+            :aria-label="t('ebooks.open')"
             @click="openReader(ebook)"
           >
             <img
@@ -813,19 +812,33 @@ onUnmounted(() => {
                   v-if="ebook.isRead"
                   class="shrink-0 rounded-full bg-[#e8f5e9] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[#2e7d32]"
                 >
-                  Read
+                  {{ t("ebooks.read") }}
                 </span>
               </p>
               <p class="mt-1 text-sm text-[#6b6560]">
                 <template v-if="isAlbum(ebook)">
                   <span v-if="ebook.pageCount">
-                    Image {{ ebook.currentPage }} of {{ ebook.pageCount }}
+                    {{
+                      t("ebookReader.pageOf", {
+                        kind: t("ebookReader.image"),
+                        current: ebook.currentPage,
+                        total: ebook.pageCount,
+                      })
+                    }}
                   </span>
-                  <span v-else>Image album</span>
+                  <span v-else>{{ t("ebooks.images", { count: 0 }) }}</span>
                 </template>
                 <template v-else>
-                  <span v-if="ebook.pageCount">Page {{ ebook.currentPage }} of {{ ebook.pageCount }}</span>
-                  <span v-else>Page {{ ebook.currentPage }}</span>
+                  <span v-if="ebook.pageCount">
+                    {{
+                      t("ebookReader.pageOf", {
+                        kind: t("ebookReader.page"),
+                        current: ebook.currentPage,
+                        total: ebook.pageCount,
+                      })
+                    }}
+                  </span>
+                  <span v-else>{{ t("ebookReader.page") }} {{ ebook.currentPage }}</span>
                 </template>
                 · {{ formatBytes(ebook.fileSizeBytes) }}
                 · {{ formatLastPlayed(ebook.lastReadAt) }}
@@ -838,14 +851,14 @@ onUnmounted(() => {
               />
             </div>
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-[#8a8174]">{{ formatCompletion(ebook.percentComplete) }} complete</p>
+              <p class="text-xs text-[#8a8174]">{{ formatCompletion(ebook.percentComplete) }}</p>
               <div class="flex flex-wrap items-center gap-2">
                 <Select
                   :modelValue="ebook.folderId"
                   :options="moveOptions"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Folder"
+                  :placeholder="t('ebooks.move')"
                   class="min-w-[8.5rem]"
                   :disabled="busyId === ebook.id"
                   @update:modelValue="(value: number | null) => moveEbook(ebook, value)"
@@ -855,7 +868,7 @@ onUnmounted(() => {
                   size="small"
                   severity="secondary"
                   outlined
-                  label="Rename"
+                  :label="t('ebooks.renameBook')"
                   icon="pi pi-pencil"
                   :disabled="busyId === ebook.id"
                   @click="openRenameEbook(ebook)"
@@ -865,12 +878,12 @@ onUnmounted(() => {
                   size="small"
                   :severity="ebook.isRead ? 'secondary' : 'success'"
                   :outlined="ebook.isRead"
-                  :label="ebook.isRead ? 'Mark unread' : 'Mark read'"
+                  :label="ebook.isRead ? t('ebooks.markUnread') : t('ebooks.markRead')"
                   :icon="ebook.isRead ? 'pi pi-bookmark' : 'pi pi-check'"
                   :disabled="busyId === ebook.id"
                   @click="toggleRead(ebook)"
                 />
-                <Button type="button" size="small" label="Open" icon="pi pi-book" @click="openReader(ebook)" />
+                <Button type="button" size="small" :label="t('ebooks.open')" icon="pi pi-book" @click="openReader(ebook)" />
                 <Button
                   type="button"
                   size="small"
@@ -885,7 +898,7 @@ onUnmounted(() => {
                   size="small"
                   severity="danger"
                   outlined
-                  label="Delete"
+                  :label="t('ebooks.removeBook')"
                   icon="pi pi-trash"
                   :disabled="busyId === ebook.id"
                   @click="deleteTarget = ebook"
@@ -900,9 +913,9 @@ onUnmounted(() => {
     <Dialog
       v-model:visible="newFolderOpen"
       modal
-      header="New folder"
+      :header="t('ebooks.newFolderHeader')"
     >
-      <label class="mb-2 block text-sm" for="new-folder-name">Name</label>
+      <label class="mb-2 block text-sm" for="new-folder-name">{{ t("ebooks.folderName") }}</label>
       <InputText
         id="new-folder-name"
         v-model="newFolderName"
@@ -911,9 +924,9 @@ onUnmounted(() => {
         @keyup.enter="createFolder"
       />
       <template #footer>
-        <Button label="Cancel" severity="secondary" outlined @click="newFolderOpen = false" />
+        <Button :label="t('common.cancel')" severity="secondary" outlined @click="newFolderOpen = false" />
         <Button
-          label="Create"
+          :label="t('ebooks.create')"
           icon="pi pi-folder-plus"
           :loading="folderBusy"
           :disabled="!newFolderName.trim()"
@@ -925,9 +938,9 @@ onUnmounted(() => {
     <Dialog
       v-model:visible="renameEbookOpen"
       modal
-      header="Rename book"
+      :header="t('ebooks.renameBookHeader')"
     >
-      <label class="mb-2 block text-sm" for="rename-ebook-title">Title</label>
+      <label class="mb-2 block text-sm" for="rename-ebook-title">{{ t("ebooks.bookTitle") }}</label>
       <InputText
         id="rename-ebook-title"
         v-model="renameEbookTitle"
@@ -936,9 +949,9 @@ onUnmounted(() => {
         @keyup.enter="confirmRenameEbook"
       />
       <template #footer>
-        <Button label="Cancel" severity="secondary" outlined @click="renameEbookOpen = false" />
+        <Button :label="t('common.cancel')" severity="secondary" outlined @click="renameEbookOpen = false" />
         <Button
-          label="Save"
+          :label="t('common.save')"
           :loading="busyId === renameEbookTarget?.id"
           :disabled="!renameEbookTitle.trim()"
           @click="confirmRenameEbook"
@@ -949,9 +962,9 @@ onUnmounted(() => {
     <Dialog
       v-model:visible="renameFolderOpen"
       modal
-      header="Rename folder"
+      :header="t('ebooks.renameFolderHeader')"
     >
-      <label class="mb-2 block text-sm" for="rename-folder-name">Name</label>
+      <label class="mb-2 block text-sm" for="rename-folder-name">{{ t("ebooks.folderName") }}</label>
       <InputText
         id="rename-folder-name"
         v-model="renameFolderName"
@@ -960,9 +973,9 @@ onUnmounted(() => {
         @keyup.enter="confirmRenameFolder"
       />
       <template #footer>
-        <Button label="Cancel" severity="secondary" outlined @click="renameFolderOpen = false" />
+        <Button :label="t('common.cancel')" severity="secondary" outlined @click="renameFolderOpen = false" />
         <Button
-          label="Save"
+          :label="t('common.save')"
           :loading="folderBusy"
           :disabled="!renameFolderName.trim()"
           @click="confirmRenameFolder"
@@ -973,19 +986,16 @@ onUnmounted(() => {
     <Dialog
       :visible="Boolean(deleteFolderTarget)"
       modal
-      header="Delete this folder?"
+      :header="t('ebooks.deleteFolderHeader')"
       @update:visible="(value: boolean) => { if (!value) deleteFolderTarget = null }"
     >
       <p class="m-0 text-sm leading-relaxed">
-        “{{ deleteFolderTarget?.name }}” and
-        {{ deleteFolderTarget?.ebookCount ?? 0 }}
-        {{ (deleteFolderTarget?.ebookCount ?? 0) === 1 ? "book" : "books" }}
-        inside it will be permanently deleted.
+        {{ t("ebooks.deleteFolderBody") }}
       </p>
       <template #footer>
-        <Button label="Cancel" severity="secondary" outlined @click="deleteFolderTarget = null" />
+        <Button :label="t('common.cancel')" severity="secondary" outlined @click="deleteFolderTarget = null" />
         <Button
-          label="Delete folder"
+          :label="t('ebooks.deleteFolder')"
           icon="pi pi-trash"
           severity="danger"
           :loading="folderBusy"
@@ -997,16 +1007,16 @@ onUnmounted(() => {
     <Dialog
       :visible="Boolean(deleteTarget)"
       modal
-      header="Remove this book?"
+      :header="t('ebooks.removeBookHeader')"
       @update:visible="(value: boolean) => { if (!value) deleteTarget = null }"
     >
       <p class="m-0 text-sm leading-relaxed">
-        “{{ deleteTarget?.title }}” will be deleted from your library.
+        {{ t("ebooks.removeBookBody", { title: deleteTarget?.title }) }}
       </p>
       <template #footer>
-        <Button label="Cancel" severity="secondary" outlined @click="deleteTarget = null" />
+        <Button :label="t('common.cancel')" severity="secondary" outlined @click="deleteTarget = null" />
         <Button
-          label="Delete"
+          :label="t('common.delete')"
           icon="pi pi-trash"
           severity="danger"
           :loading="busyId === deleteTarget?.id"
@@ -1018,10 +1028,10 @@ onUnmounted(() => {
     <Dialog
       v-model:visible="clearCacheOpen"
       modal
-      header="Clear offline cache?"
+      :header="t('ebooks.clearCacheHeader')"
     >
       <p class="m-0 text-sm leading-relaxed">
-        This removes PDFs saved on this device. Books in your library stay. The next open will download again.
+        {{ t("ebooks.clearCacheBody") }}
       </p>
 
       <div v-if="cacheEntries.length > 1" class="mt-4 flex items-center gap-2">
@@ -1031,7 +1041,7 @@ onUnmounted(() => {
           :modelValue="allCacheSelected"
           @update:modelValue="toggleSelectAllCache"
         />
-        <label for="cache-select-all">Select all</label>
+        <label for="cache-select-all">{{ t("ebooks.all") }}</label>
       </div>
 
       <ul v-if="cacheEntries.length" class="mt-3 max-h-64 space-y-2 overflow-auto p-0">
@@ -1051,18 +1061,14 @@ onUnmounted(() => {
 
       <template #footer>
         <Button
-          label="Cancel"
+          :label="t('common.cancel')"
           severity="secondary"
           outlined
           :disabled="clearingCache"
           @click="clearCacheOpen = false"
         />
         <Button
-          :label="
-            cacheEntries.length > 1
-              ? `Clear selected (${selectedCacheCount})`
-              : 'Clear cache'
-          "
+          :label="t('ebooks.clearCacheConfirm')"
           icon="pi pi-trash"
           :loading="clearingCache"
           :disabled="cacheEntries.length > 1 && selectedCacheCount === 0"

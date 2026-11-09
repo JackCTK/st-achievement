@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { api, ApiError, type OwnedGameSearchResult, type TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
@@ -34,6 +35,7 @@ function readSortDir(): SortDir {
 }
 
 const router = useRouter();
+const { t } = useI18n();
 const { user, isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 const gamesStore = useGamesStore();
 const {
@@ -61,16 +63,16 @@ const appIdError = ref<string | null>(null);
 
 const sortKey = ref<SortKey>(readSortKey());
 const sortDir = ref<SortDir>(readSortDir());
-const sortKeyOptions: { label: string; value: SortKey }[] = [
-  { label: "Progress", value: "progress" },
-  { label: "Name", value: "name" },
-  { label: "Playtime", value: "playtime" },
-  { label: "Last played", value: "lastPlayed" },
-];
-const sortDirOptions: { label: string; value: SortDir }[] = [
-  { label: "Low → High", value: "asc" },
-  { label: "High → Low", value: "desc" },
-];
+const sortKeyOptions = computed(() => [
+  { label: t("games.sortProgress"), value: "progress" as const },
+  { label: t("games.sortName"), value: "name" as const },
+  { label: t("games.sortPlaytime"), value: "playtime" as const },
+  { label: t("games.sortLastPlayed"), value: "lastPlayed" as const },
+]);
+const sortDirOptions = computed(() => [
+  { label: t("games.sortAsc"), value: "asc" as const },
+  { label: t("games.sortDesc"), value: "desc" as const },
+]);
 
 const sortedGames = computed(() => {
   const list = games.value.slice();
@@ -225,7 +227,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+  <div class="page-shell">
     <AppNav />
 
     <header class="flex flex-col gap-4 sm:gap-6 md:flex-row md:items-end md:justify-between">
@@ -233,10 +235,14 @@ onMounted(async () => {
         <h1
           class="font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl md:text-5xl"
         >
-          Tracked games
+          {{ t("games.title") }}
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)] sm:text-base">
-          {{ user?.personaName ? `Playing as ${user.personaName}` : "Your achievement board" }}
+          {{
+            user?.personaName
+              ? t("games.playingAs", { name: user.personaName })
+              : t("games.board")
+          }}
         </p>
       </div>
 
@@ -244,7 +250,7 @@ onMounted(async () => {
         <Button
           type="button"
           class="w-full sm:w-auto"
-          :label="showAdd ? 'Close search' : 'Add game'"
+          :label="showAdd ? t('games.closeSearch') : t('games.addGame')"
           :icon="showAdd ? 'pi pi-times' : 'pi pi-plus'"
           @click="showAdd = !showAdd"
         />
@@ -256,12 +262,12 @@ onMounted(async () => {
       class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-4 sm:mt-8 sm:p-6"
     >
       <label class="block font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg">
-        Search your Steam library
+        {{ t("games.searchLibrary") }}
       </label>
       <InputText
         v-model="searchQuery"
         type="search"
-        placeholder="Type a game name…"
+        :placeholder="t('games.searchPlaceholder')"
         class="mt-3"
         fluid
         @focus="void runSearch()"
@@ -272,21 +278,21 @@ onMounted(async () => {
         class="mt-4 rounded-lg border border-[color:var(--color-ember)]/40 bg-[color:var(--color-ember)]/10 px-4 py-3 text-sm text-[color:var(--color-mist)]"
       >
         <p class="font-[family-name:var(--font-display)] text-[color:var(--color-ember)]">
-          Steam profile looks private
+          {{ t("games.privateTitle") }}
         </p>
         <ol class="mt-2 list-decimal space-y-1 pl-5">
-          <li>Open Steam → Profile → Edit Privacy Settings</li>
-          <li>Set <strong class="text-[color:var(--color-foam)]">Game details</strong> to Public</li>
-          <li>Wait a minute, then search again</li>
+          <li>{{ t("games.privateStep1") }}</li>
+          <li>{{ t("games.privateStep2") }}</li>
+          <li>{{ t("games.privateStep3") }}</li>
         </ol>
         <p class="mt-2">
-          You can still add games by App ID below, or update Steam ID in
+          {{ t("games.privateHint") }}
           <RouterLink :to="{ name: 'settings' }" class="text-[color:var(--color-signal)] underline">
-            Settings
+            {{ t("games.settingsLink") }}
           </RouterLink>.
         </p>
       </div>
-      <p v-else-if="searching" class="mt-3 text-sm text-[color:var(--color-mist)]">Searching…</p>
+      <p v-else-if="searching" class="mt-3 text-sm text-[color:var(--color-mist)]">{{ t("games.searching") }}</p>
 
       <ul
         v-if="searchResults.length"
@@ -316,33 +322,32 @@ onMounted(async () => {
             size="small"
             severity="secondary"
             outlined
-            :label="busyAppId === result.appId ? '…' : 'Track'"
+            :label="busyAppId === result.appId ? '…' : t('games.track')"
             :loading="busyAppId === result.appId"
             @click="addGame(result.appId)"
           />
-          <span v-else class="shrink-0 text-sm text-[color:var(--color-mist)]">Tracked</span>
+          <span v-else class="shrink-0 text-sm text-[color:var(--color-mist)]">{{ t("games.tracked") }}</span>
         </li>
       </ul>
 
       <div class="mt-6 border-t border-[color:var(--color-line)] pt-5 sm:mt-8 sm:pt-6">
         <label class="block font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg">
-          Or add by App ID
+          {{ t("games.addByAppId") }}
         </label>
         <p class="mt-1 text-sm text-[color:var(--color-mist)]">
-          Paste App ID or store URL
-          (e.g. <code class="break-all text-[color:var(--color-signal)]">1245620</code>).
+          {{ t("games.addByAppIdHint") }}
         </p>
         <form class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-stretch" @submit.prevent="addByAppId">
           <InputText
             v-model="appIdInput"
             inputmode="numeric"
-            placeholder="App ID or Steam store URL"
+            :placeholder="t('games.appIdPlaceholder')"
             class="w-full flex-1"
           />
           <Button
             type="submit"
             class="w-full sm:w-auto"
-            :label="busyAppId !== null ? 'Adding…' : 'Track App ID'"
+            :label="busyAppId !== null ? t('games.adding') : t('games.trackAppId')"
             :loading="busyAppId !== null"
           />
         </form>
@@ -351,7 +356,7 @@ onMounted(async () => {
     </section>
 
     <Message v-if="authLoading || listLoading" class="mt-10 sm:mt-12" severity="info" size="small">
-      Loading games…
+      {{ t("games.loading") }}
     </Message>
     <Message v-else-if="error || listError" class="mt-10 sm:mt-12" severity="error">
       {{ error || listError }}
@@ -360,9 +365,14 @@ onMounted(async () => {
     <template v-else-if="games.length">
       <div class="mt-8 flex flex-col gap-3 sm:mt-10 sm:flex-row sm:items-center sm:justify-between">
         <p class="text-sm text-[color:var(--color-mist)]">
-          {{ games.length }} tracked
-          · {{ achievementsUnlocked }}/{{ achievementsTotal }} unlocked
-          · {{ formatCompletion(completionPercent) }} overall
+          {{
+            t("games.stats", {
+              count: games.length,
+              unlocked: achievementsUnlocked,
+              total: achievementsTotal,
+              percent: formatCompletion(completionPercent),
+            })
+          }}
         </p>
         <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <label class="sr-only" for="sort-key">Sort by</label>
@@ -419,10 +429,15 @@ onMounted(async () => {
                   :showValue="false"
                 />
                 <p class="text-sm text-[color:var(--color-mist)]">
-                  {{ game.achievementsUnlocked }}/{{ game.achievementsTotal }} unlocked
-                  · {{ formatPlaytime(game.playtimeMinutes) }}
+                  {{
+                    t("games.unlockedPlaytime", {
+                      unlocked: game.achievementsUnlocked,
+                      total: game.achievementsTotal,
+                      playtime: formatPlaytime(game.playtimeMinutes),
+                    })
+                  }}
                   <span class="hidden sm:inline">
-                    · Last played {{ formatLastPlayed(game.lastPlayedAt) }}
+                    · {{ t("games.lastPlayed", { when: formatLastPlayed(game.lastPlayedAt) }) }}
                   </span>
                 </p>
               </div>
@@ -437,7 +452,7 @@ onMounted(async () => {
                 size="small"
                 severity="secondary"
                 outlined
-                label="Details"
+                :label="t('games.details')"
               />
               <Button
                 type="button"
@@ -445,7 +460,7 @@ onMounted(async () => {
                 size="small"
                 severity="danger"
                 outlined
-                label="Remove"
+                :label="t('games.remove')"
                 :disabled="busyAppId === game.appId"
                 @click="askRemoveGame(game)"
               />
@@ -460,15 +475,15 @@ onMounted(async () => {
       class="mt-12 rounded-lg border border-dashed border-[color:var(--color-line)] px-5 py-12 text-center sm:mt-16 sm:px-8 sm:py-16"
     >
       <h2 class="font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl">
-        No games tracked yet
+        {{ t("games.emptyTitle") }}
       </h2>
       <p class="mt-3 text-sm text-[color:var(--color-mist)] sm:text-base">
-        Add a game from your Steam library to start tracking achievements.
+        {{ t("games.emptyBody") }}
       </p>
       <Button
         type="button"
         class="mt-8 w-full sm:w-auto"
-        label="Add your first game"
+        :label="t('games.emptyCta')"
         icon="pi pi-plus"
         @click="showAdd = true"
       />

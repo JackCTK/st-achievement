@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import type { AchievementItem, TrackedGame } from "../api/client";
 import { MAX_ACHIEVEMENT_ICON_BYTES } from "../api/client";
@@ -15,6 +16,7 @@ type Draft = { displayName: string; description: string; iconUrl: string };
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const { bootstrap, isAuthenticated } = useAuth();
 const { showError } = useAppToast();
 const gamesStore = useGamesStore();
@@ -88,7 +90,7 @@ async function withSaving(item: AchievementItem, work: () => Promise<void>) {
   try {
     await work();
   } catch (err) {
-    const message = errorMessage(err, "Failed to save achievement");
+    const message = errorMessage(err, t("achievementEdit.saveFailed"));
     error.value = message;
     showError(message);
   } finally {
@@ -188,10 +190,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-5xl px-4 pb-12 sm:px-6 sm:pb-16">
-    <div class="pt-6 sm:pt-10">
-      <AppNav />
-    </div>
+  <div class="page-shell">
+    <AppNav />
 
     <div class="pb-4 sm:pb-6">
       <RouterLink
@@ -199,18 +199,18 @@ onMounted(async () => {
         :to="{ name: 'game-detail', params: { appId: game.appId } }"
         class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
       >
-        ← Back to {{ game.name }}
+        {{ t("achievementEdit.backGame", { name: game.name }) }}
       </RouterLink>
       <RouterLink
         v-else
         :to="{ name: 'games' }"
         class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
       >
-        ← Back to tracked games
+        {{ t("achievementEdit.backGames") }}
       </RouterLink>
     </div>
 
-    <Message v-if="loading" severity="info" size="small">Loading achievements…</Message>
+    <Message v-if="loading" severity="info" size="small">{{ t("achievementEdit.loading") }}</Message>
     <Message v-else-if="error && !game" severity="error">{{ error }}</Message>
 
     <template v-else-if="game">
@@ -218,7 +218,7 @@ onMounted(async () => {
         <p
           class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.25em] text-[color:var(--color-signal)]"
         >
-          Edit achievements
+          {{ t("achievementEdit.eyebrow") }}
         </p>
         <h1
           class="mt-2 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-4xl"
@@ -226,8 +226,7 @@ onMounted(async () => {
           {{ game.name }}
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-          Change the name, description, and unlocked image. Paste an image URL or upload a file.
-          The locked image is a grayscale of that picture.
+          {{ t("achievementEdit.subtitle") }}
         </p>
       </header>
 
@@ -236,7 +235,7 @@ onMounted(async () => {
       <InputText
         v-model="searchQuery"
         type="search"
-        placeholder="Search achievements…"
+        :placeholder="t('achievementEdit.searchPlaceholder')"
         class="w-full"
       />
 
@@ -270,7 +269,7 @@ onMounted(async () => {
                   class="h-14 w-14 shrink-0 rounded-lg object-cover"
                 />
                 <span class="text-sm text-[color:var(--color-mist)]">
-                  {{ isSaving(item.apiName) ? "Uploading…" : "Click to upload a file" }}
+                  {{ isSaving(item.apiName) ? t("achievementEdit.saving") : t("achievementEdit.uploadIcon") }}
                 </span>
               </span>
               <input
@@ -307,7 +306,7 @@ onMounted(async () => {
                 class="mb-2 block text-sm text-[color:var(--color-mist)]"
                 :for="`icon-${item.apiName}`"
               >
-                Image URL
+                {{ t("achievementEdit.iconUrl") }}
               </label>
               <InputText
                 :id="`icon-${item.apiName}`"
@@ -322,7 +321,7 @@ onMounted(async () => {
                 class="mb-2 block text-sm text-[color:var(--color-mist)]"
                 :for="`name-${item.apiName}`"
               >
-                Name
+                {{ t("achievementEdit.displayName") }}
               </label>
               <InputText
                 :id="`name-${item.apiName}`"
@@ -336,7 +335,7 @@ onMounted(async () => {
                 class="mb-2 block text-sm text-[color:var(--color-mist)]"
                 :for="`desc-${item.apiName}`"
               >
-                Description
+                {{ t("achievementEdit.description") }}
               </label>
               <Textarea
                 :id="`desc-${item.apiName}`"
@@ -356,14 +355,14 @@ onMounted(async () => {
               size="small"
               severity="secondary"
               outlined
-              label="Reset to Steam"
+              :label="t('achievementEdit.reset')"
               :loading="isSaving(item.apiName)"
               @click="resetToSteam(item)"
             />
             <Button
               type="button"
               size="small"
-              label="Save"
+              :label="t('achievementEdit.saveText')"
               :disabled="!isDirty(item)"
               :loading="isSaving(item.apiName)"
               @click="saveText(item)"
@@ -376,7 +375,7 @@ onMounted(async () => {
         v-else
         class="mt-8 rounded-lg border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)] sm:mt-10 sm:px-6 sm:py-12 sm:text-base"
       >
-        No achievements match this search.
+        {{ t("achievementEdit.noMatch") }}
       </div>
     </template>
   </div>

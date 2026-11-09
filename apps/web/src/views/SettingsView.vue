@@ -157,7 +157,7 @@ async function onRemoveAvatar() {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
+  <div class="page-shell">
     <AppNav />
 
     <header class="mb-8">

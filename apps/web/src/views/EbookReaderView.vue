@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { apiUrl } from "../api/base";
@@ -21,6 +22,7 @@ function outputScale(): number {
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const { bootstrap, isAuthenticated } = useAuth();
 
 const ebookId = computed(() => Number(route.params.id));
@@ -742,7 +744,7 @@ async function loadReader() {
       err instanceof Error &&
       (err.name === "AbortException" || err.name === "RenderingCancelledException");
     if (!cancelled) {
-      error.value = err instanceof Error ? err.message : "Failed to open file";
+      error.value = err instanceof Error ? err.message : t("ebookReader.loadFailed");
     }
   } finally {
     loading.value = false;
@@ -810,39 +812,43 @@ onUnmounted(() => {
     :class="
       immersive
         ? 'fixed inset-0 z-50 flex h-dvh flex-col bg-[#f3f0ea]'
-        : 'mx-auto min-h-screen max-w-5xl px-0 pb-12 sm:px-6 sm:pb-16'
+        : 'page-shell'
     "
   >
     <template v-if="!immersive">
-      <div class="px-4 pt-6 sm:px-0 sm:pt-10">
-        <AppNav />
-      </div>
+      <AppNav />
 
       <RouterLink
         :to="{ name: 'ebooks' }"
-        class="ml-4 inline-flex text-sm text-[#6b6560] transition hover:text-[#1c1917] sm:ml-0"
+        class="inline-flex text-sm text-[#6b6560] transition hover:text-[#1c1917]"
       >
-        ← Library
+        {{ t("ebookReader.back") }}
       </RouterLink>
 
-      <header class="mt-5 mb-5 flex flex-col gap-4 px-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between sm:px-0">
+      <header class="mt-5 mb-5 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
           <h1 class="truncate text-2xl font-semibold tracking-tight text-[#1c1917] sm:text-3xl">
-            {{ ebook?.title || "Reading…" }}
+            {{ ebook?.title || t("ebookReader.reading") }}
           </h1>
           <p class="mt-1 text-sm text-[#6b6560]">
             <span v-if="pageCount">
-              {{ isAlbum ? "Image" : "Page" }} {{ currentPage }} of {{ pageCount }}
+              {{
+                t("ebookReader.pageOf", {
+                  kind: isAlbum ? t("ebookReader.image") : t("ebookReader.page"),
+                  current: currentPage,
+                  total: pageCount,
+                })
+              }}
             </span>
-            <span v-else>Loading pages…</span>
-            <span> · double-click left or right to turn pages</span>
+            <span v-else>{{ t("ebookReader.loadingPages") }}</span>
+            <span>{{ t("ebookReader.turnHint") }}</span>
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            label="Prev"
+            :label="t('ebookReader.prev')"
             icon="pi pi-chevron-left"
             severity="secondary"
             outlined
@@ -860,7 +866,7 @@ onUnmounted(() => {
           </form>
           <Button
             type="button"
-            label="Next"
+            :label="t('ebookReader.next')"
             icon="pi pi-chevron-right"
             iconPos="right"
             severity="secondary"
@@ -890,7 +896,7 @@ onUnmounted(() => {
           />
           <Button
             type="button"
-            label="Full screen"
+            :label="t('ebookReader.immersive')"
             icon="pi pi-window-maximize"
             size="small"
             :disabled="loading || Boolean(error)"
@@ -904,17 +910,17 @@ onUnmounted(() => {
       v-else-if="showChrome"
       class="absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-[#f3f0ea] via-[#f3f0ea]/95 to-transparent px-3 pb-6 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4"
     >
-      <Button type="button" label="Exit" size="small" class="shrink-0" @click="exitImmersive" />
+      <Button type="button" :label="t('ebookReader.exitImmersive')" size="small" class="shrink-0" @click="exitImmersive" />
       <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-[#1c1917]">{{ ebook?.title || "Reading…" }}</p>
+        <p class="truncate text-sm font-semibold text-[#1c1917]">{{ ebook?.title || t("ebookReader.reading") }}</p>
         <p class="text-xs text-[#6b6560]">
           <span v-if="pageCount">{{ currentPage }} / {{ pageCount }}</span>
-          · double-click left / right to turn pages
+          {{ t("ebookReader.turnHint") }}
         </p>
       </div>
       <Button
         type="button"
-        label="Prev"
+        :label="t('ebookReader.prev')"
         size="small"
         severity="secondary"
         outlined
@@ -923,7 +929,7 @@ onUnmounted(() => {
       />
       <Button
         type="button"
-        label="Next"
+        :label="t('ebookReader.next')"
         size="small"
         severity="secondary"
         outlined
@@ -943,10 +949,10 @@ onUnmounted(() => {
     </header>
 
     <p v-if="loading" class="px-4 text-[#6b6560]" :class="immersive ? 'pt-16' : ''">
-      <span v-if="isAlbum">Opening album…</span>
-      <span v-else-if="loadFromCache">Opening cached PDF…</span>
-      <span v-else-if="loadPercent != null">Opening PDF… {{ loadPercent }}%</span>
-      <span v-else>Opening PDF…</span>
+      <span v-if="isAlbum">{{ t("ebookReader.loading") }}</span>
+      <span v-else-if="loadFromCache">{{ t("ebookReader.loading") }}</span>
+      <span v-else-if="loadPercent != null">{{ t("ebookReader.loading") }} {{ loadPercent }}%</span>
+      <span v-else>{{ t("ebookReader.loading") }}</span>
     </p>
     <p v-else-if="error" class="px-4 text-[#b45309]" :class="immersive ? 'pt-16' : ''">{{ error }}</p>
 

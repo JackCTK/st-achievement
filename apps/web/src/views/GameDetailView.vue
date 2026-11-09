@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import type { TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
@@ -15,6 +16,7 @@ import {
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const { bootstrap, isAuthenticated } = useAuth();
 const gamesStore = useGamesStore();
 const { gamesById, rareThreshold } = storeToRefs(gamesStore);
@@ -30,11 +32,11 @@ const searchQuery = ref("");
 const statusFilter = ref<"all" | "locked" | "unlocked">("all");
 const rareOnly = ref(false);
 const hiddenOnly = ref(false);
-const statusOptions: { label: string; value: "all" | "locked" | "unlocked" }[] = [
-  { label: "All", value: "all" },
-  { label: "Unlocked", value: "unlocked" },
-  { label: "Locked", value: "locked" },
-];
+const statusOptions = computed(() => [
+  { label: t("gameDetail.filterAll"), value: "all" as const },
+  { label: t("gameDetail.filterUnlocked"), value: "unlocked" as const },
+  { label: t("gameDetail.filterLocked"), value: "locked" as const },
+]);
 
 const loading = ref(true);
 const syncing = ref(false);
@@ -80,7 +82,7 @@ async function loadAll() {
       gamesStore.ensureAchievements(appId.value),
     ]);
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to load game";
+    error.value = err instanceof Error ? err.message : t("gameDetail.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -92,7 +94,7 @@ async function sync() {
   try {
     await gamesStore.syncGame(appId.value);
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Sync failed";
+    error.value = err instanceof Error ? err.message : t("gameDetail.syncFailed");
   } finally {
     syncing.value = false;
   }
@@ -119,8 +121,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-5xl px-4 pb-12 sm:px-6 sm:pb-16">
-    <div class="pt-6 sm:pt-10">
+  <div class="page-shell">
+    <div>
       <AppNav />
     </div>
 
@@ -129,11 +131,11 @@ onMounted(async () => {
         :to="{ name: 'games' }"
         class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
       >
-        ← Back to tracked games
+        {{ t("gameDetail.back") }}
       </RouterLink>
     </div>
 
-    <Message v-if="loading" severity="info" size="small">Loading game…</Message>
+    <Message v-if="loading" severity="info" size="small">{{ t("gameDetail.loading") }}</Message>
     <Message v-else-if="error && !game" severity="error">{{ error }}</Message>
 
     <template v-else-if="game">
@@ -152,7 +154,7 @@ onMounted(async () => {
           <p
             class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.25em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.3em]"
           >
-            Game detail
+            {{ t("gameDetail.eyebrow") }}
           </p>
           <h1
             class="mt-2 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-5xl"
@@ -162,15 +164,20 @@ onMounted(async () => {
           <div
             class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[color:var(--color-mist)] sm:mt-4 sm:gap-4 sm:text-sm"
           >
-            <span>{{ formatPlaytime(game.playtimeMinutes) }} played</span>
-            <span>{{ game.achievementsUnlocked }}/{{ game.achievementsTotal }} unlocked</span>
-            <span>Last played {{ formatLastPlayed(game.lastPlayedAt) }}</span>
+            <span>{{ t("gameDetail.played", { playtime: formatPlaytime(game.playtimeMinutes) }) }}</span>
+            <span>{{
+              t("gameDetail.unlocked", {
+                unlocked: game.achievementsUnlocked,
+                total: game.achievementsTotal,
+              })
+            }}</span>
+            <span>{{ t("gameDetail.lastPlayed", { when: formatLastPlayed(game.lastPlayedAt) }) }}</span>
           </div>
           <div class="mt-3 max-w-md sm:mt-4">
             <div
               class="mb-2 flex justify-between font-[family-name:var(--font-display)] text-sm text-[color:var(--color-foam)] sm:text-base"
             >
-              <span>Progress</span>
+              <span>{{ t("gameDetail.progress") }}</span>
               <span class="text-[color:var(--color-signal)]">{{
                 formatCompletion(game.completionPercent)
               }}</span>
@@ -186,11 +193,11 @@ onMounted(async () => {
       <div class="mt-6 flex flex-col gap-4 sm:mt-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)] sm:text-2xl">
-            Achievements
+            {{ t("gameDetail.achievements") }}
           </h2>
           <p class="mt-1 text-sm text-[color:var(--color-mist)]">
-            {{ achievements.length }} shown
-            <span v-if="rareOnly"> · rare ≤ {{ rareThreshold }}%</span>
+            {{ t("gameDetail.shown", { count: achievements.length }) }}
+            <span v-if="rareOnly">{{ t("gameDetail.rareFilter", { threshold: rareThreshold }) }}</span>
           </p>
         </div>
         <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -200,14 +207,14 @@ onMounted(async () => {
             severity="secondary"
             outlined
             icon="pi pi-pencil"
-            label="Edit achievements"
+            :label="t('gameDetail.editAchievements')"
             @click="router.push({ name: 'game-achievements-edit', params: { appId: game.appId } })"
           />
           <Button
             type="button"
             class="w-full sm:w-auto"
             icon="pi pi-sync"
-            :label="syncing ? 'Syncing…' : 'Sync from Steam'"
+            :label="syncing ? t('gameDetail.syncing') : t('gameDetail.sync')"
             :loading="syncing"
             @click="sync"
           />
@@ -222,7 +229,7 @@ onMounted(async () => {
         <InputText
           v-model="searchQuery"
           type="search"
-          placeholder="Search achievements…"
+          :placeholder="t('gameDetail.searchPlaceholder')"
           class="w-full min-w-0 flex-1 sm:min-w-[12rem]"
         />
         <div class="flex flex-wrap items-center gap-2">
@@ -236,7 +243,7 @@ onMounted(async () => {
           <Button
             type="button"
             size="small"
-            label="Rare"
+            :label="t('gameDetail.rare')"
             :severity="rareOnly ? 'warn' : 'secondary'"
             :outlined="!rareOnly"
             @click="rareOnly = !rareOnly"
@@ -244,7 +251,7 @@ onMounted(async () => {
           <Button
             type="button"
             size="small"
-            label="Hidden"
+            :label="t('gameDetail.hidden')"
             :severity="hiddenOnly ? 'contrast' : 'secondary'"
             :outlined="!hiddenOnly"
             @click="hiddenOnly = !hiddenOnly"
@@ -280,18 +287,21 @@ onMounted(async () => {
                     : 'bg-black/30 text-[color:var(--color-mist)]'
                 "
               >
-                {{ item.unlocked ? "Unlocked" : "Locked" }}
+                {{ item.unlocked ? t("gameDetail.unlockedBadge") : t("gameDetail.lockedBadge") }}
               </span>
             </div>
             <p class="mt-1 text-sm text-[color:var(--color-mist)]">
-              {{ item.description || (item.hidden ? "Hidden achievement" : "No description") }}
+              {{
+                item.description ||
+                (item.hidden ? t("gameDetail.hiddenAchievement") : t("gameDetail.noDescription"))
+              }}
             </p>
             <p class="mt-2 text-xs text-[color:var(--color-mist)]">
-              Global {{ formatGlobal(item.globalPercent) }}
-              <span v-if="item.hidden"> · Hidden</span>
-              <span v-if="item.manualOverride"> · Edited locally</span>
+              {{ t("gameDetail.global", { percent: formatGlobal(item.globalPercent) }) }}
+              <span v-if="item.hidden"> · {{ t("gameDetail.hiddenTag") }}</span>
+              <span v-if="item.manualOverride"> · {{ t("gameDetail.editedLocally") }}</span>
               <span v-if="item.unlocked && formatUnlockTime(item.unlockTime)">
-                · Unlocked {{ formatUnlockTime(item.unlockTime) }}
+                · {{ t("gameDetail.unlockedAt", { when: formatUnlockTime(item.unlockTime) }) }}
               </span>
             </p>
             <a
@@ -301,7 +311,7 @@ onMounted(async () => {
               rel="noopener noreferrer"
               class="mt-2 inline-block text-xs text-[color:var(--color-signal)] underline-offset-2 transition hover:underline"
             >
-              View details on Steam Hunters
+              {{ t("gameDetail.steamHunters") }}
             </a>
           </div>
         </li>
@@ -311,7 +321,7 @@ onMounted(async () => {
         v-else
         class="mt-8 rounded-lg border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)] sm:mt-10 sm:px-6 sm:py-12 sm:text-base"
       >
-        No achievements match these filters.
+        {{ t("gameDetail.emptyFilters") }}
       </div>
     </template>
   </div>

@@ -273,7 +273,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+  <div class="page-shell">
     <AppNav />
 
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

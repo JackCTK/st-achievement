@@ -125,7 +125,8 @@ async function copySummary() {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-lg px-4 py-5 pb-16 text-[#1c1917] sm:max-w-2xl sm:px-6">
+  <div class="page-shell pb-16 text-[#1c1917]">
+    <div class="max-w-2xl">
     <header class="flex items-start justify-between gap-3">
       <div>
         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#8a8174]">{{ t("discount.eyebrow") }}</p>
@@ -154,11 +155,11 @@ async function copySummary() {
           :key="item.id"
           class="rounded-xl border border-[#efebe4] bg-[#faf8f5] p-3"
         >
-          <label class="text-sm text-[#6b6560]">Item name</label>
+          <label class="text-sm text-[#6b6560]">{{ t("discount.itemName") }}</label>
           <InputText v-model="item.name" class="mt-1 min-h-12 text-base" fluid />
           <div class="mt-3 grid grid-cols-2 gap-3">
             <div>
-              <label class="text-sm text-[#6b6560]">Paid price (THB)</label>
+              <label class="text-sm text-[#6b6560]">{{ t("discount.paidPrice") }}</label>
               <InputNumber
                 v-model="item.price"
                 :min="0"
@@ -170,7 +171,7 @@ async function copySummary() {
               />
             </div>
             <div>
-              <label class="text-sm text-[#6b6560]">Qty</label>
+              <label class="text-sm text-[#6b6560]">{{ t("discount.qty") }}</label>
               <InputNumber
                 v-model="item.qty"
                 :min="1"
@@ -194,13 +195,13 @@ async function copySummary() {
               "
               @click="toggleEater(item, person.id)"
             >
-              {{ person.name || "Unnamed" }}
+              {{ person.name || t("discount.unnamed") }}
             </button>
           </div>
           <Button
             v-if="items.length > 1"
             type="button"
-            label="Remove item"
+            :label="t('discount.removeItem')"
             icon="pi pi-trash"
             severity="danger"
             text
@@ -212,28 +213,28 @@ async function copySummary() {
     </section>
 
     <section class="mt-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 shadow-sm">
-      <h2 class="text-lg font-semibold">Delivery</h2>
+      <h2 class="text-lg font-semibold">{{ t("discount.delivery") }}</h2>
       <div class="mt-3 grid grid-cols-2 gap-3">
         <div>
-          <label class="text-sm text-[#6b6560]">Delivery fee</label>
+          <label class="text-sm text-[#6b6560]">{{ t("discount.deliveryFee") }}</label>
           <InputNumber v-model="deliveryFee" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="min-h-12 text-base" fluid />
         </div>
         <div>
-          <label class="text-sm text-[#6b6560]">Delivery discount</label>
+          <label class="text-sm text-[#6b6560]">{{ t("discount.deliveryDiscount") }}</label>
           <InputNumber v-model="deliveryDiscount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="min-h-12 text-base" fluid />
         </div>
       </div>
-      <p class="mt-3 text-sm text-[#6b6560]">Split net delivery</p>
+      <p class="mt-3 text-sm text-[#6b6560]">{{ t("discount.splitNet") }}</p>
       <SelectButton v-model="shipSplit" :options="shipOptions" optionLabel="label" optionValue="value" class="mt-2" :allowEmpty="false" />
     </section>
 
     <section class="mt-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 shadow-sm">
       <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">Food discounts</h2>
+        <h2 class="text-lg font-semibold">{{ t("discount.foodDiscounts") }}</h2>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
-        <Button type="button" label="Add %" icon="pi pi-percentage" size="small" outlined @click="addPercentDiscount" />
-        <Button type="button" label="Add amount" icon="pi pi-plus" size="small" outlined @click="addFixedDiscount" />
+        <Button type="button" :label="t('discount.addPercent')" icon="pi pi-percentage" size="small" outlined @click="addPercentDiscount" />
+        <Button type="button" :label="t('discount.addAmount')" icon="pi pi-plus" size="small" outlined @click="addFixedDiscount" />
       </div>
       <ul class="mt-3 space-y-3">
         <li
@@ -244,56 +245,56 @@ async function copySummary() {
           <template v-if="discount.kind === 'percent'">
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="text-sm text-[#6b6560]">Percent</label>
+                <label class="text-sm text-[#6b6560]">{{ t("discount.percent") }}</label>
                 <InputNumber v-model="discount.percent" :min="0" :maxFractionDigits="2" suffix="%" class="mt-1" inputClass="min-h-12 text-base" fluid />
               </div>
               <div>
-                <label class="text-sm text-[#6b6560]">Cap (blank = none)</label>
+                <label class="text-sm text-[#6b6560]">{{ t("discount.cap") }}</label>
                 <InputNumber v-model="discount.cap" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="min-h-12 text-base" fluid />
               </div>
             </div>
           </template>
           <template v-else>
-            <label class="text-sm text-[#6b6560]">Fixed discount (THB)</label>
+            <label class="text-sm text-[#6b6560]">{{ t("discount.fixedDiscount") }}</label>
             <InputNumber v-model="discount.amount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="min-h-12 text-base" fluid />
           </template>
-          <Button type="button" label="Remove discount" severity="danger" text class="mt-2" @click="removeDiscount(discount.id)" />
+          <Button type="button" :label="t('discount.removeDiscount')" severity="danger" text class="mt-2" @click="removeDiscount(discount.id)" />
         </li>
       </ul>
     </section>
 
     <section class="mt-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 shadow-sm">
       <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">People</h2>
-        <Button type="button" label="Add person" icon="pi pi-user-plus" size="small" @click="addPerson" />
+        <h2 class="text-lg font-semibold">{{ t("discount.people") }}</h2>
+        <Button type="button" :label="t('discount.addPerson')" icon="pi pi-user-plus" size="small" @click="addPerson" />
       </div>
-      <p class="mt-1 text-sm text-[#6b6560]">Tap names under an item to assign who ate it — shared items are OK.</p>
+      <p class="mt-1 text-sm text-[#6b6560]">{{ t("discount.peopleHint") }}</p>
       <ul class="mt-3 space-y-2">
         <li v-for="person in people" :key="person.id" class="flex items-center gap-2">
-          <InputText v-model="person.name" placeholder="Name" class="min-h-12 text-base" fluid />
-          <Button type="button" icon="pi pi-times" severity="danger" outlined aria-label="Remove person" @click="removePerson(person.id)" />
+          <InputText v-model="person.name" :placeholder="t('discount.name')" class="min-h-12 text-base" fluid />
+          <Button type="button" icon="pi pi-times" severity="danger" outlined :aria-label="t('discount.removePerson')" @click="removePerson(person.id)" />
         </li>
       </ul>
     </section>
 
     <section class="mt-4 rounded-2xl border border-[#e6e1d8] bg-white p-4 shadow-sm">
-      <h2 class="text-lg font-semibold">Rounding</h2>
+      <h2 class="text-lg font-semibold">{{ t("discount.rounding") }}</h2>
       <SelectButton v-model="round" :options="roundOptions" optionLabel="label" optionValue="value" class="mt-3" :allowEmpty="false" />
-      <label class="mt-4 block text-sm text-[#6b6560]">App total (optional)</label>
-      <InputText v-model="appTotalText" inputmode="decimal" class="mt-1 min-h-12 text-base" fluid placeholder="Leave blank" />
+      <label class="mt-4 block text-sm text-[#6b6560]">{{ t("discount.appTotal") }}</label>
+      <InputText v-model="appTotalText" inputmode="decimal" class="mt-1 min-h-12 text-base" fluid :placeholder="t('discount.leaveBlank')" />
     </section>
 
     <section class="mt-4 rounded-2xl border border-[#1c1917] bg-[#1c1917] p-4 text-white">
       <div class="flex items-end justify-between gap-3">
         <div>
-          <p class="text-sm text-white/70">Amount to pay</p>
+          <p class="text-sm text-white/70">{{ t("discount.amountToPay") }}</p>
           <p class="text-4xl font-semibold tracking-tight">{{ baht(result.grandTotal) }}</p>
         </div>
-        <p class="text-right text-sm text-white/70">THB</p>
+        <p class="text-right text-sm text-white/70">{{ t("discount.thb") }}</p>
       </div>
-      <p v-if="result.matchesApp === true" class="mt-2 text-sm text-[#b7f7c4]">Matches the app total</p>
+      <p v-if="result.matchesApp === true" class="mt-2 text-sm text-[#b7f7c4]">{{ t("discount.matchesApp") }}</p>
       <p v-else-if="result.matchesApp === false" class="mt-2 text-sm text-[#ffd29a]">
-        Doesn’t match the app total of {{ baht(result.appTotal ?? 0) }} THB
+        {{ t("discount.mismatchApp", { amount: baht(result.appTotal ?? 0) }) }}
       </p>
     </section>
 
@@ -302,16 +303,16 @@ async function copySummary() {
     </Message>
 
     <section class="mt-4 overflow-hidden rounded-2xl border border-[#e6e1d8] bg-white">
-      <h2 class="px-4 pt-4 text-lg font-semibold">Per item</h2>
+      <h2 class="px-4 pt-4 text-lg font-semibold">{{ t("discount.perItem") }}</h2>
       <div class="mt-2 overflow-x-auto">
         <table class="w-full min-w-[28rem] text-left text-sm">
           <thead class="text-[#6b6560]">
             <tr>
-              <th class="px-4 py-2 font-medium">Item</th>
-              <th class="px-2 py-2 font-medium">Price</th>
-              <th class="px-2 py-2 font-medium">Discount</th>
-              <th class="px-2 py-2 font-medium">Delivery</th>
-              <th class="px-4 py-2 font-medium">Pay</th>
+              <th class="px-4 py-2 font-medium">{{ t("discount.item") }}</th>
+              <th class="px-2 py-2 font-medium">{{ t("discount.price") }}</th>
+              <th class="px-2 py-2 font-medium">{{ t("discount.discount") }}</th>
+              <th class="px-2 py-2 font-medium">{{ t("discount.delivery") }}</th>
+              <th class="px-4 py-2 font-medium">{{ t("discount.pay") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -326,21 +327,26 @@ async function copySummary() {
         </table>
       </div>
       <p class="border-t border-[#efebe4] px-4 py-3 text-sm text-[#6b6560]">
-        Food {{ baht(result.foodTotal) }} · Discount {{ baht(result.foodDiscount) }} · Net delivery
-        {{ baht(result.netDelivery) }}
+        {{
+          t("discount.summaryLine", {
+            food: baht(result.foodTotal),
+            discount: baht(result.foodDiscount),
+            delivery: baht(result.netDelivery),
+          })
+        }}
       </p>
     </section>
 
     <section v-if="result.people.length" class="mt-4 rounded-2xl border border-[#e6e1d8] bg-white p-4">
-      <h2 class="text-lg font-semibold">Per person</h2>
+      <h2 class="text-lg font-semibold">{{ t("discount.perPerson") }}</h2>
       <ul class="mt-3 space-y-2">
         <li v-for="person in result.people" :key="person.id" class="flex items-center justify-between gap-3 text-base">
           <span>{{ person.name }}</span>
-          <span class="font-semibold">{{ baht(person.pay) }} THB</span>
+          <span class="font-semibold">{{ baht(person.pay) }} {{ t("discount.thb") }}</span>
         </li>
       </ul>
       <p v-if="result.unassigned > 0" class="mt-3 text-sm text-[#6b6560]">
-        Unassigned {{ baht(result.unassigned) }} THB
+        {{ t("discount.unassigned", { amount: baht(result.unassigned) }) }}
       </p>
     </section>
 
@@ -352,5 +358,6 @@ async function copySummary() {
       :label="copied ? t('discount.copied') : t('discount.copySummary')"
       @click="copySummary"
     />
+    </div>
   </div>
 </template>

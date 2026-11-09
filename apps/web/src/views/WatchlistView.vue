@@ -51,36 +51,36 @@ const addingKey = ref<string | null>(null);
 
 const deleteTarget = ref<WatchlistItem | null>(null);
 
-const mediaOptions = [
-  { label: "All", value: "all" as const },
-  { label: "Movies", value: "movie" as const },
-  { label: "TV", value: "tv" as const },
-];
+const mediaOptions = computed(() => [
+  { label: t("watchlist.filterAll"), value: "all" as const },
+  { label: t("watchlist.filterMovies"), value: "movie" as const },
+  { label: t("watchlist.filterTv"), value: "tv" as const },
+]);
 
-const watchedOptions = [
-  { label: "All", value: "all" as const },
-  { label: "To watch", value: "unwatched" as const },
-  { label: "Watched", value: "watched" as const },
-];
+const watchedOptions = computed(() => [
+  { label: t("watchlist.filterAll"), value: "all" as const },
+  { label: t("watchlist.filterToWatch"), value: "unwatched" as const },
+  { label: t("watchlist.filterWatched"), value: "watched" as const },
+]);
 
-const sortOptions = [
-  { label: "Newest", value: "recent" as const },
-  { label: "Title", value: "title" as const },
-];
+const sortOptions = computed(() => [
+  { label: t("watchlist.sortNewest"), value: "recent" as const },
+  { label: t("watchlist.sortTitle"), value: "title" as const },
+]);
 
 const emptyHint = computed(() => {
-  if (totalCount.value === 0) return "Search TMDB to add your first title.";
-  return "Nothing matches these filters.";
+  if (totalCount.value === 0) return t("watchlist.emptyAdd");
+  return t("watchlist.emptyFilter");
 });
 
 function mediaLabel(type: WatchlistMediaType): string {
-  if (type === "movie") return "Movie";
-  if (type === "tv") return "TV";
+  if (type === "movie") return t("watchlist.movie");
+  if (type === "tv") return t("watchlist.tv");
   return type;
 }
 
 function watchedLabel(item: WatchlistItem): string {
-  return item.isWatched ? "Unwatch" : "Watched";
+  return item.isWatched ? t("watchlist.unwatch") : t("watchlist.markWatched");
 }
 
 function watchedIcon(item: WatchlistItem): string {
@@ -108,7 +108,7 @@ function formatEpisodes(
   }
   const n = Math.floor(episodeCount);
   if (n < 1) return null;
-  return n === 1 ? "1 ep" : `${n} eps`;
+  return n === 1 ? t("watchlist.episodeOne") : t("watchlist.episodes", { count: n });
 }
 
 function formatAiringStatus(
@@ -116,11 +116,11 @@ function formatAiringStatus(
   status: WatchlistAiringStatus | null | undefined,
 ): string | null {
   if (mediaType === "movie" || !status) return null;
-  if (status === "ended") return "Ended";
-  if (status === "airing") return "Airing";
-  if (status === "upcoming") return "Upcoming";
-  if (status === "cancelled") return "Cancelled";
-  if (status === "hiatus") return "Hiatus";
+  if (status === "ended") return t("watchlist.ended");
+  if (status === "airing") return t("watchlist.airing");
+  if (status === "upcoming") return t("watchlist.upcoming");
+  if (status === "cancelled") return t("watchlist.cancelled");
+  if (status === "hiatus") return t("watchlist.hiatus");
   return null;
 }
 
@@ -151,7 +151,7 @@ async function loadList(opts: { refreshMissing?: boolean; silent?: boolean } = {
     animeCount.value = data.animeCount;
   } catch (e) {
     if (!opts.silent) {
-      error.value = e instanceof Error ? e.message : "Failed to load watchlist";
+      error.value = e instanceof Error ? e.message : t("watchlist.loadFailed");
     }
   } finally {
     if (!opts.silent) loading.value = false;
@@ -188,7 +188,7 @@ function seasonProgressLabel(item: WatchlistItem): string | null {
   if (!hasSeasons(item)) return null;
   const total = item.seasons.length;
   const done = item.seasons.filter((season) => season.isWatched).length;
-  return `${done}/${total} seasons`;
+  return t("watchlist.seasonProgress", { done, total });
 }
 
 function isSeasonsOpen(item: WatchlistItem): boolean {
@@ -415,7 +415,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+  <div class="page-shell">
     <AppNav />
 
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -431,7 +431,13 @@ onMounted(async () => {
           {{ t("watchlist.title") }}
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-          {{ unwatchedCount }} to watch · {{ watchedCount }} watched · {{ totalCount }} total
+          {{
+            t("watchlist.counts", {
+              unwatched: unwatchedCount,
+              watched: watchedCount,
+              total: totalCount,
+            })
+          }}
         </p>
       </div>
       <Button
@@ -481,7 +487,7 @@ onMounted(async () => {
 
     <Message v-if="error" class="mt-4" severity="error" size="small">{{ error }}</Message>
     <Message v-else-if="authLoading || loading" class="mt-6" severity="info" size="small">
-      Loading…
+      {{ t("watchlist.loading") }}
     </Message>
 
     <p
@@ -511,7 +517,7 @@ onMounted(async () => {
             v-else
             class="flex h-full items-center justify-center px-1 text-center text-[10px] text-[color:var(--color-mist)]"
           >
-            No poster
+            {{ t("watchlist.noPoster") }}
           </div>
         </div>
         <div class="flex min-w-0 flex-1 flex-col">
@@ -546,7 +552,7 @@ onMounted(async () => {
                   : 'bg-white/5 text-[color:var(--color-mist)]'
               "
             >
-              {{ item.isWatched ? "Watched" : "Queue" }}
+              {{ item.isWatched ? t("watchlist.watched") : t("watchlist.queue") }}
             </span>
           </div>
           <p
@@ -558,7 +564,7 @@ onMounted(async () => {
           <div
             v-if="item.providers?.length"
             class="mt-2 flex flex-wrap items-center gap-1.5"
-            :title="`Streaming in ${item.providersRegion || 'TH'}`"
+            :title="t('watchlist.streamingIn', { region: item.providersRegion || 'TH' })"
           >
             <img
               v-for="provider in item.providers"
@@ -585,7 +591,7 @@ onMounted(async () => {
               size="small"
               severity="secondary"
               outlined
-              :label="isSeasonsOpen(item) ? 'Hide seasons' : 'Seasons'"
+              :label="isSeasonsOpen(item) ? t('watchlist.hideSeasons') : t('watchlist.seasons')"
               :icon="isSeasonsOpen(item) ? 'pi pi-chevron-up' : 'pi pi-list'"
               @click="toggleSeasonsOpen(item)"
             />
@@ -596,7 +602,7 @@ onMounted(async () => {
               outlined
               icon="pi pi-trash"
               :disabled="busyId === item.id"
-              aria-label="Remove"
+              :aria-label="t('watchlist.remove')"
               @click="deleteTarget = item"
             />
           </div>
@@ -611,10 +617,10 @@ onMounted(async () => {
             >
               <div class="min-w-0">
                 <p class="truncate text-xs font-medium text-[color:var(--color-foam)]">
-                  {{ season.name || `Season ${season.seasonNumber}` }}
+                  {{ season.name || t("watchlist.seasonFallback", { number: season.seasonNumber }) }}
                 </p>
                 <p class="text-[10px] text-[color:var(--color-mist)]">
-                  <template v-if="season.episodeCount">{{ season.episodeCount }} eps</template>
+                  <template v-if="season.episodeCount">{{ t("watchlist.episodes", { count: season.episodeCount }) }}</template>
                   <template v-if="season.airDate">
                     <template v-if="season.episodeCount"> · </template>{{ season.airDate.slice(0, 4) }}
                   </template>
@@ -625,7 +631,7 @@ onMounted(async () => {
                 size="small"
                 :severity="season.isWatched ? 'secondary' : undefined"
                 :outlined="season.isWatched"
-                :label="season.isWatched ? 'Watched' : 'Watch'"
+                :label="season.isWatched ? t('watchlist.watched') : t('watchlist.watch')"
                 :icon="season.isWatched ? 'pi pi-check' : 'pi pi-eye'"
                 :disabled="busySeasonKey === seasonKey(item.id, season.seasonNumber)"
                 @click="toggleSeasonWatched(item, season.seasonNumber)"
@@ -637,21 +643,7 @@ onMounted(async () => {
     </ul>
 
     <p class="mt-8 text-center text-[11px] text-[color:var(--color-mist)]/80">
-      Movie &amp; TV data from
-      <a
-        class="underline underline-offset-2"
-        href="https://www.themoviedb.org/"
-        target="_blank"
-        rel="noopener noreferrer"
-      >TMDB</a>
-      · Watch providers via
-      <a
-        class="underline underline-offset-2"
-        href="https://www.justwatch.com/"
-        target="_blank"
-        rel="noopener noreferrer"
-      >JustWatch</a>
-      (TH)
+      {{ t("watchlist.attribution", { region: "TH" }) }}
     </p>
 
     <Dialog
@@ -730,7 +722,7 @@ onMounted(async () => {
               icon="pi pi-plus"
               :loading="addingKey === resultKey(result)"
               :disabled="addingKey === resultKey(result)"
-              aria-label="Add"
+              :aria-label="t('watchlist.add')"
               @click="addFromSearch(result)"
             />
           </li>
@@ -741,21 +733,19 @@ onMounted(async () => {
     <Dialog
       :visible="Boolean(deleteTarget)"
       modal
-      header="Remove title?"
+      :header="t('watchlist.removeTitle')"
       class="w-[min(100vw-1.5rem,24rem)]"
       :dismissable-mask="true"
       @update:visible="(value: boolean) => { if (!value) deleteTarget = null }"
     >
       <p class="text-sm text-[color:var(--color-mist)]">
-        Remove
-        <span class="font-medium text-[color:var(--color-foam)]">{{ deleteTarget?.title }}</span>
-        from your watchlist?
+        {{ t("watchlist.removeBody", { title: deleteTarget?.title ?? "" }) }}
       </p>
       <template #footer>
-        <Button type="button" label="Cancel" severity="secondary" text @click="deleteTarget = null" />
+        <Button type="button" :label="t('common.cancel')" severity="secondary" text @click="deleteTarget = null" />
         <Button
           type="button"
-          label="Remove"
+          :label="t('watchlist.remove')"
           severity="danger"
           :loading="busyId === deleteTarget?.id"
           @click="confirmDelete"

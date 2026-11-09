@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { api, type EbookFolder, type PdfSplitJob } from "../api/client";
 import { getToken } from "../auth/token";
@@ -7,6 +8,7 @@ import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
+const { t } = useI18n();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -34,7 +36,7 @@ const canSubmit = computed(() => {
 });
 
 const fileLabel = computed(() => {
-  if (!file.value) return "No file selected";
+  if (!file.value) return t("pdfSplit.noFile");
   const mb = file.value.size / (1024 * 1024);
   const size =
     mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
@@ -85,7 +87,7 @@ async function loadFolders() {
 async function startSplit() {
   if (!file.value || !canSubmit.value) return;
   if (saveToLibrary.value && !folderName.value.trim()) {
-    error.value = "Enter an e-book folder name";
+    error.value = t("pdfSplit.enterFolder");
     return;
   }
   error.value = null;
@@ -105,7 +107,7 @@ async function startSplit() {
     job.value = result.job;
     if (result.job.status === "failed") {
       phase.value = "error";
-      error.value = result.job.error || "Split failed";
+      error.value = result.job.error || t("pdfSplit.splitFailed");
       return;
     }
     phase.value = "done";
@@ -113,7 +115,7 @@ async function startSplit() {
     if (saveToLibrary.value) await loadFolders();
   } catch (e) {
     phase.value = "error";
-    error.value = e instanceof Error ? e.message : "Split failed";
+    error.value = e instanceof Error ? e.message : t("pdfSplit.splitFailed");
   }
 }
 
@@ -149,25 +151,22 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto min-h-screen max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
+  <div class="page-shell">
     <AppNav />
 
     <header class="max-w-xl">
       <p
         class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.28em] text-[color:var(--color-signal)]"
       >
-        Tools
+        {{ t("pdfSplit.eyebrow") }}
       </p>
       <h1
         class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
       >
-        Split PDF
+        {{ t("pdfSplit.title") }}
       </h1>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        Upload a large PDF (including ~1&nbsp;GB), split by pages per part into
-        <code class="text-[color:var(--color-foam)]">Vol. 1</code>,
-        <code class="text-[color:var(--color-foam)]">Vol. 2</code>, … (or a custom suffix),
-        then download a ZIP. Optionally save each part into an e-book folder.
+        {{ t("pdfSplit.body") }}
       </p>
     </header>
 
@@ -184,11 +183,11 @@ onMounted(async () => {
 
       <div class="flex flex-col gap-4">
         <div>
-          <p class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">PDF file</p>
+          <p class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">{{ t("pdfSplit.pdfFile") }}</p>
           <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button
               type="button"
-              label="Choose PDF"
+              :label="t('pdfSplit.choosePdf')"
               icon="pi pi-file-pdf"
               class="w-full sm:w-auto"
               :disabled="phase === 'uploading' || phase === 'processing'"
@@ -200,7 +199,7 @@ onMounted(async () => {
 
         <div class="max-w-xs">
           <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="pages">
-            Pages per part
+            {{ t("pdfSplit.pagesPerPart") }}
           </label>
           <InputNumber
             id="pages"
@@ -218,7 +217,7 @@ onMounted(async () => {
             class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
             for="part-label"
           >
-            Part name suffix
+            {{ t("pdfSplit.partLabel") }}
           </label>
           <InputText
             id="part-label"
@@ -229,9 +228,7 @@ onMounted(async () => {
             :disabled="phase === 'uploading' || phase === 'processing'"
           />
           <p class="mt-1.5 text-xs text-[color:var(--color-mist)]">
-            Files will be named
-            <span class="text-[color:var(--color-foam)]">{{ partNamePreview }}</span>
-            (e.g. Part → Part 1.pdf)
+            {{ t("pdfSplit.partLabelHint", { preview: partNamePreview }) }}
           </p>
         </div>
 
@@ -243,9 +240,9 @@ onMounted(async () => {
             :disabled="phase === 'uploading' || phase === 'processing'"
           />
           <label for="save-library" class="cursor-pointer text-sm text-[color:var(--color-foam)]">
-            Save parts to e-book library
+            {{ t("pdfSplit.saveToLibrary") }}
             <span class="mt-0.5 block text-xs text-[color:var(--color-mist)]">
-              Requires an e-book folder name (creates it if missing).
+              {{ t("pdfSplit.saveToLibraryHint") }}
             </span>
           </label>
         </div>
@@ -253,7 +250,7 @@ onMounted(async () => {
         <div v-if="saveToLibrary" class="flex flex-col gap-3 rounded-xl border border-[color:var(--color-line)] bg-black/15 p-3">
           <div v-if="folderOptions.length">
             <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">
-              Existing folder
+              {{ t("pdfSplit.existingFolder") }}
             </label>
             <Select
               v-model="selectedFolderId"
@@ -261,7 +258,7 @@ onMounted(async () => {
               :options="folderOptions"
               option-label="label"
               option-value="value"
-              placeholder="Pick a folder to fill the name"
+              :placeholder="t('pdfSplit.pickFolder')"
               show-clear
               :disabled="phase === 'uploading' || phase === 'processing'"
             />
@@ -271,14 +268,14 @@ onMounted(async () => {
               class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
               for="folder-name"
             >
-              Folder name <span class="text-[color:var(--color-ember)]">*</span>
+              {{ t("pdfSplit.folderName") }} <span class="text-[color:var(--color-ember)]">*</span>
             </label>
             <InputText
               id="folder-name"
               v-model="folderName"
               class="mt-2 w-full"
               maxlength="80"
-              placeholder="e.g. Manga Vol. 1"
+              :placeholder="t('pdfSplit.folderPlaceholder')"
               :disabled="phase === 'uploading' || phase === 'processing'"
             />
           </div>
@@ -286,7 +283,7 @@ onMounted(async () => {
 
         <Button
           type="button"
-          label="Split PDF"
+          :label="t('pdfSplit.split')"
           icon="pi pi-clone"
           class="w-full sm:w-auto"
           :disabled="!canSubmit || authLoading"
@@ -296,11 +293,9 @@ onMounted(async () => {
 
         <div v-if="phase === 'uploading' || phase === 'processing' || phase === 'done'" class="mt-1">
           <p class="mb-2 text-xs text-[color:var(--color-mist)]">
-            <template v-if="phase === 'uploading'">Uploading… {{ progress }}%</template>
-            <template v-else-if="phase === 'processing'"
-              >Splitting on server… (large PDFs can take several minutes)</template
-            >
-            <template v-else>Done</template>
+            <template v-if="phase === 'uploading'">{{ t("pdfSplit.uploading", { percent: progress }) }}</template>
+            <template v-else-if="phase === 'processing'">{{ t("pdfSplit.processing") }}</template>
+            <template v-else>{{ t("pdfSplit.done") }}</template>
           </p>
           <ProgressBar :value="progress" :show-value="false" style="height: 0.5rem" />
         </div>
@@ -312,26 +307,31 @@ onMounted(async () => {
           class="rounded-xl border border-[color:var(--color-line)] bg-black/20 p-4"
         >
           <p class="text-sm text-[color:var(--color-foam)]">
-            {{ job.partCount }} parts · {{ job.pageCount }} pages ·
-            {{ Math.round(job.zipBytes / (1024 * 1024)) }} MB zip
+            {{
+              t("pdfSplit.resultStats", {
+                parts: job.partCount,
+                pages: job.pageCount,
+                mb: Math.round(job.zipBytes / (1024 * 1024)),
+              })
+            }}
           </p>
           <p
             v-if="job.libraryEbookCount > 0"
             class="mt-1 text-sm text-[color:var(--color-signal)]"
           >
-            Saved {{ job.libraryEbookCount }} PDFs to the e-book library.
+            {{ t("pdfSplit.savedToLibrary", { count: job.libraryEbookCount }) }}
           </p>
           <div class="mt-3 flex flex-wrap gap-2">
             <Button
               type="button"
-              label="Download ZIP"
+              :label="t('pdfSplit.downloadZip')"
               icon="pi pi-download"
               @click="downloadZip"
             />
             <Button
               v-if="job.libraryEbookCount > 0"
               type="button"
-              label="Open library"
+              :label="t('pdfSplit.openLibrary')"
               icon="pi pi-book"
               severity="secondary"
               outlined
@@ -339,7 +339,7 @@ onMounted(async () => {
             />
             <Button
               type="button"
-              label="Clear"
+              :label="t('pdfSplit.clear')"
               severity="secondary"
               outlined
               @click="clearJob"

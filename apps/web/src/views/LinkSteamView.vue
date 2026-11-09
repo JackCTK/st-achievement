@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
+const { t } = useI18n();
 const { bootstrap, isAuthenticated, hasSteamId, linkSteamId, loading, logout } = useAuth();
 
 const steamInput = ref("");
@@ -26,7 +28,7 @@ async function submit() {
     await linkSteamId(steamInput.value);
     await router.replace({ name: "games" });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Failed to link Steam ID";
+    error.value = err instanceof Error ? err.message : t("linkSteam.failed");
   }
 }
 
@@ -38,7 +40,7 @@ function onLogout() {
 
 <template>
   <main
-    class="relative mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-4 py-10 sm:px-6 sm:py-16"
+    class="page-shell-auth"
   >
     <section
       class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 px-5 py-8 sm:px-8 sm:py-10 md:px-12"
@@ -46,28 +48,27 @@ function onLogout() {
       <p
         class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.3em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.35em]"
       >
-        Step 2 of 2
+        {{ t("linkSteam.step") }}
       </p>
       <h1
         class="mt-3 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:mt-4 sm:text-4xl"
       >
-        Link your Steam ID
+        {{ t("linkSteam.title") }}
       </h1>
       <p class="mt-3 text-sm text-[color:var(--color-mist)] sm:text-base">
-        We need your SteamID64 to read owned games and achievements. Profile game details should be
-        set to Public.
+        {{ t("linkSteam.sub") }}
       </p>
 
       <form class="mt-6 space-y-4 sm:mt-8" @submit.prevent="submit">
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="steam-id">
-            Steam ID or profile URL
+            {{ t("linkSteam.inputLabel") }}
           </label>
           <InputText
             id="steam-id"
             v-model="steamInput"
             required
-            placeholder="7656119… or steamcommunity.com/id/yourname"
+            :placeholder="t('linkSteam.placeholder')"
             fluid
           />
         </div>
@@ -76,41 +77,13 @@ function onLogout() {
           class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-ink)]/60 px-4 py-4 text-sm text-[color:var(--color-mist)] sm:px-5"
         >
           <p class="font-[family-name:var(--font-display)] text-[color:var(--color-foam)]">
-            How to find your Steam ID
+            {{ t("linkSteam.howTitle") }}
           </p>
           <ol class="mt-3 list-decimal space-y-2 pl-5">
-            <li>
-              Open your Steam profile in a browser
-              (<code class="break-all text-[color:var(--color-signal)]">steamcommunity.com</code>).
-            </li>
-            <li>
-              If the URL looks like
-              <code class="break-all text-[color:var(--color-signal)]">/profiles/7656119…</code>,
-              copy that 17-digit number.
-            </li>
-            <li>
-              If it looks like
-              <code class="break-all text-[color:var(--color-signal)]">/id/yourname</code>, paste the
-              full URL or just the custom name — we resolve it for you.
-            </li>
-            <li>
-              Or use a lookup site such as
-              <a
-                class="text-[color:var(--color-signal)] underline"
-                href="https://steamid.io"
-                target="_blank"
-                rel="noreferrer"
-                >steamid.io</a
-              >
-              /
-              <a
-                class="text-[color:var(--color-signal)] underline"
-                href="https://www.steamidfinder.com"
-                target="_blank"
-                rel="noreferrer"
-                >steamidfinder.com</a
-              >.
-            </li>
+            <li>{{ t("linkSteam.how1") }}</li>
+            <li>{{ t("linkSteam.how2") }}</li>
+            <li>{{ t("linkSteam.how3") }}</li>
+            <li>{{ t("linkSteam.how4") }}</li>
           </ol>
         </div>
 
@@ -120,21 +93,21 @@ function onLogout() {
           <Button
             type="submit"
             class="w-full sm:w-auto"
-            :label="loading ? 'Linking…' : 'Continue'"
+            :label="loading ? t('linkSteam.linking') : t('linkSteam.continue')"
             :loading="loading"
           />
           <Button
             as="router-link"
             :to="{ name: 'ebooks' }"
             class="w-full sm:w-auto"
-            label="Skip to E-books"
+            :label="t('linkSteam.skipEbooks')"
             severity="secondary"
             outlined
           />
           <Button
             type="button"
             class="w-full sm:w-auto"
-            label="Log out"
+            :label="t('linkSteam.logout')"
             severity="secondary"
             outlined
             @click="onLogout"
