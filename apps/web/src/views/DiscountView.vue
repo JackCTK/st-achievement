@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
 import { getToken } from "../auth/token";
 import {
@@ -17,6 +18,8 @@ function uid(): string {
   return crypto.randomUUID();
 }
 
+const { t } = useI18n();
+
 const items = ref<MenuLine[]>([
   { id: uid(), name: "Cocoa", price: 52, qty: 1, personIds: [] },
   { id: uid(), name: "Black Honey", price: 60, qty: 1, personIds: [] },
@@ -32,14 +35,14 @@ const round = ref<RoundMode>("baht");
 const appTotalText = ref("82");
 const copied = ref(false);
 
-const shipOptions = [
-  { label: "By price", value: "proportional" as const },
-  { label: "Split equally", value: "equal" as const },
-];
-const roundOptions = [
-  { label: "Whole baht", value: "baht" as const },
-  { label: "2 decimals", value: "satang" as const },
-];
+const shipOptions = computed(() => [
+  { label: t("discount.byPrice"), value: "proportional" as const },
+  { label: t("discount.splitEqually"), value: "equal" as const },
+]);
+const roundOptions = computed(() => [
+  { label: t("discount.wholeBaht"), value: "baht" as const },
+  { label: t("discount.twoDecimals"), value: "satang" as const },
+]);
 
 const result = computed(() => {
   const appTotal = appTotalText.value.trim() === "" ? null : Number(appTotalText.value);
@@ -125,10 +128,10 @@ async function copySummary() {
   <div class="mx-auto min-h-screen max-w-lg px-4 py-5 pb-16 text-[#1c1917] sm:max-w-2xl sm:px-6">
     <header class="flex items-start justify-between gap-3">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#8a8174]">Food delivery</p>
-        <h1 class="mt-1 text-3xl font-semibold tracking-tight">Bill split</h1>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#8a8174]">{{ t("discount.eyebrow") }}</p>
+        <h1 class="mt-1 text-3xl font-semibold tracking-tight">{{ t("discount.title") }}</h1>
         <p class="mt-2 text-sm leading-relaxed text-[#6b6560]">
-          Enter the receipt totals and see what each item or person should pay.
+          {{ t("discount.sub") }}
         </p>
       </div>
       <RouterLink
@@ -136,14 +139,14 @@ async function copySummary() {
         :to="{ name: 'home' }"
         class="shrink-0 rounded-full border border-[#ddd6cb] bg-white px-3 py-2 text-sm"
       >
-        Back to app
+        {{ t("discount.backToApp") }}
       </RouterLink>
     </header>
 
     <section class="mt-6 rounded-2xl border border-[#e6e1d8] bg-white p-4 shadow-sm">
       <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">Items</h2>
-        <Button type="button" label="Add item" icon="pi pi-plus" size="small" @click="addItem" />
+        <h2 class="text-lg font-semibold">{{ t("discount.items") }}</h2>
+        <Button type="button" :label="t('discount.addItem')" icon="pi pi-plus" size="small" @click="addItem" />
       </div>
       <ul class="mt-3 space-y-3">
         <li
@@ -346,7 +349,7 @@ async function copySummary() {
       class="mt-4 w-full"
       size="large"
       icon="pi pi-copy"
-      :label="copied ? 'Copied' : 'Copy summary'"
+      :label="copied ? t('discount.copied') : t('discount.copySummary')"
       @click="copySummary"
     />
   </div>

@@ -6,6 +6,12 @@ import { authPlugin, requireUser, toAuthUser } from "../plugins/auth";
 import { isValidUsername, normalizeUsername } from "../lib/auth-helpers";
 import { convertImageToWebp } from "../lib/image-webp";
 import { sniffImage } from "../lib/image";
+import {
+  getOrCreateUserConfig,
+  isAppLocale,
+  toUserConfigDto,
+  updateUserConfig,
+} from "../lib/user-config";
 import { getPlayerSummary, resolveSteamIdInput } from "../services/steam";
 import {
   absolutePathForKey,
@@ -20,17 +26,23 @@ import {
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
+const configResponse = t.Object({
+  locale: t.Union([t.Literal("en"), t.Literal("th")]),
+});
+
 const userResponse = t.Object({
   id: t.Number(),
   username: t.String(),
   steamId: t.Union([t.String(), t.Null()]),
   personaName: t.String(),
   avatarUrl: t.String(),
+  config: configResponse,
 });
 
 const authBody = t.Object({
   username: t.String({ minLength: 3, maxLength: 64 }),
   password: t.String({ minLength: 8, maxLength: 128 }),
+  locale: t.Optional(t.Union([t.Literal("en"), t.Literal("th")])),
 });
 
 async function deleteLocalAvatar(url: string | null | undefined) {
@@ -92,9 +104,12 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         })
         .returning();
 
+      const initialLocale = isAppLocale(body.locale) ? body.locale : "en";
+      await getOrCreateUserConfig(user!.id, initialLocale);
+
       const token = await jwt.sign({ sub: String(user!.id) });
       set.status = 201;
-      return { token, user: toAuthUser(user!) };
+      return { token, user: await toAuthUser(user!) };
     },
     {
       detail: {
@@ -131,7 +146,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       }
 
       const token = await jwt.sign({ sub: String(user.id) });
-      return { token, user: toAuthUser(user) };
+      return { token, user: await toAuthUser(user) };
     },
     {
       detail: {
@@ -176,7 +191,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
           .where(eq(users.id, current.id))
           .returning();
 
-        return { user: toAuthUser(updated!) };
+        return { user: await toAuthUser(updated!) };
       } catch (error) {
         if (error instanceof Error && error.message === "UNAUTHORIZED") {
           set.status = 401;
@@ -339,7 +354,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       }
 
       set.status = 200;
-      return { user: toAuthUser(updated!) };
+      return { user: await toAuthUser(updated!) };
     },
     {
       detail: {
@@ -385,7 +400,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         .where(eq(users.id, current.id))
         .returning();
 
-      return { user: toAuthUser(updated!) };
+      return { user: await toAuthUser(updated!) };
     },
     {
       detail: {
@@ -417,6 +432,41 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       },
       response: {
         200: userResponse,
+        401: t.Object({ error: t.String() }),
+      },
+    },
+  )
+  .patch(
+    "/config",
+    async ({ user, body, set }) => {
+      try {
+        const current = requireUser(user);
+        if (!isAppLocale(body.locale)) {
+          set.status = 400;
+          return { error: "locale must be en or th" };
+        }
+        const updated = await updateUserConfig(current.id, { locale: body.locale });
+        return { config: toUserConfigDto(updated) };
+      } catch (error) {
+        if (error instanceof Error && error.message === "UNAUTHORIZED") {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        throw error;
+      }
+    },
+    {
+      detail: {
+        tags: ["Auth"],
+        summary: "Update user config (locale, …)",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Object({
+        locale: t.Union([t.Literal("en"), t.Literal("th")]),
+      }),
+      response: {
+        200: t.Object({ config: configResponse }),
+        400: t.Object({ error: t.String() }),
         401: t.Object({ error: t.String() }),
       },
     },

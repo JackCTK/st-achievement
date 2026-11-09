@@ -6,12 +6,18 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
 @Serializable
+data class UserConfig(
+    val locale: String = "en",
+)
+
+@Serializable
 data class AuthUser(
     val id: Int,
     val username: String,
     val steamId: String? = null,
     val personaName: String = "",
     val avatarUrl: String = "",
+    val config: UserConfig = UserConfig(),
 )
 
 @Serializable
@@ -29,6 +35,17 @@ data class AuthUserResponse(
 data class AuthCredentials(
     val username: String,
     val password: String,
+    val locale: String? = null,
+)
+
+@Serializable
+data class UpdateConfigBody(
+    val locale: String,
+)
+
+@Serializable
+data class ConfigResponse(
+    val config: UserConfig,
 )
 
 @Serializable

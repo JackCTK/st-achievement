@@ -63,7 +63,7 @@ async function resolveDownloadUser(
   if (!Number.isFinite(userId)) throw new Error("UNAUTHORIZED");
   const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!row) throw new Error("UNAUTHORIZED");
-  return toAuthUser(row);
+  return await toAuthUser(row);
 }
 
 async function resolveOwnedFolderId(

@@ -16,12 +16,19 @@ export class ApiError extends Error {
   }
 }
 
+export type AppLocale = "en" | "th";
+
+export type UserConfig = {
+  locale: AppLocale;
+};
+
 export type AuthUser = {
   id: number;
   username: string;
   steamId: string | null;
   personaName: string;
   avatarUrl: string;
+  config: UserConfig;
 };
 
 export type AuthSession = {
@@ -300,15 +307,20 @@ export type PdfSplitJob = {
 };
 
 export const api = {
-  register: (username: string, password: string) =>
+  register: (username: string, password: string, locale?: AppLocale) =>
     request<AuthSession>("/auth/register", {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, ...(locale ? { locale } : {}) }),
     }),
   login: (username: string, password: string) =>
     request<AuthSession>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ username, password }),
+    }),
+  updateConfig: (config: { locale: AppLocale }) =>
+    request<{ config: UserConfig }>("/auth/config", {
+      method: "PATCH",
+      body: JSON.stringify(config),
     }),
   linkSteamId: (steamId: string) =>
     request<{ user: AuthUser }>("/auth/steam-id", {

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,8 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cc.ctkplayground.steamtracker.R
 import cc.ctkplayground.steamtracker.data.AuthUser
 import cc.ctkplayground.steamtracker.data.TrackedGame
 import cc.ctkplayground.steamtracker.ui.components.CompletionBar
@@ -44,6 +47,7 @@ fun DashboardScreen(
     state: DashboardUiState,
     onOpenGames: () -> Unit,
     onOpenEbooks: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenGame: (Int) -> Unit,
     onSyncAll: () -> Unit,
     onRefresh: () -> Unit,
@@ -56,23 +60,41 @@ fun DashboardScreen(
                     Column {
                         Text(user.personaName.ifBlank { user.username })
                         Text(
-                            "Dashboard",
+                            stringResource(R.string.dashboard_title),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 },
                 actions = {
                     IconButton(onClick = onOpenEbooks) {
-                        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Ebooks")
+                        Icon(
+                            Icons.AutoMirrored.Filled.MenuBook,
+                            contentDescription = stringResource(R.string.nav_ebooks),
+                        )
                     }
                     IconButton(onClick = onOpenGames) {
-                        Icon(Icons.Default.SportsEsports, contentDescription = "Games")
+                        Icon(
+                            Icons.Default.SportsEsports,
+                            contentDescription = stringResource(R.string.nav_games),
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.action_settings),
+                        )
                     }
                     IconButton(onClick = onSyncAll, enabled = !state.syncing && !state.loading) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Sync all")
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.action_sync_all),
+                        )
                     }
                     IconButton(onClick = onLogout) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout")
+                        Icon(
+                            Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = stringResource(R.string.action_logout),
+                        )
                     }
                 },
             )

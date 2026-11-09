@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import type { AppLocale } from "../api/client";
 import { resolveApiAssetUrl } from "../api/base";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
+const { t } = useI18n();
 const {
   user,
   isAuthenticated,
@@ -15,6 +18,7 @@ const {
   changePassword,
   uploadAvatar,
   deleteAvatar,
+  updateLocale,
   loading,
 } = useAuth();
 
@@ -33,6 +37,16 @@ const avatarError = ref<string | null>(null);
 const avatarSuccess = ref<string | null>(null);
 const avatarBusy = ref(false);
 
+const localeBusy = ref(false);
+const localeError = ref<string | null>(null);
+const localeSuccess = ref<string | null>(null);
+const selectedLocale = ref<AppLocale>("en");
+
+const localeOptions = computed(() => [
+  { label: t("common.english"), value: "en" as const },
+  { label: t("common.thai"), value: "th" as const },
+]);
+
 const hasCustomAvatar = computed(() =>
   Boolean(user.value?.avatarUrl?.includes("/auth/avatars/")),
 );
@@ -47,17 +61,35 @@ onMounted(async () => {
     return;
   }
   steamInput.value = user.value?.steamId ?? "";
+  selectedLocale.value = user.value?.config?.locale === "th" ? "th" : "en";
 });
+
+async function onLocaleChange(locale: AppLocale) {
+  if (locale === user.value?.config?.locale) return;
+  localeError.value = null;
+  localeSuccess.value = null;
+  localeBusy.value = true;
+  selectedLocale.value = locale;
+  try {
+    await updateLocale(locale);
+    localeSuccess.value = t("settings.languageSaved");
+  } catch (err) {
+    selectedLocale.value = user.value?.config?.locale === "th" ? "th" : "en";
+    localeError.value = err instanceof Error ? err.message : t("settings.languageFailed");
+  } finally {
+    localeBusy.value = false;
+  }
+}
 
 async function saveSteamId() {
   steamError.value = null;
   steamSuccess.value = null;
   try {
     await linkSteamId(steamInput.value);
-    steamSuccess.value = "Steam profile updated.";
+    steamSuccess.value = t("settings.steamUpdated");
     steamInput.value = user.value?.steamId ?? steamInput.value;
   } catch (err) {
-    steamError.value = err instanceof Error ? err.message : "Failed to update Steam ID";
+    steamError.value = err instanceof Error ? err.message : t("settings.steamFailed");
   }
 }
 
@@ -65,17 +97,17 @@ async function savePassword() {
   passwordError.value = null;
   passwordSuccess.value = null;
   if (newPassword.value !== confirmPassword.value) {
-    passwordError.value = "New password and confirmation do not match.";
+    passwordError.value = t("settings.passwordMismatch");
     return;
   }
   try {
     await changePassword(currentPassword.value, newPassword.value);
-    passwordSuccess.value = "Password changed.";
+    passwordSuccess.value = t("settings.passwordChanged");
     currentPassword.value = "";
     newPassword.value = "";
     confirmPassword.value = "";
   } catch (err) {
-    passwordError.value = err instanceof Error ? err.message : "Failed to change password";
+    passwordError.value = err instanceof Error ? err.message : t("settings.passwordFailed");
   }
 }
 
@@ -102,7 +134,7 @@ async function onAvatarChange(event: Event) {
     await uploadAvatar(file);
     avatarSuccess.value = "Profile image updated.";
   } catch (err) {
-    avatarError.value = err instanceof Error ? err.message : "Failed to upload image";
+    avatarError.value = err instanceof Error ? err.message : t("settings.avatarFailed");
   } finally {
     avatarBusy.value = false;
     input.value = "";
@@ -115,9 +147,9 @@ async function onRemoveAvatar() {
   avatarBusy.value = true;
   try {
     await deleteAvatar();
-    avatarSuccess.value = "Profile image removed.";
+    avatarSuccess.value = t("settings.avatarRemoved");
   } catch (err) {
-    avatarError.value = err instanceof Error ? err.message : "Failed to remove image";
+    avatarError.value = err instanceof Error ? err.message : t("settings.avatarRemoveFailed");
   } finally {
     avatarBusy.value = false;
   }
@@ -130,19 +162,40 @@ async function onRemoveAvatar() {
 
     <header class="mb-8">
       <h1 class="font-[family-name:var(--font-display)] text-3xl text-[color:var(--color-foam)] sm:text-4xl">
-        Account settings
+        {{ t("settings.title") }}
       </h1>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        Update your profile image, Steam ID, or password.
+        {{ t("settings.subtitle") }}
       </p>
     </header>
 
     <section class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
       <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
-        Profile image
+        {{ t("settings.language") }}
       </h2>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        Uploads are converted to WebP and resized before saving. Custom images are kept when you refresh Steam.
+        {{ t("settings.languageHint") }}
+      </p>
+      <SelectButton
+        class="mt-5"
+        :model-value="selectedLocale"
+        :options="localeOptions"
+        option-label="label"
+        option-value="value"
+        :allow-empty="false"
+        :disabled="localeBusy || loading"
+        @update:model-value="(value: AppLocale) => void onLocaleChange(value)"
+      />
+      <Message v-if="localeError" class="mt-3" severity="error" size="small">{{ localeError }}</Message>
+      <Message v-if="localeSuccess" class="mt-3" severity="success" size="small">{{ localeSuccess }}</Message>
+    </section>
+
+    <section class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
+        {{ t("settings.profileImage") }}
+      </h2>
+      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+        {{ t("settings.profileImageHint") }}
       </p>
 
       <div class="mt-5 flex flex-wrap items-center gap-4">
@@ -170,7 +223,7 @@ async function onRemoveAvatar() {
           <Button
             type="button"
             icon="pi pi-upload"
-            label="Upload image"
+            :label="t('settings.uploadImage')"
             :loading="avatarBusy || loading"
             @click="avatarInput?.click()"
           />
@@ -180,7 +233,7 @@ async function onRemoveAvatar() {
             severity="secondary"
             outlined
             icon="pi pi-trash"
-            label="Remove"
+            :label="t('settings.removeImage')"
             :disabled="avatarBusy || loading"
             @click="onRemoveAvatar"
           />
@@ -192,22 +245,21 @@ async function onRemoveAvatar() {
 
     <section class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
       <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
-        Steam ID
+        {{ t("settings.steamId") }}
       </h2>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        Current:
-        <span class="text-[color:var(--color-foam)]">{{ user?.steamId || "Not linked" }}</span>
+        {{ t("settings.current") }}
+        <span class="text-[color:var(--color-foam)]">{{ user?.steamId || t("common.notLinked") }}</span>
         <span v-if="user?.personaName"> · {{ user.personaName }}</span>
       </p>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        Game details on Steam must be <strong class="text-[color:var(--color-foam)]">Public</strong>
-        or library search will fail.
+        {{ t("settings.steamPublicHint") }}
       </p>
 
       <form class="mt-5 space-y-4" @submit.prevent="saveSteamId">
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="settings-steam">
-            SteamID64, profile URL, or vanity name
+            {{ t("settings.steamInputLabel") }}
           </label>
           <InputText
             id="settings-steam"
@@ -220,7 +272,7 @@ async function onRemoveAvatar() {
         <Message v-if="steamSuccess" severity="success" size="small">{{ steamSuccess }}</Message>
         <Button
           type="submit"
-          :label="loading ? 'Saving…' : 'Save Steam ID'"
+          :label="loading ? t('common.saving') : t('settings.saveSteamId')"
           :loading="loading"
         />
       </form>
@@ -228,12 +280,12 @@ async function onRemoveAvatar() {
 
     <section class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
       <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
-        Change password
+        {{ t("settings.changePassword") }}
       </h2>
       <form class="mt-5 space-y-4" @submit.prevent="savePassword">
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="current-password">
-            Current password
+            {{ t("settings.currentPassword") }}
           </label>
           <Password
             inputId="current-password"
@@ -247,7 +299,7 @@ async function onRemoveAvatar() {
         </div>
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="new-password">
-            New password
+            {{ t("settings.newPassword") }}
           </label>
           <Password
             inputId="new-password"
@@ -262,7 +314,7 @@ async function onRemoveAvatar() {
         </div>
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="confirm-password">
-            Confirm new password
+            {{ t("settings.confirmPassword") }}
           </label>
           <Password
             inputId="confirm-password"
@@ -279,7 +331,7 @@ async function onRemoveAvatar() {
         <Message v-if="passwordSuccess" severity="success" size="small">{{ passwordSuccess }}</Message>
         <Button
           type="submit"
-          :label="loading ? 'Saving…' : 'Change password'"
+          :label="loading ? t('common.saving') : t('settings.changePassword')"
           :loading="loading"
         />
       </form>

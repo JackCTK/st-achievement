@@ -29,6 +29,17 @@ export const users = pgTable(
   ],
 );
 
+/** Per-user preferences (1:1). New prefs = new typed columns + migration. */
+export const userConfigs = pgTable("user_configs", {
+  userId: integer("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** UI language: en | th */
+  locale: varchar("locale", { length: 8 }).notNull().default("en"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const trackedGames = pgTable(
   "tracked_games",
   {
@@ -321,6 +332,7 @@ export const pdfSplitJobs = pgTable(
 );
 
 export type User = typeof users.$inferSelect;
+export type UserConfig = typeof userConfigs.$inferSelect;
 export type TrackedGame = typeof trackedGames.$inferSelect;
 export type Achievement = typeof achievements.$inferSelect;
 export type UserAchievement = typeof userAchievements.$inferSelect;

@@ -4,6 +4,11 @@ import { jwt } from "@elysiajs/jwt";
 import { db } from "../db";
 import { users, type User } from "../db/schema";
 import { env } from "../env";
+import {
+  getOrCreateUserConfig,
+  toUserConfigDto,
+  type UserConfigDto,
+} from "../lib/user-config";
 
 export type AuthUser = {
   id: number;
@@ -11,16 +16,24 @@ export type AuthUser = {
   steamId: string | null;
   personaName: string;
   avatarUrl: string;
+  config: UserConfigDto;
 };
 
-function toAuthUser(user: User): AuthUser {
+export async function buildAuthUser(user: User): Promise<AuthUser> {
+  const config = await getOrCreateUserConfig(user.id);
   return {
     id: user.id,
     username: user.username,
     steamId: user.steamId,
     personaName: user.personaName,
     avatarUrl: user.avatarUrl,
+    config: toUserConfigDto(config),
   };
+}
+
+/** @deprecated use buildAuthUser — kept name for call-site clarity during migration */
+export async function toAuthUser(user: User): Promise<AuthUser> {
+  return buildAuthUser(user);
 }
 
 export const authPlugin = new Elysia({ name: "auth" })
@@ -53,7 +66,7 @@ export const authPlugin = new Elysia({ name: "auth" })
       return { user: null as AuthUser | null };
     }
 
-    return { user: toAuthUser(user) };
+    return { user: await buildAuthUser(user) };
   });
 
 export function requireUser(user: AuthUser | null): AuthUser {
@@ -69,5 +82,3 @@ export function requireSteamId(user: AuthUser): string {
   }
   return user.steamId;
 }
-
-export { toAuthUser };

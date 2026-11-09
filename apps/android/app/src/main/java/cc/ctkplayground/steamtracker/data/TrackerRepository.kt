@@ -3,13 +3,17 @@ package cc.ctkplayground.steamtracker.data
 class TrackerRepository(
     private val client: ApiClient,
     private val tokenStore: TokenStore,
+    private val localeStore: LocaleStore,
 ) {
     suspend fun bootstrap(): AuthUser? {
         client.warmToken()
+        localeStore.applyAppLocale(localeStore.getLocale())
         val token = tokenStore.getToken() ?: return null
         client.updateCachedToken(token)
         return try {
-            client.call { me() }
+            val user = client.call { me() }
+            syncLocaleFromUser(user)
+            user
         } catch (_: ApiException) {
             null
         }
@@ -19,13 +23,18 @@ class TrackerRepository(
         val session = client.call { login(AuthCredentials(username, password)) }
         tokenStore.setToken(session.token)
         client.updateCachedToken(session.token)
+        syncLocaleFromUser(session.user)
         return session.user
     }
 
     suspend fun register(username: String, password: String): AuthUser {
-        val session = client.call { register(AuthCredentials(username, password)) }
+        val locale = localeStore.getLocale()
+        val session = client.call {
+            register(AuthCredentials(username, password, locale = locale))
+        }
         tokenStore.setToken(session.token)
         client.updateCachedToken(session.token)
+        syncLocaleFromUser(session.user)
         return session.user
     }
 
@@ -34,8 +43,23 @@ class TrackerRepository(
         client.updateCachedToken(null)
     }
 
-    suspend fun linkSteam(steamId: String): AuthUser =
-        client.call { linkSteamId(SteamIdBody(steamId)).user }
+    suspend fun linkSteam(steamId: String): AuthUser {
+        val user = client.call { linkSteamId(SteamIdBody(steamId)).user }
+        syncLocaleFromUser(user)
+        return user
+    }
+
+    suspend fun updateLocale(locale: String): UserConfig {
+        val config = client.call { updateConfig(UpdateConfigBody(locale)).config }
+        localeStore.setLocale(config.locale)
+        return config
+    }
+
+    suspend fun currentLocale(): String = localeStore.getLocale()
+
+    private suspend fun syncLocaleFromUser(user: AuthUser) {
+        localeStore.setLocale(user.config.locale)
+    }
 
     suspend fun dashboard(): DashboardSummary = client.call { dashboard() }
 

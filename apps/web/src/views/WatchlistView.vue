@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
   api,
@@ -18,6 +19,7 @@ type WatchedFilter = "all" | "unwatched" | "watched";
 type MediaFilter = "all" | WatchlistMediaType;
 
 const router = useRouter();
+const { t } = useI18n();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 const { showError } = useAppToast();
 
@@ -421,12 +423,12 @@ onMounted(async () => {
         <p
           class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.28em] text-[color:var(--color-signal)]"
         >
-          Watchlist
+          {{ t("watchlist.eyebrow") }}
         </p>
         <h1
           class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
         >
-          Movies &amp; TV
+          {{ t("watchlist.title") }}
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)]">
           {{ unwatchedCount }} to watch · {{ watchedCount }} watched · {{ totalCount }} total
@@ -434,7 +436,7 @@ onMounted(async () => {
       </div>
       <Button
         type="button"
-        label="Add"
+        :label="t('watchlist.add')"
         icon="pi pi-search"
         class="w-full sm:w-auto"
         @click="openSearch"
@@ -655,7 +657,7 @@ onMounted(async () => {
     <Dialog
       v-model:visible="searchOpen"
       modal
-      header="Add to watchlist"
+      :header="t('watchlist.addHeader')"
       class="w-[min(100vw-1.5rem,32rem)]"
       :dismissable-mask="true"
       @hide="closeSearch"
@@ -676,14 +678,14 @@ onMounted(async () => {
           <InputText
             v-model="searchQ"
             class="flex-1"
-            placeholder="Search title…"
+            :placeholder="t('watchlist.searchPlaceholder')"
             @keyup.enter="runSearch"
           />
           <Button
             type="button"
             icon="pi pi-search"
             :loading="searchLoading"
-            aria-label="Search"
+            :aria-label="t('watchlist.search')"
             @click="runSearch"
           />
         </div>

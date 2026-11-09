@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { api, type SupplyItem } from "../api/client";
 import { getToken } from "../auth/token";
@@ -12,6 +13,7 @@ import { ensurePushSubscription } from "../lib/push";
 type StatusFilter = "all" | "low" | "ok";
 
 const router = useRouter();
+const { t } = useI18n();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 const { showError, showSuccess } = useAppToast();
 
@@ -42,22 +44,22 @@ const deleteTarget = ref<SupplyItem | null>(null);
 
 const unitSuggestions = ["pcs", "bottle", "roll", "box", "bag", "ml", "g", "pack"];
 
-const statusOptions = [
-  { label: "Low", value: "low" as const },
-  { label: "All", value: "all" as const },
-  { label: "OK", value: "ok" as const },
-];
+const statusOptions = computed(() => [
+  { label: t("supplies.filterLow"), value: "low" as const },
+  { label: t("supplies.filterAll"), value: "all" as const },
+  { label: t("supplies.filterOk"), value: "ok" as const },
+]);
 
-const sortOptions = [
-  { label: "Low first", value: "low-first" as const },
-  { label: "Name", value: "name" as const },
-  { label: "Recently updated", value: "recent" as const },
-];
+const sortOptions = computed(() => [
+  { label: t("supplies.sortLowFirst"), value: "low-first" as const },
+  { label: t("supplies.sortName"), value: "name" as const },
+  { label: t("supplies.sortRecent"), value: "recent" as const },
+]);
 
 const emptyHint = computed(() => {
-  if (totalCount.value === 0) return "Add household supplies like tissue, soap, or dish soap";
-  if (statusFilter.value === "low") return "Nothing is running low — nice!";
-  return "No items match this filter";
+  if (totalCount.value === 0) return t("supplies.emptyAdd");
+  if (statusFilter.value === "low") return t("supplies.emptyLow");
+  return t("supplies.emptyFilter");
 });
 
 async function loadList() {
@@ -110,7 +112,7 @@ function openEdit(item: SupplyItem) {
 async function saveEditor() {
   const name = formName.value.trim();
   if (!name) {
-    showError("Enter a name first");
+    showError(t("supplies.enterName"));
     return;
   }
   const quantity = Math.max(0, Number(formQuantity.value) || 0);
@@ -242,11 +244,11 @@ async function remindLow() {
     void ensurePushSubscription();
     const result = await api.remindLowSupplies();
     if (!result.lowCount) {
-      showSuccess("Nothing is running low");
+      showSuccess(t("supplies.nothingLow"));
     } else if (result.sent) {
-      showSuccess(`Sent a reminder for ${result.lowCount} item(s)`);
+      showSuccess(t("supplies.remindSent", { count: result.lowCount }));
     } else {
-      showError("Couldn’t send reminder — check browser notification permission");
+      showError(t("supplies.remindFailed"));
     }
   } catch (e) {
     showError(errorMessage(e, "Failed to send reminder"));
@@ -279,21 +281,21 @@ onMounted(async () => {
         <p
           class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.28em] text-[color:var(--color-signal)]"
         >
-          Home
+          {{ t("supplies.eyebrow") }}
         </p>
         <h1
           class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
         >
-          Home supplies
+          {{ t("supplies.title") }}
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-          {{ lowCount }} low · {{ okCount }} OK · {{ totalCount }} total
+          {{ t("supplies.counts", { low: lowCount, ok: okCount, total: totalCount }) }}
         </p>
       </div>
       <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
         <Button
           type="button"
-          label="Remind low stock"
+          :label="t('supplies.remindLow')"
           icon="pi pi-bell"
           severity="secondary"
           outlined
@@ -304,7 +306,7 @@ onMounted(async () => {
         />
         <Button
           type="button"
-          label="Add"
+          :label="t('common.add')"
           icon="pi pi-plus"
           class="w-full sm:w-auto"
           @click="openCreate"
@@ -355,10 +357,10 @@ onMounted(async () => {
           <div class="min-w-0">
             <p class="truncate font-medium text-[color:var(--color-foam)]">{{ item.name }}</p>
             <p class="mt-1 text-sm text-[color:var(--color-mist)]">
-              Left
+              {{ t("supplies.left") }}
               <span class="font-semibold text-[color:var(--color-foam)]">{{ item.quantity }}</span>
               {{ item.unit }}
-              · alert at ≤ {{ item.lowThreshold }} {{ item.unit }}
+              · {{ t("supplies.alertAt", { threshold: item.lowThreshold, unit: item.unit }) }}
             </p>
           </div>
           <span
@@ -369,7 +371,7 @@ onMounted(async () => {
                 : 'bg-[color:var(--color-signal)]/15 text-[color:var(--color-signal)]'
             "
           >
-            {{ item.isLow ? "Low" : "OK" }}
+            {{ item.isLow ? t("supplies.low") : t("supplies.ok") }}
           </span>
         </div>
         <p
@@ -386,7 +388,7 @@ onMounted(async () => {
             severity="secondary"
             outlined
             :disabled="busyId === item.id || item.quantity <= 0"
-            aria-label="Use 1"
+            :aria-label="t('supplies.useOne')"
             @click="adjustQuantity(item, -1)"
           />
           <Button
@@ -396,13 +398,13 @@ onMounted(async () => {
             severity="secondary"
             outlined
             :disabled="busyId === item.id"
-            aria-label="Add 1"
+            :aria-label="t('supplies.addOne')"
             @click="adjustQuantity(item, 1)"
           />
           <Button
             type="button"
             size="small"
-            label="Edit"
+            :label="t('common.edit')"
             icon="pi pi-pencil"
             severity="secondary"
             outlined
@@ -416,7 +418,7 @@ onMounted(async () => {
             outlined
             icon="pi pi-trash"
             :disabled="busyId === item.id"
-            aria-label="Delete"
+            :aria-label="t('common.delete')"
             @click="deleteTarget = item"
           />
         </div>
@@ -426,25 +428,25 @@ onMounted(async () => {
     <Dialog
       v-model:visible="editorOpen"
       modal
-      :header="editorMode === 'create' ? 'Add supply' : 'Edit supply'"
+      :header="editorMode === 'create' ? t('supplies.addSupply') : t('supplies.editSupply')"
       class="w-[min(100vw-1.5rem,28rem)]"
       :dismissable-mask="true"
     >
       <div class="flex flex-col gap-3">
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">Name</label>
-          <InputText v-model="formName" class="mt-2 w-full" maxlength="120" placeholder="e.g. Toilet paper" />
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">{{ t("supplies.name") }}</label>
+          <InputText v-model="formName" class="mt-2 w-full" maxlength="120" :placeholder="t('supplies.namePlaceholder')" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
-              >Quantity left</label
+              >{{ t("supplies.quantityLeft") }}</label
             >
             <InputNumber v-model="formQuantity" class="mt-2 w-full" :min="0" :max-fraction-digits="2" />
           </div>
           <div>
             <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
-              >Unit</label
+              >{{ t("supplies.unit") }}</label
             >
             <InputText v-model="formUnit" class="mt-2 w-full" maxlength="32" list="supply-units" />
             <datalist id="supply-units">
@@ -454,7 +456,7 @@ onMounted(async () => {
         </div>
         <div>
           <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
-            >Alert when ≤</label
+            >{{ t("supplies.alertWhen") }}</label
           >
           <InputNumber
             v-model="formLowThreshold"
@@ -464,32 +466,32 @@ onMounted(async () => {
           />
         </div>
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">Notes</label>
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">{{ t("supplies.notes") }}</label>
           <Textarea v-model="formNotes" class="mt-2 w-full" rows="2" maxlength="2000" auto-resize />
         </div>
       </div>
       <template #footer>
-        <Button type="button" label="Cancel" severity="secondary" text @click="editorOpen = false" />
-        <Button type="button" label="Save" icon="pi pi-check" :loading="saving" @click="saveEditor" />
+        <Button type="button" :label="t('common.cancel')" severity="secondary" text @click="editorOpen = false" />
+        <Button type="button" :label="t('common.save')" icon="pi pi-check" :loading="saving" @click="saveEditor" />
       </template>
     </Dialog>
 
     <Dialog
       :visible="Boolean(deleteTarget)"
       modal
-      header="Delete item?"
+      :header="t('supplies.deleteTitle')"
       class="w-[min(100vw-1.5rem,24rem)]"
       :dismissable-mask="true"
       @update:visible="(value: boolean) => { if (!value) deleteTarget = null }"
     >
       <p class="text-sm text-[color:var(--color-mist)]">
-        Remove <span class="text-[color:var(--color-foam)]">{{ deleteTarget?.name }}</span> from the list?
+        {{ t("supplies.deleteBody", { name: deleteTarget?.name ?? "" }) }}
       </p>
       <template #footer>
-        <Button type="button" label="Cancel" severity="secondary" text @click="deleteTarget = null" />
+        <Button type="button" :label="t('common.cancel')" severity="secondary" text @click="deleteTarget = null" />
         <Button
           type="button"
-          label="Delete"
+          :label="t('common.delete')"
           severity="danger"
           icon="pi pi-trash"
           :loading="busyId === deleteTarget?.id"

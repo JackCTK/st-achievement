@@ -1,19 +1,33 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
+import type { AppLocale } from "../api/client";
 import { useAuth } from "../composables/useAuth";
+import { applyLocale, readStoredLocale } from "../i18n";
 
 const router = useRouter();
+const { t, locale } = useI18n();
 const { bootstrap, isAuthenticated, login, register, loading } = useAuth();
 
 const mode = ref<"login" | "register">("login");
 const username = ref("");
 const password = ref("");
 const error = ref<string | null>(null);
-const authModes = [
-  { label: "Log in", value: "login" },
-  { label: "Register", value: "register" },
-];
+const guestLocale = ref<AppLocale>(readStoredLocale("en"));
+const authModes = computed(() => [
+  { label: t("login.logIn"), value: "login" as const },
+  { label: t("login.register"), value: "register" as const },
+]);
+const localeOptions = computed(() => [
+  { label: t("common.english"), value: "en" as const },
+  { label: t("common.thai"), value: "th" as const },
+]);
+
+function onGuestLocale(next: AppLocale) {
+  guestLocale.value = next;
+  applyLocale(next);
+}
 
 onMounted(async () => {
   await bootstrap();
@@ -24,15 +38,15 @@ onMounted(async () => {
 
 async function submit() {
   error.value = null;
-    try {
-      if (mode.value === "login") {
-        await login(username.value, password.value);
-      } else {
-        await register(username.value, password.value);
-      }
-      await router.replace({ name: "home" });
+  try {
+    if (mode.value === "login") {
+      await login(username.value, password.value);
+    } else {
+      await register(username.value, password.value);
+    }
+    await router.replace({ name: "home" });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : "Authentication failed";
+    error.value = err instanceof Error ? err.message : t("login.authFailed");
   }
 }
 </script>
@@ -51,17 +65,17 @@ async function submit() {
       <p
         class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.3em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.35em]"
       >
-        Apps
+        {{ t("login.eyebrow") }}
       </p>
 
       <h1
         class="mt-4 max-w-xl font-[family-name:var(--font-display)] text-3xl leading-[1.05] tracking-tight text-[color:var(--color-foam)] sm:mt-5 sm:text-5xl sm:leading-[0.95] md:text-6xl"
       >
-        One account, two tools.
+        {{ t("login.headline") }}
       </h1>
 
       <p class="mt-4 max-w-lg text-sm text-[color:var(--color-mist)] sm:mt-5 sm:text-base md:text-lg">
-        Sign in with a username and password, then choose Steam achievements or the e-book reader.
+        {{ t("login.sub") }}
       </p>
 
       <div class="mt-6 sm:mt-8">
@@ -77,7 +91,7 @@ async function submit() {
       <form class="mt-6 max-w-md space-y-4 sm:mt-8" @submit.prevent="submit">
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="username">
-            Username
+            {{ t("login.username") }}
           </label>
           <InputText
             id="username"
@@ -89,7 +103,7 @@ async function submit() {
         </div>
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="password">
-            Password
+            {{ t("login.password") }}
           </label>
           <Password
             inputId="password"
@@ -106,13 +120,30 @@ async function submit() {
 
         <Button
           type="submit"
-          :label="loading ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'"
+          :label="
+            loading
+              ? t('common.pleaseWait')
+              : mode === 'login'
+                ? t('login.submitLogin')
+                : t('login.submitRegister')
+          "
           :loading="loading"
         />
       </form>
       <RouterLink :to="{ name: 'discount' }" class="mt-6 inline-flex text-sm text-[color:var(--color-mist)]">
-        Bill split — no login required
+        {{ t("login.guestBillSplit") }}
       </RouterLink>
+
+      <div class="mt-6">
+        <SelectButton
+          :model-value="(locale as AppLocale) || guestLocale"
+          :options="localeOptions"
+          option-label="label"
+          option-value="value"
+          :allow-empty="false"
+          @update:model-value="(value: AppLocale) => onGuestLocale(value)"
+        />
+      </div>
     </section>
   </main>
 </template>

@@ -1,11 +1,18 @@
 import { computed, ref } from "vue";
-import { api, type AuthUser } from "../api/client";
+import { api, type AuthUser, type AppLocale } from "../api/client";
 import { clearToken, getToken, setToken } from "../auth/token";
+import { applyLocale, isAppLocale, readStoredLocale } from "../i18n";
 import { useGamesStore } from "../stores/games";
 
 const user = ref<AuthUser | null>(null);
 const loading = ref(false);
 const bootstrapped = ref(false);
+
+function syncLocaleFromUser(next: AuthUser | null) {
+  if (next?.config?.locale && isAppLocale(next.config.locale)) {
+    applyLocale(next.config.locale);
+  }
+}
 
 export function useAuth() {
   const isAuthenticated = computed(
@@ -17,6 +24,7 @@ export function useAuth() {
   async function bootstrap() {
     if (bootstrapped.value) return;
     bootstrapped.value = true;
+    applyLocale(readStoredLocale("en"));
     if (!getToken()) {
       user.value = null;
       return;
@@ -24,6 +32,7 @@ export function useAuth() {
     loading.value = true;
     try {
       user.value = await api.me();
+      syncLocaleFromUser(user.value);
     } catch {
       clearToken();
       user.value = null;
@@ -35,9 +44,11 @@ export function useAuth() {
   async function register(username: string, password: string) {
     loading.value = true;
     try {
-      const session = await api.register(username, password);
+      const locale = readStoredLocale("en");
+      const session = await api.register(username, password, locale);
       setToken(session.token);
       user.value = session.user;
+      syncLocaleFromUser(session.user);
       return session.user;
     } finally {
       loading.value = false;
@@ -50,10 +61,20 @@ export function useAuth() {
       const session = await api.login(username, password);
       setToken(session.token);
       user.value = session.user;
+      syncLocaleFromUser(session.user);
       return session.user;
     } finally {
       loading.value = false;
     }
+  }
+
+  async function updateLocale(locale: AppLocale) {
+    applyLocale(locale);
+    const { config } = await api.updateConfig({ locale });
+    if (user.value) {
+      user.value = { ...user.value, config };
+    }
+    return config;
   }
 
   async function linkSteamId(steamId: string) {
@@ -62,6 +83,7 @@ export function useAuth() {
       const previousSteamId = user.value?.steamId ?? null;
       const { user: updated } = await api.linkSteamId(steamId);
       user.value = updated;
+      syncLocaleFromUser(updated);
       if (previousSteamId && previousSteamId !== updated.steamId) {
         useGamesStore().$reset();
       }
@@ -117,6 +139,7 @@ export function useAuth() {
     bootstrap,
     register,
     login,
+    updateLocale,
     linkSteamId,
     changePassword,
     uploadAvatar,

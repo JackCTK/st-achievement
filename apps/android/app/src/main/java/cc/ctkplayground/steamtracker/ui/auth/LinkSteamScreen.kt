@@ -23,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import cc.ctkplayground.steamtracker.R
 import cc.ctkplayground.steamtracker.ui.components.ErrorText
 
 @Composable
@@ -46,9 +48,9 @@ fun LinkSteamScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Link Steam", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.link_steam_title), style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Paste your SteamID64 or profile URL",
+            stringResource(R.string.link_steam_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
@@ -57,7 +59,7 @@ fun LinkSteamScreen(
         OutlinedTextField(
             value = steamId,
             onValueChange = { steamId = it },
-            label = { Text("Steam ID / profile URL") },
+            label = { Text(stringResource(R.string.link_steam_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             enabled = !loading,
@@ -73,13 +75,19 @@ fun LinkSteamScreen(
             enabled = !loading && steamId.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (loading) "Linking…" else "Link Steam ID")
+            Text(
+                if (loading) {
+                    stringResource(R.string.link_steam_busy)
+                } else {
+                    stringResource(R.string.link_steam_submit)
+                },
+            )
         }
         TextButton(onClick = onOpenEbooks, enabled = !loading) {
-            Text("Read ebooks instead")
+            Text(stringResource(R.string.link_steam_ebooks))
         }
         TextButton(onClick = onLogout, enabled = !loading) {
-            Text("Sign out")
+            Text(stringResource(R.string.action_logout))
         }
     }
 }

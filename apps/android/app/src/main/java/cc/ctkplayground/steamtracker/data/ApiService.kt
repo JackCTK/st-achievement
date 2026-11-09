@@ -22,6 +22,9 @@ interface ApiService {
     @POST("auth/steam-id")
     suspend fun linkSteamId(@Body body: SteamIdBody): AuthUserResponse
 
+    @PATCH("auth/config")
+    suspend fun updateConfig(@Body body: UpdateConfigBody): ConfigResponse
+
     @GET("dashboard")
     suspend fun dashboard(): DashboardSummary
 

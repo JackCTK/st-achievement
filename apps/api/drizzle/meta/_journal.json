@@ -134,6 +134,13 @@
       "when": 1794600000000,
       "tag": "0018_supply_items",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794700000000,
+      "tag": "0019_user_configs",
+      "breakpoints": true
     }
   ]
 }

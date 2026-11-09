@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
+import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import type Menu from "primevue/menu";
 import { resolveApiAssetUrl } from "../api/base";
@@ -9,6 +10,7 @@ import { useUploadsStore } from "../stores/uploads";
 
 const router = useRouter();
 const route = useRoute();
+const { t } = useI18n();
 const { user, logout } = useAuth();
 const menu = ref<InstanceType<typeof Menu> | null>(null);
 const light = computed(() => route.meta.theme === "ebook");
@@ -24,16 +26,16 @@ function onLogout() {
 }
 
 const menuItems = computed(() => [
-  { label: "Home", icon: "pi pi-home", command: () => void router.push({ name: "home" }) },
-  { label: "Games", icon: "pi pi-trophy", command: () => void router.push({ name: "games" }) },
-  { label: "E-books", icon: "pi pi-book", command: () => void router.push({ name: "ebooks" }) },
-  { label: "Watchlist", icon: "pi pi-video", command: () => void router.push({ name: "watchlist" }) },
-  { label: "Supplies", icon: "pi pi-box", command: () => void router.push({ name: "supplies" }) },
-  { label: "Split PDF", icon: "pi pi-clone", command: () => void router.push({ name: "pdf-split" }) },
-  { label: "Bill split", icon: "pi pi-percentage", command: () => void router.push({ name: "discount" }) },
-  { label: "Settings", icon: "pi pi-cog", command: () => void router.push({ name: "settings" }) },
+  { label: t("nav.home"), icon: "pi pi-home", command: () => void router.push({ name: "home" }) },
+  { label: t("nav.games"), icon: "pi pi-trophy", command: () => void router.push({ name: "games" }) },
+  { label: t("nav.ebooks"), icon: "pi pi-book", command: () => void router.push({ name: "ebooks" }) },
+  { label: t("nav.watchlist"), icon: "pi pi-video", command: () => void router.push({ name: "watchlist" }) },
+  { label: t("nav.supplies"), icon: "pi pi-box", command: () => void router.push({ name: "supplies" }) },
+  { label: t("nav.pdfSplit"), icon: "pi pi-clone", command: () => void router.push({ name: "pdf-split" }) },
+  { label: t("nav.billSplit"), icon: "pi pi-percentage", command: () => void router.push({ name: "discount" }) },
+  { label: t("nav.settings"), icon: "pi pi-cog", command: () => void router.push({ name: "settings" }) },
   { separator: true },
-  { label: "Log out", icon: "pi pi-sign-out", command: onLogout },
+  { label: t("nav.logout"), icon: "pi pi-sign-out", command: onLogout },
 ]);
 </script>
 
@@ -51,7 +53,7 @@ const menuItems = computed(() => [
           : 'font-[family-name:var(--font-display)] text-[color:var(--color-foam)] hover:text-[color:var(--color-signal)]'
       "
     >
-      Apps
+      {{ t("titles.apps") }}
     </RouterLink>
 
     <div class="relative flex shrink-0 items-center gap-2">
@@ -86,7 +88,7 @@ const menuItems = computed(() => [
         severity="secondary"
         rounded
         outlined
-        aria-label="Open menu"
+        :aria-label="t('nav.openMenu')"
         @click="menu?.toggle($event)"
       />
       <Menu ref="menu" :model="menuItems" popup />

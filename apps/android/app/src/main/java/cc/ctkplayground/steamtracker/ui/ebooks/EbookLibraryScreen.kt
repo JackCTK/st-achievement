@@ -32,8 +32,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cc.ctkplayground.steamtracker.R
 import cc.ctkplayground.steamtracker.data.Ebook
 import cc.ctkplayground.steamtracker.ui.components.ErrorText
 import cc.ctkplayground.steamtracker.ui.components.LoadingBox
@@ -57,10 +59,13 @@ fun EbookLibraryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ebooks") },
+                title = { Text(stringResource(R.string.ebooks_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
                 actions = {
@@ -68,7 +73,10 @@ fun EbookLibraryScreen(
                         onClick = onRefresh,
                         enabled = !state.loading && !state.refreshing,
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.action_refresh),
+                        )
                     }
                 },
             )
@@ -80,7 +88,7 @@ fun EbookLibraryScreen(
                 Column(Modifier.padding(padding)) {
                     ErrorText(state.error)
                     Text(
-                        "Tap to retry",
+                        stringResource(R.string.ebooks_retry),
                         modifier = Modifier
                             .padding(16.dp)
                             .clickable(onClick = onRefresh),
@@ -107,12 +115,21 @@ fun EbookLibraryScreen(
                         FilterChip(
                             selected = state.filter is FolderFilter.All,
                             onClick = { onFilter(FolderFilter.All) },
-                            label = { Text("All (${state.totalCount})") },
+                            label = {
+                                Text(stringResource(R.string.ebooks_filter_all, state.totalCount))
+                            },
                         )
                         FilterChip(
                             selected = state.filter is FolderFilter.Unfiled,
                             onClick = { onFilter(FolderFilter.Unfiled) },
-                            label = { Text("Unfiled (${state.unfiledCount})") },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.ebooks_filter_unfiled,
+                                        state.unfiledCount,
+                                    ),
+                                )
+                            },
                         )
                         state.folders.forEach { folder ->
                             FilterChip(
@@ -141,7 +158,7 @@ fun EbookLibraryScreen(
                         }
                         if (state.ebooks.isEmpty()) {
                             item {
-                                Text("No ebooks here. Upload from the web app, then refresh.")
+                                Text(stringResource(R.string.ebooks_empty))
                             }
                         }
                     }

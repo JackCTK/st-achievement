@@ -6,6 +6,7 @@ object Routes {
     const val Register = "register"
     const val LinkSteam = "link-steam"
     const val Home = "home"
+    const val Settings = "settings"
     const val Games = "games"
     const val GameDetail = "games/{appId}"
     const val Ebooks = "ebooks"

@@ -24,9 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import cc.ctkplayground.steamtracker.R
 import cc.ctkplayground.steamtracker.ui.components.ErrorText
 
 @Composable
@@ -49,9 +51,9 @@ fun RegisterScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Create account", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.register_title), style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Username: lowercase, numbers, underscore (3–64). Password: 8+ chars.",
+            stringResource(R.string.register_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
@@ -60,7 +62,7 @@ fun RegisterScreen(
         OutlinedTextField(
             value = username,
             onValueChange = { username = it },
-            label = { Text("Username") },
+            label = { Text(stringResource(R.string.login_username)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             enabled = !loading,
@@ -69,7 +71,7 @@ fun RegisterScreen(
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Password") },
+            label = { Text(stringResource(R.string.login_password)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -87,10 +89,16 @@ fun RegisterScreen(
             enabled = !loading && username.length >= 3 && password.length >= 8,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (loading) "Creating…" else "Register")
+            Text(
+                if (loading) {
+                    stringResource(R.string.register_submit_busy)
+                } else {
+                    stringResource(R.string.register_submit)
+                },
+            )
         }
         TextButton(onClick = onBack, enabled = !loading) {
-            Text("Back to sign in")
+            Text(stringResource(R.string.register_back))
         }
     }
 }

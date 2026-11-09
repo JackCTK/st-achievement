@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
+const { t } = useI18n();
 const { bootstrap, isAuthenticated, user, loading } = useAuth();
 
 onMounted(async () => {
@@ -24,15 +26,19 @@ onMounted(async () => {
       <p
         class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.28em] text-[color:var(--color-signal)]"
       >
-        Home
+        {{ t("home.eyebrow") }}
       </p>
       <h1
         class="mt-3 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-5xl"
       >
-        {{ loading ? "Welcome back" : `Hi, ${user?.personaName || user?.username || "there"}` }}
+        {{
+          loading
+            ? t("home.welcomeBack")
+            : t("home.hi", { name: user?.personaName || user?.username || t("home.there") })
+        }}
       </h1>
       <p class="mt-3 text-sm text-[color:var(--color-mist)] sm:text-base">
-        Pick an app to continue.
+        {{ t("home.pickApp") }}
       </p>
     </header>
 
@@ -45,20 +51,20 @@ onMounted(async () => {
           class="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full bg-[radial-gradient(circle,rgba(125,255,154,0.18),transparent_70%)]"
         />
         <p class="text-xs font-medium uppercase tracking-[0.22em] text-[color:var(--color-signal)]">
-          Games
+          {{ t("home.gamesEyebrow") }}
         </p>
         <h2
           class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
         >
-          Steam Achievement Tracker
+          {{ t("home.gamesTitle") }}
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
-          Track completion, rare unlocks, and playtime across your Steam library.
+          {{ t("home.gamesBody") }}
         </p>
         <span
           class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-signal)]"
         >
-          Open tracker
+          {{ t("home.gamesCta") }}
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>
@@ -67,15 +73,15 @@ onMounted(async () => {
         :to="{ name: 'ebooks' }"
         class="group relative overflow-hidden rounded-2xl border border-[#e4dfd6] bg-[#f7f4ee] p-5 text-[#1c1917] shadow-[0_20px_50px_rgba(0,0,0,0.18)] transition hover:border-[#cfc8bb] sm:p-7"
       >
-        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[#8a8174]">Reading</p>
+        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[#8a8174]">{{ t("home.ebooksEyebrow") }}</p>
         <h2 class="mt-3 font-[family-name:var(--font-ebook)] text-2xl tracking-tight sm:text-3xl">
-          E-book Reader
+          {{ t("home.ebooksTitle") }}
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[#6b6560]">
-        A calm library for PDFs and photo albums. Upload a book or images and pick up exactly where you left off.
+          {{ t("home.ebooksBody") }}
         </p>
         <span class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#1c1917]">
-          Open library
+          {{ t("home.ebooksCta") }}
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>
@@ -88,20 +94,20 @@ onMounted(async () => {
           class="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full bg-[radial-gradient(circle,rgba(255,180,0,0.16),transparent_70%)]"
         />
         <p class="text-xs font-medium uppercase tracking-[0.22em] text-[color:var(--color-ember)]">
-          Watch
+          {{ t("home.watchEyebrow") }}
         </p>
         <h2
           class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
         >
-          Movie &amp; TV Watchlist
+          {{ t("home.watchTitle") }}
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
-          Queue movies and TV from TMDB — then tick them off when you finish.
+          {{ t("home.watchBody") }}
         </p>
         <span
           class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-ember)]"
         >
-          Open watchlist
+          {{ t("home.watchCta") }}
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>
@@ -114,20 +120,20 @@ onMounted(async () => {
           class="pointer-events-none absolute -right-6 -bottom-8 h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(120,220,180,0.14),transparent_70%)]"
         />
         <p class="text-xs font-medium uppercase tracking-[0.22em] text-[color:var(--color-signal)]">
-          Home
+          {{ t("home.suppliesEyebrow") }}
         </p>
         <h2
           class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
         >
-          Home supplies
+          {{ t("home.suppliesTitle") }}
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
-          Track remaining stock, set a low threshold, and get a reminder when it’s time to restock.
+          {{ t("home.suppliesBody") }}
         </p>
         <span
           class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-signal)]"
         >
-          Open list
+          {{ t("home.suppliesCta") }}
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>
@@ -137,20 +143,20 @@ onMounted(async () => {
         class="group relative overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.28)] transition hover:border-[color:var(--color-signal)]/50 sm:p-7"
       >
         <p class="text-xs font-medium uppercase tracking-[0.22em] text-[color:var(--color-signal)]">
-          Tools
+          {{ t("home.toolsEyebrow") }}
         </p>
         <h2
           class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
         >
-          Split PDF
+          {{ t("home.pdfTitle") }}
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
-          Chunk-upload a large PDF, split into part_1, part_2, … by pages, then download a ZIP.
+          {{ t("home.pdfBody") }}
         </p>
         <span
           class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-signal)]"
         >
-          Open splitter
+          {{ t("home.pdfCta") }}
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>
@@ -159,15 +165,15 @@ onMounted(async () => {
         :to="{ name: 'discount' }"
         class="group relative overflow-hidden rounded-2xl border border-[#e4dfd6] bg-white p-5 text-[#1c1917] shadow-[0_20px_50px_rgba(0,0,0,0.12)] transition hover:border-[#cfc8bb] sm:col-span-2 sm:p-7"
       >
-        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[#8a8174]">Food delivery</p>
+        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[#8a8174]">{{ t("home.billEyebrow") }}</p>
         <h2 class="mt-3 font-[family-name:var(--font-ebook)] text-2xl tracking-tight sm:text-3xl">
-          Bill split
+          {{ t("home.billTitle") }}
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[#6b6560]">
-          Enter totals from Grab or LINE MAN and see what each item or person should pay.
+          {{ t("home.billBody") }}
         </p>
         <span class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#1c1917]">
-          Open calculator
+          {{ t("home.billCta") }}
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>

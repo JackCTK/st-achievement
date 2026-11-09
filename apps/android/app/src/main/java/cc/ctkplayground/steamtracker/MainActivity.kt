@@ -39,6 +39,8 @@ import cc.ctkplayground.steamtracker.ui.games.GameDetailScreen
 import cc.ctkplayground.steamtracker.ui.games.GameDetailViewModel
 import cc.ctkplayground.steamtracker.ui.games.GamesScreen
 import cc.ctkplayground.steamtracker.ui.games.GamesViewModel
+import cc.ctkplayground.steamtracker.ui.settings.SettingsScreen
+import cc.ctkplayground.steamtracker.ui.settings.SettingsViewModel
 import cc.ctkplayground.steamtracker.ui.theme.SteamTrackerTheme
 import coil.ImageLoader
 import java.util.concurrent.atomic.AtomicBoolean
@@ -145,10 +147,11 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
             return@LaunchedEffect
         }
 
-        // Ebooks are available without Steam. Games/Home require Steam.
+        // Ebooks + Settings are available without Steam. Games/Home require Steam.
         if (user.steamId.isNullOrBlank() &&
             !Routes.isEbookRoute(current) &&
-            current != Routes.LinkSteam
+            current != Routes.LinkSteam &&
+            current != Routes.Settings
         ) {
             navController.navigate(Routes.LinkSteam) {
                 popUpTo(0) { inclusive = true }
@@ -209,10 +212,22 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
                 state = dashState,
                 onOpenGames = { navController.navigate(Routes.Games) },
                 onOpenEbooks = { navController.navigate(Routes.Ebooks) },
+                onOpenSettings = { navController.navigate(Routes.Settings) },
                 onOpenGame = { appId -> navController.navigate(Routes.gameDetail(appId)) },
                 onSyncAll = dashboardViewModel::syncAll,
                 onRefresh = dashboardViewModel::refresh,
                 onLogout = authViewModel::logout,
+            )
+        }
+        composable(Routes.Settings) {
+            val settingsViewModel: SettingsViewModel = viewModel(
+                factory = SettingsViewModel.factory(repository),
+            )
+            val settingsState by settingsViewModel.state.collectAsStateWithLifecycle()
+            SettingsScreen(
+                state = settingsState,
+                onBack = { navController.popBackStack() },
+                onSelectLocale = settingsViewModel::selectLocale,
             )
         }
         composable(Routes.Games) {
