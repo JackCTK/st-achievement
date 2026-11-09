@@ -235,6 +235,7 @@ function mapProviders(
       name,
       logoUrl: logo,
       offerType: type,
+      custom: false,
     }));
 }
 

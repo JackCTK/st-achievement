@@ -168,6 +168,19 @@ export type WatchlistProvider = {
   name: string;
   logoUrl: string;
   offerType: WatchlistOfferType;
+  custom: boolean;
+};
+
+export type WatchlistListItem = {
+  id: number;
+  mediaType: WatchlistMediaType;
+  title: string;
+  posterUrl: string;
+  year: number | null;
+  isWatched: boolean;
+  watchedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type WatchlistItem = {
@@ -197,7 +210,11 @@ export type WatchlistItem = {
 };
 
 export type WatchlistListResponse = {
-  items: WatchlistItem[];
+  items: WatchlistListItem[];
+  page: number;
+  pageSize: number;
+  pageCount: number;
+  filteredCount: number;
   totalCount: number;
   watchedCount: number;
   unwatchedCount: number;
@@ -226,6 +243,8 @@ export type WatchlistFilters = {
   mediaType?: WatchlistMediaType;
   watched?: boolean;
   sort?: "recent" | "title";
+  page?: number;
+  pageSize?: number;
 };
 
 export type SupplyItem = {
@@ -615,9 +634,13 @@ export const api = {
     if (filters.watched === true) params.set("watched", "true");
     if (filters.watched === false) params.set("watched", "false");
     if (filters.sort) params.set("sort", filters.sort);
+    if (filters.page) params.set("page", String(filters.page));
+    if (filters.pageSize) params.set("pageSize", String(filters.pageSize));
     const qs = params.toString();
     return request<WatchlistListResponse>(`/watchlist${qs ? `?${qs}` : ""}`);
   },
+  getWatchlistItem: (id: number) =>
+    request<{ item: WatchlistItem }>(`/watchlist/${id}`),
   searchWatchlist: (q: string, type?: WatchlistMediaType | "all") => {
     const params = new URLSearchParams({ q });
     if (type && type !== "all") params.set("type", type);
@@ -655,6 +678,18 @@ export const api = {
     request<{ item: WatchlistItem }>(`/watchlist/${id}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
+    }),
+  addWatchlistProvider: (
+    id: number,
+    body: { name: string; offerType?: WatchlistOfferType; logoUrl?: string },
+  ) =>
+    request<{ item: WatchlistItem }>(`/watchlist/${id}/providers`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  removeWatchlistProvider: (id: number, providerId: number) =>
+    request<{ item: WatchlistItem }>(`/watchlist/${id}/providers/${providerId}`, {
+      method: "DELETE",
     }),
   updateWatchlistSeason: (id: number, seasonNumber: number, isWatched: boolean) =>
     request<{ season: WatchlistSeason; item: WatchlistItem }>(

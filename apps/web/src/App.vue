@@ -24,7 +24,7 @@ watch(
     document.title =
       name === "home"
         ? t("titles.apps")
-        : name === "watchlist"
+        : name === "watchlist" || name === "watchlist-detail"
           ? t("titles.watchlist")
           : name === "supplies"
             ? t("titles.supplies")

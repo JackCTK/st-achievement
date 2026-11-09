@@ -52,6 +52,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/watchlist/:id",
+      name: "watchlist-detail",
+      component: () => import("../views/WatchlistDetailView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/supplies",
       name: "supplies",
       component: () => import("../views/SuppliesView.vue"),

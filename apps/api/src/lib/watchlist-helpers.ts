@@ -136,6 +136,8 @@ export type WatchlistProvider = {
   name: string;
   logoUrl: string;
   offerType: WatchlistOfferType;
+  /** User-added platform (kept across TMDB provider refresh). */
+  custom: boolean;
 };
 
 export function serializeProviders(providers: WatchlistProvider[]): string {
@@ -155,6 +157,7 @@ export function parseProvidersJson(raw: string | null | undefined): WatchlistPro
       const name = typeof item.name === "string" ? item.name.trim() : "";
       const logoUrl = typeof item.logoUrl === "string" ? item.logoUrl : "";
       const offerType = item.offerType;
+      const custom = Boolean(item.custom) || id < 0;
       if (
         !Number.isFinite(id) ||
         !name ||
@@ -168,6 +171,7 @@ export function parseProvidersJson(raw: string | null | undefined): WatchlistPro
         name,
         logoUrl,
         offerType: offerType as WatchlistOfferType,
+        custom,
       });
     }
     return out;
@@ -176,10 +180,56 @@ export function parseProvidersJson(raw: string | null | undefined): WatchlistPro
   }
 }
 
-/** Prefer subscription / free offers first for compact card display. */
+export function isCustomProvider(provider: WatchlistProvider): boolean {
+  return provider.custom || provider.id < 0;
+}
+
+export function extractCustomProviders(providers: WatchlistProvider[]): WatchlistProvider[] {
+  return providers.filter(isCustomProvider);
+}
+
+/** Keep user-added platforms when replacing TMDB/JustWatch snapshots. */
+export function mergeProvidersWithCustom(
+  fetched: WatchlistProvider[],
+  existing: WatchlistProvider[],
+): WatchlistProvider[] {
+  const custom = extractCustomProviders(existing);
+  if (!custom.length) return fetched.map((p) => ({ ...p, custom: false }));
+  const fetchedIds = new Set(fetched.map((p) => p.id));
+  const keptCustom = custom.filter((p) => !fetchedIds.has(p.id));
+  return [
+    ...fetched.map((p) => ({ ...p, custom: false })),
+    ...keptCustom.map((p) => ({ ...p, custom: true })),
+  ];
+}
+
+let customProviderSeq = 0;
+
+/** Negative ids reserved for user-added platforms. */
+export function createCustomProvider(input: {
+  name: string;
+  offerType?: WatchlistOfferType;
+  logoUrl?: string;
+}): WatchlistProvider | null {
+  const name = input.name.trim().slice(0, 80);
+  if (!name) return null;
+  const offerType = input.offerType ?? "flatrate";
+  if (!(WATCHLIST_OFFER_TYPES as readonly string[]).includes(offerType)) return null;
+  customProviderSeq += 1;
+  const id = -(Date.now() * 1000 + (customProviderSeq % 1000));
+  return {
+    id,
+    name,
+    logoUrl: (input.logoUrl ?? "").trim().slice(0, 500),
+    offerType,
+    custom: true,
+  };
+}
+
+/** Prefer subscription / free offers first for compact display. */
 export function prioritizeProviders(
   providers: WatchlistProvider[],
-  limit = 6,
+  limit = 12,
 ): WatchlistProvider[] {
   const rank: Record<WatchlistOfferType, number> = {
     flatrate: 0,
@@ -190,7 +240,12 @@ export function prioritizeProviders(
   };
   const seen = new Set<number>();
   return [...providers]
-    .sort((a, b) => rank[a.offerType] - rank[b.offerType] || a.name.localeCompare(b.name))
+    .sort(
+      (a, b) =>
+        Number(isCustomProvider(b)) - Number(isCustomProvider(a)) ||
+        rank[a.offerType] - rank[b.offerType] ||
+        a.name.localeCompare(b.name),
+    )
     .filter((p) => {
       if (seen.has(p.id)) return false;
       seen.add(p.id);
@@ -268,6 +323,46 @@ export function toWatchlistDto(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+/** Compact list row — detail fields live on GET /watchlist/:id. */
+export function toWatchlistListDto(row: {
+  id: number;
+  mediaType: string;
+  title: string;
+  posterUrl: string;
+  year: number | null;
+  isWatched: boolean;
+  watchedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: row.id,
+    mediaType: row.mediaType as WatchlistMediaType,
+    title: row.title,
+    posterUrl: row.posterUrl,
+    year: row.year,
+    isWatched: Boolean(row.isWatched),
+    watchedAt: row.watchedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export const WATCHLIST_DEFAULT_PAGE_SIZE = 24;
+export const WATCHLIST_MAX_PAGE_SIZE = 48;
+
+export function clampWatchlistPageSize(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n) || n < 1) return WATCHLIST_DEFAULT_PAGE_SIZE;
+  return Math.min(WATCHLIST_MAX_PAGE_SIZE, Math.floor(n));
+}
+
+export function clampWatchlistPage(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.floor(n);
 }
 
 export type WatchlistSearchResult = {

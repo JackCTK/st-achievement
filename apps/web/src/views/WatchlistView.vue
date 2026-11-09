@@ -4,8 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
   api,
-  type WatchlistAiringStatus,
-  type WatchlistItem,
+  type WatchlistListItem,
   type WatchlistMediaType,
   type WatchlistSearchResult,
 } from "../api/client";
@@ -18,18 +17,24 @@ import { errorMessage, runOptimistic } from "../lib/optimistic";
 type WatchedFilter = "all" | "unwatched" | "watched";
 type MediaFilter = "all" | WatchlistMediaType;
 
+const PAGE_SIZE = 24;
+
 const router = useRouter();
 const { t } = useI18n();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 const { showError } = useAppToast();
 
-const items = ref<WatchlistItem[]>([]);
+const items = ref<WatchlistListItem[]>([]);
 const totalCount = ref(0);
+const filteredCount = ref(0);
 const watchedCount = ref(0);
 const unwatchedCount = ref(0);
 const movieCount = ref(0);
 const tvCount = ref(0);
 const animeCount = ref(0);
+const page = ref(1);
+const pageCount = ref(1);
+const pageSize = ref(PAGE_SIZE);
 
 const mediaFilter = ref<MediaFilter>("all");
 const watchedFilter = ref<WatchedFilter>("unwatched");
@@ -38,8 +43,6 @@ const sort = ref<"recent" | "title">("recent");
 const loading = ref(true);
 const error = ref<string | null>(null);
 const busyId = ref<number | null>(null);
-const busySeasonKey = ref<string | null>(null);
-const expandedSeasons = ref<Record<number, boolean>>({});
 
 const searchOpen = ref(false);
 const searchQ = ref("");
@@ -49,7 +52,7 @@ const searchError = ref<string | null>(null);
 const searchResults = ref<WatchlistSearchResult[]>([]);
 const addingKey = ref<string | null>(null);
 
-const deleteTarget = ref<WatchlistItem | null>(null);
+const deleteTarget = ref<WatchlistListItem | null>(null);
 
 const mediaOptions = computed(() => [
   { label: t("watchlist.filterAll"), value: "all" as const },
@@ -73,17 +76,21 @@ const emptyHint = computed(() => {
   return t("watchlist.emptyFilter");
 });
 
+const pageLabel = computed(() =>
+  t("watchlist.pageOf", { page: page.value, pageCount: pageCount.value }),
+);
+
 function mediaLabel(type: WatchlistMediaType): string {
   if (type === "movie") return t("watchlist.movie");
   if (type === "tv") return t("watchlist.tv");
   return type;
 }
 
-function watchedLabel(item: WatchlistItem): string {
+function watchedLabel(item: WatchlistListItem): string {
   return item.isWatched ? t("watchlist.unwatch") : t("watchlist.markWatched");
 }
 
-function watchedIcon(item: WatchlistItem): string {
+function watchedIcon(item: WatchlistListItem): string {
   return item.isWatched ? "pi pi-eye-slash" : "pi pi-check";
 }
 
@@ -113,7 +120,7 @@ function formatEpisodes(
 
 function formatAiringStatus(
   mediaType: WatchlistMediaType,
-  status: WatchlistAiringStatus | null | undefined,
+  status: string | null | undefined,
 ): string | null {
   if (mediaType === "movie" || !status) return null;
   if (status === "ended") return t("watchlist.ended");
@@ -141,14 +148,20 @@ async function loadList(opts: { refreshMissing?: boolean; silent?: boolean } = {
           ? undefined
           : watchedFilter.value === "watched",
       sort: sort.value,
+      page: page.value,
+      pageSize: PAGE_SIZE,
     });
     items.value = data.items;
     totalCount.value = data.totalCount;
+    filteredCount.value = data.filteredCount;
     watchedCount.value = data.watchedCount;
     unwatchedCount.value = data.unwatchedCount;
     movieCount.value = data.movieCount;
     tvCount.value = data.tvCount;
     animeCount.value = data.animeCount;
+    page.value = data.page;
+    pageCount.value = data.pageCount;
+    pageSize.value = data.pageSize;
   } catch (e) {
     if (!opts.silent) {
       error.value = e instanceof Error ? e.message : t("watchlist.loadFailed");
@@ -157,7 +170,6 @@ async function loadList(opts: { refreshMissing?: boolean; silent?: boolean } = {
     if (!opts.silent) loading.value = false;
   }
 
-  // Don't block first paint: refresh incomplete TMDB/AniList snapshots in background.
   if (opts.refreshMissing) {
     void refreshMissingInBackground();
   }
@@ -180,87 +192,25 @@ function matchesWatchedFilter(isWatched: boolean): boolean {
   return !isWatched;
 }
 
-function hasSeasons(item: WatchlistItem): boolean {
-  return item.mediaType === "tv" && (item.seasons?.length ?? 0) > 0;
+function openDetail(item: WatchlistListItem) {
+  void router.push({ name: "watchlist-detail", params: { id: String(item.id) } });
 }
 
-function seasonProgressLabel(item: WatchlistItem): string | null {
-  if (!hasSeasons(item)) return null;
-  const total = item.seasons.length;
-  const done = item.seasons.filter((season) => season.isWatched).length;
-  return t("watchlist.seasonProgress", { done, total });
-}
-
-function isSeasonsOpen(item: WatchlistItem): boolean {
-  return Boolean(expandedSeasons.value[item.id]);
-}
-
-function toggleSeasonsOpen(item: WatchlistItem) {
-  expandedSeasons.value = {
-    ...expandedSeasons.value,
-    [item.id]: !expandedSeasons.value[item.id],
-  };
-}
-
-function seasonKey(itemId: number, seasonNumber: number): string {
-  return `${itemId}:${seasonNumber}`;
-}
-
-async function toggleSeasonWatched(item: WatchlistItem, seasonNumber: number) {
-  const key = seasonKey(item.id, seasonNumber);
-  if (busySeasonKey.value === key) return;
-  const season = item.seasons.find((row) => row.seasonNumber === seasonNumber);
-  if (!season) return;
-  const nextWatched = !season.isWatched;
-  const snapshot = items.value.slice();
-  busySeasonKey.value = key;
-  try {
-    await runOptimistic({
-      apply: () => {
-        items.value = items.value.map((row) => {
-          if (row.id !== item.id) return row;
-          return {
-            ...row,
-            seasons: row.seasons.map((entry) =>
-              entry.seasonNumber === seasonNumber
-                ? {
-                    ...entry,
-                    isWatched: nextWatched,
-                    watchedAt: nextWatched ? new Date().toISOString() : null,
-                  }
-                : entry,
-            ),
-          };
-        });
-      },
-      rollback: () => {
-        items.value = snapshot;
-      },
-      request: () => api.updateWatchlistSeason(item.id, seasonNumber, nextWatched),
-      onSuccess: ({ item: updated }) => {
-        items.value = items.value.map((row) => (row.id === updated.id ? updated : row));
-      },
-    });
-  } catch (e) {
-    showError(errorMessage(e, "Failed to update season"));
-  } finally {
-    if (busySeasonKey.value === key) busySeasonKey.value = null;
-  }
-}
-
-async function toggleWatched(item: WatchlistItem) {
+async function toggleWatched(item: WatchlistListItem, event?: Event) {
+  event?.stopPropagation();
   if (busyId.value === item.id) return;
   const nextWatched = !item.isWatched;
   const snapshot = {
     items: items.value.slice(),
     watchedCount: watchedCount.value,
     unwatchedCount: unwatchedCount.value,
+    filteredCount: filteredCount.value,
   };
   busyId.value = item.id;
   try {
     await runOptimistic({
       apply: () => {
-        const optimistic: WatchlistItem = {
+        const optimistic: WatchlistListItem = {
           ...item,
           isWatched: nextWatched,
           watchedAt: nextWatched ? new Date().toISOString() : null,
@@ -269,6 +219,7 @@ async function toggleWatched(item: WatchlistItem) {
           items.value = items.value.map((row) => (row.id === item.id ? optimistic : row));
         } else {
           items.value = items.value.filter((row) => row.id !== item.id);
+          filteredCount.value = Math.max(0, filteredCount.value - 1);
         }
         if (nextWatched) {
           watchedCount.value += 1;
@@ -282,6 +233,7 @@ async function toggleWatched(item: WatchlistItem) {
         items.value = snapshot.items;
         watchedCount.value = snapshot.watchedCount;
         unwatchedCount.value = snapshot.unwatchedCount;
+        filteredCount.value = snapshot.filteredCount;
       },
       request: () => api.updateWatchlistItem(item.id, { isWatched: nextWatched }),
       onSuccess: ({ item: updated }) => {
@@ -289,7 +241,16 @@ async function toggleWatched(item: WatchlistItem) {
           items.value = items.value.filter((row) => row.id !== updated.id);
           return;
         }
-        items.value = items.value.map((row) => (row.id === updated.id ? updated : row));
+        items.value = items.value.map((row) =>
+          row.id === updated.id
+            ? {
+                ...row,
+                isWatched: updated.isWatched,
+                watchedAt: updated.watchedAt,
+                updatedAt: updated.updatedAt,
+              }
+            : row,
+        );
       },
     });
   } catch (e) {
@@ -305,6 +266,7 @@ async function confirmDelete() {
   const snapshot = {
     items: items.value.slice(),
     totalCount: totalCount.value,
+    filteredCount: filteredCount.value,
     watchedCount: watchedCount.value,
     unwatchedCount: unwatchedCount.value,
     movieCount: movieCount.value,
@@ -318,6 +280,7 @@ async function confirmDelete() {
       apply: () => {
         items.value = items.value.filter((row) => row.id !== target.id);
         totalCount.value = Math.max(0, totalCount.value - 1);
+        filteredCount.value = Math.max(0, filteredCount.value - 1);
         if (target.isWatched) {
           watchedCount.value = Math.max(0, watchedCount.value - 1);
         } else {
@@ -330,6 +293,7 @@ async function confirmDelete() {
       rollback: () => {
         items.value = snapshot.items;
         totalCount.value = snapshot.totalCount;
+        filteredCount.value = snapshot.filteredCount;
         watchedCount.value = snapshot.watchedCount;
         unwatchedCount.value = snapshot.unwatchedCount;
         movieCount.value = snapshot.movieCount;
@@ -338,6 +302,12 @@ async function confirmDelete() {
         deleteTarget.value = target;
       },
       request: () => api.deleteWatchlistItem(target.id),
+      onSuccess: async () => {
+        if (!items.value.length && page.value > 1) {
+          page.value -= 1;
+          await loadList({ silent: true });
+        }
+      },
     });
   } catch (e) {
     showError(errorMessage(e, "Failed to delete"));
@@ -380,6 +350,7 @@ async function addFromSearch(result: WatchlistSearchResult) {
       externalId: result.externalId,
     });
     searchResults.value = searchResults.value.filter((row) => resultKey(row) !== key);
+    page.value = 1;
     await loadList();
   } catch (e) {
     searchError.value = e instanceof Error ? e.message : "Could not add";
@@ -400,7 +371,25 @@ function closeSearch() {
   searchError.value = null;
 }
 
+function goPrevPage() {
+  if (page.value <= 1) return;
+  page.value -= 1;
+}
+
+function goNextPage() {
+  if (page.value >= pageCount.value) return;
+  page.value += 1;
+}
+
 watch([mediaFilter, watchedFilter, sort], () => {
+  if (page.value !== 1) {
+    page.value = 1;
+    return;
+  }
+  void loadList();
+});
+
+watch(page, () => {
   void loadList();
 });
 
@@ -501,7 +490,11 @@ onMounted(async () => {
       <li
         v-for="item in items"
         :key="item.id"
-        class="flex gap-3 overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-3"
+        role="button"
+        tabindex="0"
+        class="flex cursor-pointer gap-3 overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-3 transition hover:border-[color:var(--color-signal)]/40"
+        @click="openDetail(item)"
+        @keyup.enter="openDetail(item)"
       >
         <div
           class="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-black/30 sm:h-32 sm:w-[5.5rem]"
@@ -527,21 +520,6 @@ onMounted(async () => {
               <p class="mt-0.5 text-xs text-[color:var(--color-mist)]">
                 {{ mediaLabel(item.mediaType) }}
                 <template v-if="item.year"> · {{ item.year }}</template>
-                <template v-if="formatEpisodes(item.mediaType, item.episodeCount)">
-                  · {{ formatEpisodes(item.mediaType, item.episodeCount) }}
-                </template>
-                <template v-if="seasonProgressLabel(item)">
-                  · {{ seasonProgressLabel(item) }}
-                </template>
-                <template v-if="formatAiringStatus(item.mediaType, item.airingStatus)">
-                  · {{ formatAiringStatus(item.mediaType, item.airingStatus) }}
-                </template>
-                <template v-if="formatRating(item.rating)">
-                  ·
-                  <span class="font-medium text-[color:var(--color-ember)]"
-                    >★ {{ formatRating(item.rating) }}</span
-                  >
-                </template>
               </p>
             </div>
             <span
@@ -555,27 +533,6 @@ onMounted(async () => {
               {{ item.isWatched ? t("watchlist.watched") : t("watchlist.queue") }}
             </span>
           </div>
-          <p
-            v-if="item.overview"
-            class="mt-2 line-clamp-2 text-xs leading-relaxed text-[color:var(--color-mist)]"
-          >
-            {{ item.overview }}
-          </p>
-          <div
-            v-if="item.providers?.length"
-            class="mt-2 flex flex-wrap items-center gap-1.5"
-            :title="t('watchlist.streamingIn', { region: item.providersRegion || 'TH' })"
-          >
-            <img
-              v-for="provider in item.providers"
-              :key="`${item.id}-${provider.offerType}-${provider.id}`"
-              :src="provider.logoUrl"
-              :alt="provider.name"
-              :title="`${provider.name} (${provider.offerType})`"
-              class="h-6 w-6 rounded-md bg-black/40 object-cover ring-1 ring-white/10"
-              loading="lazy"
-            />
-          </div>
           <div class="mt-auto flex flex-wrap gap-2 pt-3">
             <Button
               type="button"
@@ -583,17 +540,7 @@ onMounted(async () => {
               :label="watchedLabel(item)"
               :icon="watchedIcon(item)"
               :disabled="busyId === item.id"
-              @click="toggleWatched(item)"
-            />
-            <Button
-              v-if="hasSeasons(item)"
-              type="button"
-              size="small"
-              severity="secondary"
-              outlined
-              :label="isSeasonsOpen(item) ? t('watchlist.hideSeasons') : t('watchlist.seasons')"
-              :icon="isSeasonsOpen(item) ? 'pi pi-chevron-up' : 'pi pi-list'"
-              @click="toggleSeasonsOpen(item)"
+              @click="toggleWatched(item, $event)"
             />
             <Button
               type="button"
@@ -603,44 +550,44 @@ onMounted(async () => {
               icon="pi pi-trash"
               :disabled="busyId === item.id"
               :aria-label="t('watchlist.remove')"
-              @click="deleteTarget = item"
+              @click.stop="deleteTarget = item"
             />
           </div>
-          <ul
-            v-if="hasSeasons(item) && isSeasonsOpen(item)"
-            class="mt-3 space-y-1.5 rounded-xl border border-[color:var(--color-line)] bg-black/20 p-2"
-          >
-            <li
-              v-for="season in item.seasons"
-              :key="`${item.id}-${season.seasonNumber}`"
-              class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5"
-            >
-              <div class="min-w-0">
-                <p class="truncate text-xs font-medium text-[color:var(--color-foam)]">
-                  {{ season.name || t("watchlist.seasonFallback", { number: season.seasonNumber }) }}
-                </p>
-                <p class="text-[10px] text-[color:var(--color-mist)]">
-                  <template v-if="season.episodeCount">{{ t("watchlist.episodes", { count: season.episodeCount }) }}</template>
-                  <template v-if="season.airDate">
-                    <template v-if="season.episodeCount"> · </template>{{ season.airDate.slice(0, 4) }}
-                  </template>
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="small"
-                :severity="season.isWatched ? 'secondary' : undefined"
-                :outlined="season.isWatched"
-                :label="season.isWatched ? t('watchlist.watched') : t('watchlist.watch')"
-                :icon="season.isWatched ? 'pi pi-check' : 'pi pi-eye'"
-                :disabled="busySeasonKey === seasonKey(item.id, season.seasonNumber)"
-                @click="toggleSeasonWatched(item, season.seasonNumber)"
-              />
-            </li>
-          </ul>
         </div>
       </li>
     </ul>
+
+    <div
+      v-if="!loading && filteredCount > 0"
+      class="mt-6 flex flex-col items-center justify-between gap-3 sm:flex-row"
+    >
+      <p class="text-xs text-[color:var(--color-mist)]">
+        {{ t("watchlist.showingFiltered", { shown: items.length, filtered: filteredCount }) }}
+        · {{ pageLabel }}
+      </p>
+      <div class="flex gap-2">
+        <Button
+          type="button"
+          size="small"
+          severity="secondary"
+          outlined
+          icon="pi pi-chevron-left"
+          :disabled="page <= 1"
+          :aria-label="t('watchlist.prevPage')"
+          @click="goPrevPage"
+        />
+        <Button
+          type="button"
+          size="small"
+          severity="secondary"
+          outlined
+          icon="pi pi-chevron-right"
+          :disabled="page >= pageCount"
+          :aria-label="t('watchlist.nextPage')"
+          @click="goNextPage"
+        />
+      </div>
+    </div>
 
     <p class="mt-8 text-center text-[11px] text-[color:var(--color-mist)]/80">
       {{ t("watchlist.attribution", { region: "TH" }) }}

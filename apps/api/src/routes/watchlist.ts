@@ -3,16 +3,23 @@ import { Elysia, t } from "elysia";
 import { db } from "../db";
 import { watchlistItems } from "../db/schema";
 import {
+  clampWatchlistPage,
+  clampWatchlistPageSize,
   compareWatchlistTitles,
+  createCustomProvider,
   isWatchlistMediaType,
   isWatchlistSource,
+  mergeProvidersWithCustom,
   normalizeAiringStatus,
   parseProvidersJson,
   serializeProviders,
   toWatchlistDto,
+  toWatchlistListDto,
   WATCH_PROVIDERS_REGION,
+  WATCHLIST_OFFER_TYPES,
   type WatchlistAiringStatus,
   type WatchlistMediaType,
+  type WatchlistOfferType,
   type WatchlistProvider,
   type WatchlistSearchResult,
   type WatchlistSource,
@@ -29,7 +36,6 @@ import {
 import {
   countSeasonsForItems,
   listSeasonsForItem,
-  listSeasonsForItems,
   setSeasonWatched,
   syncSeasonsFromTmdb,
 } from "../services/watchlist-seasons";
@@ -67,6 +73,19 @@ const providerDto = t.Object({
     t.Literal("rent"),
     t.Literal("buy"),
   ]),
+  custom: t.Boolean(),
+});
+
+const listItemDto = t.Object({
+  id: t.Number(),
+  mediaType: t.Union([t.Literal("movie"), t.Literal("tv"), t.Literal("anime")]),
+  title: t.String(),
+  posterUrl: t.String(),
+  year: t.Union([t.Number(), t.Null()]),
+  isWatched: t.Boolean(),
+  watchedAt: t.Union([t.String(), t.Null()]),
+  createdAt: t.String(),
+  updatedAt: t.String(),
 });
 
 const airingStatusDto = t.Union([
@@ -215,6 +234,14 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       set.status = 400;
       return { error: "Season progress is only available for TMDB TV titles" };
     }
+    if (error instanceof Error && error.message === "INVALID_PROVIDER") {
+      set.status = 400;
+      return { error: "Invalid streaming platform" };
+    }
+    if (error instanceof Error && error.message === "DUPLICATE_PROVIDER") {
+      set.status = 409;
+      return { error: "Platform already added" };
+    }
   })
   .get(
     "/",
@@ -238,6 +265,9 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       } else if (query.watched === "false") {
         conditions.push(eq(watchlistItems.isWatched, false));
       }
+
+      const pageSize = clampWatchlistPageSize(query.pageSize);
+      let page = clampWatchlistPage(query.page);
 
       const countScope = and(
         eq(watchlistItems.userId, current.id),
@@ -268,9 +298,18 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
           ? [...rows].sort(compareWatchlistTitles)
           : rows;
 
-      const seasonMap = await listSeasonsForItems(sorted.map((row) => row.id));
+      const filteredCount = sorted.length;
+      const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize) || 1);
+      if (page > pageCount) page = pageCount;
+      const offset = (page - 1) * pageSize;
+      const pageRows = sorted.slice(offset, offset + pageSize);
+
       return {
-        items: sorted.map((row) => toWatchlistDto(row, seasonMap.get(row.id) ?? [])),
+        items: pageRows.map((row) => toWatchlistListDto(row)),
+        page,
+        pageSize,
+        pageCount,
+        filteredCount,
         totalCount: Number(counts?.totalCount) || 0,
         watchedCount: Number(counts?.watchedCount) || 0,
         unwatchedCount: Number(counts?.unwatchedCount) || 0,
@@ -282,17 +321,23 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
     {
       detail: {
         tags: ["Watchlist"],
-        summary: "List watchlist items with filter counts",
+        summary: "List watchlist items (paginated) with filter counts",
         security: [{ bearerAuth: [] }],
       },
       query: t.Object({
         mediaType: t.Optional(t.String()),
         watched: t.Optional(t.String()),
         sort: t.Optional(t.Union([t.Literal("recent"), t.Literal("title")])),
+        page: t.Optional(t.Numeric()),
+        pageSize: t.Optional(t.Numeric()),
       }),
       response: {
         200: t.Object({
-          items: t.Array(itemDto),
+          items: t.Array(listItemDto),
+          page: t.Number(),
+          pageSize: t.Number(),
+          pageCount: t.Number(),
+          filteredCount: t.Number(),
           totalCount: t.Number(),
           watchedCount: t.Number(),
           unwatchedCount: t.Number(),
@@ -344,6 +389,35 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         200: t.Object({
           results: t.Array(searchResultDto),
         }),
+      },
+    },
+  )
+  .get(
+    "/:id",
+    async ({ user, params }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id) || id <= 0) throw new Error("NOT_FOUND");
+
+      const [row] = await db
+        .select()
+        .from(watchlistItems)
+        .where(and(eq(watchlistItems.id, id), eq(watchlistItems.userId, current.id)))
+        .limit(1);
+      if (!row) throw new Error("NOT_FOUND");
+
+      const seasons = await listSeasonsForItem(row.id);
+      return { item: toWatchlistDto(row, seasons) };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Get full watchlist item detail",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+      response: {
+        200: t.Object({ item: itemDto }),
       },
     },
   )
@@ -519,7 +593,9 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         if (row.externalSource === "manual") return false;
         if (!onlyMissing) return true;
         const missingRating = row.rating === null || row.rating === undefined;
-        const missingProviders = parseProvidersJson(row.providersJson).length === 0;
+        const missingProviders = parseProvidersJson(row.providersJson).every(
+          (provider) => provider.custom,
+        );
         const isSeries = row.mediaType === "tv" || row.mediaType === "anime";
         const missingEpisodes =
           isSeries && (row.episodeCount === null || row.episodeCount === undefined);
@@ -544,7 +620,7 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
           return;
         }
         try {
-          const [meta, providers] = await Promise.all([
+          const [meta, fetchedProviders] = await Promise.all([
             resolveMeta({
               mediaType: row.mediaType,
               externalSource: row.externalSource,
@@ -556,6 +632,10 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
               externalId: row.externalId,
             }),
           ]);
+          const providers = mergeProvidersWithCustom(
+            fetchedProviders,
+            parseProvidersJson(row.providersJson),
+          );
           await db
             .update(watchlistItems)
             .set({
@@ -601,6 +681,128 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
           updated: t.Number(),
           total: t.Number(),
         }),
+      },
+    },
+  )
+  .post(
+    "/:id/providers",
+    async ({ user, params, body, set }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id) || id <= 0) throw new Error("NOT_FOUND");
+
+      const [existing] = await db
+        .select()
+        .from(watchlistItems)
+        .where(and(eq(watchlistItems.id, id), eq(watchlistItems.userId, current.id)))
+        .limit(1);
+      if (!existing) throw new Error("NOT_FOUND");
+
+      const offerType = (body.offerType ?? "flatrate") as WatchlistOfferType;
+      if (!(WATCHLIST_OFFER_TYPES as readonly string[]).includes(offerType)) {
+        throw new Error("INVALID_PROVIDER");
+      }
+      const provider = createCustomProvider({
+        name: body.name,
+        offerType,
+        logoUrl: body.logoUrl,
+      });
+      if (!provider) throw new Error("INVALID_PROVIDER");
+
+      const currentProviders = parseProvidersJson(existing.providersJson);
+      const nameKey = provider.name.toLowerCase();
+      if (
+        currentProviders.some(
+          (row) => row.name.toLowerCase() === nameKey || row.id === provider.id,
+        )
+      ) {
+        throw new Error("DUPLICATE_PROVIDER");
+      }
+
+      const next = [...currentProviders, provider];
+      const [row] = await db
+        .update(watchlistItems)
+        .set({
+          providersJson: serializeProviders(next),
+          updatedAt: new Date(),
+        })
+        .where(eq(watchlistItems.id, existing.id))
+        .returning();
+
+      const seasons = await listSeasonsForItem(row.id);
+      set.status = 201;
+      return { item: toWatchlistDto(row, seasons) };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Add a custom streaming platform to an item",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+      body: t.Object({
+        name: t.String({ minLength: 1, maxLength: 80 }),
+        offerType: t.Optional(
+          t.Union([
+            t.Literal("flatrate"),
+            t.Literal("free"),
+            t.Literal("ads"),
+            t.Literal("rent"),
+            t.Literal("buy"),
+          ]),
+        ),
+        logoUrl: t.Optional(t.String({ maxLength: 500 })),
+      }),
+      response: {
+        201: t.Object({ item: itemDto }),
+      },
+    },
+  )
+  .delete(
+    "/:id/providers/:providerId",
+    async ({ user, params }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      const providerId = Number(params.providerId);
+      if (!Number.isFinite(id) || id <= 0 || !Number.isFinite(providerId)) {
+        throw new Error("NOT_FOUND");
+      }
+
+      const [existing] = await db
+        .select()
+        .from(watchlistItems)
+        .where(and(eq(watchlistItems.id, id), eq(watchlistItems.userId, current.id)))
+        .limit(1);
+      if (!existing) throw new Error("NOT_FOUND");
+
+      const currentProviders = parseProvidersJson(existing.providersJson);
+      const next = currentProviders.filter((row) => row.id !== providerId);
+      if (next.length === currentProviders.length) throw new Error("NOT_FOUND");
+
+      const [row] = await db
+        .update(watchlistItems)
+        .set({
+          providersJson: serializeProviders(next),
+          updatedAt: new Date(),
+        })
+        .where(eq(watchlistItems.id, existing.id))
+        .returning();
+
+      const seasons = await listSeasonsForItem(row.id);
+      return { item: toWatchlistDto(row, seasons) };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Remove a streaming platform from an item",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        id: t.String(),
+        providerId: t.String(),
+      }),
+      response: {
+        200: t.Object({ item: itemDto }),
       },
     },
   )
