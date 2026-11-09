@@ -42,7 +42,7 @@ describe("calculateDiscount", () => {
   test("splits one menu across people and a fixed discount", () => {
     const result = calculateDiscount({
       items: [
-        { id: "shared", name: "ชุดแชร์", price: 100, qty: 2, personIds: ["a", "b"] },
+        { id: "shared", name: "Shared set", price: 100, qty: 2, personIds: ["a", "b"] },
       ],
       deliveryFee: 10,
       deliveryDiscount: 0,
@@ -51,8 +51,8 @@ describe("calculateDiscount", () => {
       round: "baht",
       appTotal: null,
       people: [
-        { id: "a", name: "เอ" },
-        { id: "b", name: "บี" },
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
       ],
     });
     expect(result.foodTotal).toBe(200);
@@ -67,6 +67,6 @@ describe("calculateDiscount", () => {
       appTotal: null,
     });
     expect(result.foodDiscount).toBe(112);
-    expect(result.warnings.some((warning) => warning.includes("เกินยอดอาหาร"))).toBe(true);
+    expect(result.warnings.some((warning) => warning.includes("exceed the food total"))).toBe(true);
   });
 });

@@ -51,8 +51,8 @@ async function maybeNotifyLow(input: {
   if (input.wasLow && input.lastNotifiedAt) return;
 
   await sendPushToUser(input.userId, {
-    title: "ของใกล้หมด",
-    body: `${input.name} เหลือ ${input.quantity} ${input.unit} — ถึงเวลาซื้อเพิ่ม`,
+    title: "Running low",
+    body: `${input.name}: ${input.quantity} ${input.unit} left — time to restock`,
     url: "/supplies",
   });
   await db
@@ -330,10 +330,10 @@ export const suppliesRoutes = new Elysia({ prefix: "/supplies" })
         .slice(0, 3)
         .map((item) => `${item.name} (${item.quantity} ${item.unit})`)
         .join(", ");
-      const more = low.length > 3 ? ` และอีก ${low.length - 3} รายการ` : "";
+      const more = low.length > 3 ? ` and ${low.length - 3} more` : "";
 
       await sendPushToUser(current.id, {
-        title: `ของใกล้หมด ${low.length} รายการ`,
+        title: `${low.length} supply item(s) running low`,
         body: `${preview}${more}`,
         url: "/supplies",
       });

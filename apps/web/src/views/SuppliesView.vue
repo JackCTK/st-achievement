@@ -33,31 +33,31 @@ const editorMode = ref<"create" | "edit">("create");
 const editorTarget = ref<SupplyItem | null>(null);
 const formName = ref("");
 const formQuantity = ref(1);
-const formUnit = ref("ชิ้น");
+const formUnit = ref("pcs");
 const formLowThreshold = ref(1);
 const formNotes = ref("");
 const saving = ref(false);
 
 const deleteTarget = ref<SupplyItem | null>(null);
 
-const unitSuggestions = ["ชิ้น", "ขวด", "ม้วน", "กล่อง", "ถุง", "ml", "g", "แพ็ค"];
+const unitSuggestions = ["pcs", "bottle", "roll", "box", "bag", "ml", "g", "pack"];
 
 const statusOptions = [
-  { label: "ใกล้หมด", value: "low" as const },
-  { label: "ทั้งหมด", value: "all" as const },
-  { label: "ยังพอ", value: "ok" as const },
+  { label: "Low", value: "low" as const },
+  { label: "All", value: "all" as const },
+  { label: "OK", value: "ok" as const },
 ];
 
 const sortOptions = [
-  { label: "ใกล้หมดก่อน", value: "low-first" as const },
-  { label: "ชื่อ", value: "name" as const },
-  { label: "อัปเดตล่าสุด", value: "recent" as const },
+  { label: "Low first", value: "low-first" as const },
+  { label: "Name", value: "name" as const },
+  { label: "Recently updated", value: "recent" as const },
 ];
 
 const emptyHint = computed(() => {
-  if (totalCount.value === 0) return "เพิ่มของใช้ในบ้าน เช่น ทิชชู่ สบู่ น้ำยาล้างจาน";
-  if (statusFilter.value === "low") return "ยังไม่มีรายการใกล้หมด — เยี่ยม!";
-  return "ไม่มีรายการในตัวกรองนี้";
+  if (totalCount.value === 0) return "Add household supplies like tissue, soap, or dish soap";
+  if (statusFilter.value === "low") return "Nothing is running low — nice!";
+  return "No items match this filter";
 });
 
 async function loadList() {
@@ -90,7 +90,7 @@ function openCreate() {
   editorTarget.value = null;
   formName.value = "";
   formQuantity.value = 1;
-  formUnit.value = "ชิ้น";
+  formUnit.value = "pcs";
   formLowThreshold.value = 1;
   formNotes.value = "";
   editorOpen.value = true;
@@ -110,7 +110,7 @@ function openEdit(item: SupplyItem) {
 async function saveEditor() {
   const name = formName.value.trim();
   if (!name) {
-    showError("ใส่ชื่อรายการก่อน");
+    showError("Enter a name first");
     return;
   }
   const quantity = Math.max(0, Number(formQuantity.value) || 0);
@@ -121,7 +121,7 @@ async function saveEditor() {
       await api.createSupply({
         name,
         quantity,
-        unit: formUnit.value.trim() || "ชิ้น",
+        unit: formUnit.value.trim() || "pcs",
         lowThreshold,
         notes: formNotes.value.trim(),
       });
@@ -130,7 +130,7 @@ async function saveEditor() {
       await api.updateSupply(editorTarget.value.id, {
         name,
         quantity,
-        unit: formUnit.value.trim() || "ชิ้น",
+        unit: formUnit.value.trim() || "pcs",
         lowThreshold,
         notes: formNotes.value.trim(),
       });
@@ -242,11 +242,11 @@ async function remindLow() {
     void ensurePushSubscription();
     const result = await api.remindLowSupplies();
     if (!result.lowCount) {
-      showSuccess("ยังไม่มีรายการใกล้หมด");
+      showSuccess("Nothing is running low");
     } else if (result.sent) {
-      showSuccess(`ส่งแจ้งเตือน ${result.lowCount} รายการแล้ว`);
+      showSuccess(`Sent a reminder for ${result.lowCount} item(s)`);
     } else {
-      showError("ส่งแจ้งเตือนไม่สำเร็จ — ตรวจการอนุญาตแจ้งเตือนในเบราว์เซอร์");
+      showError("Couldn’t send reminder — check browser notification permission");
     }
   } catch (e) {
     showError(errorMessage(e, "Failed to send reminder"));
@@ -284,16 +284,16 @@ onMounted(async () => {
         <h1
           class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
         >
-          ของใช้ในบ้าน
+          Home supplies
         </h1>
         <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-          {{ lowCount }} ใกล้หมด · {{ okCount }} ยังพอ · {{ totalCount }} ทั้งหมด
+          {{ lowCount }} low · {{ okCount }} OK · {{ totalCount }} total
         </p>
       </div>
       <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
         <Button
           type="button"
-          label="แจ้งเตือนใกล้หมด"
+          label="Remind low stock"
           icon="pi pi-bell"
           severity="secondary"
           outlined
@@ -304,7 +304,7 @@ onMounted(async () => {
         />
         <Button
           type="button"
-          label="เพิ่ม"
+          label="Add"
           icon="pi pi-plus"
           class="w-full sm:w-auto"
           @click="openCreate"
@@ -355,10 +355,10 @@ onMounted(async () => {
           <div class="min-w-0">
             <p class="truncate font-medium text-[color:var(--color-foam)]">{{ item.name }}</p>
             <p class="mt-1 text-sm text-[color:var(--color-mist)]">
-              เหลือ
+              Left
               <span class="font-semibold text-[color:var(--color-foam)]">{{ item.quantity }}</span>
               {{ item.unit }}
-              · แจ้งเมื่อ ≤ {{ item.lowThreshold }} {{ item.unit }}
+              · alert at ≤ {{ item.lowThreshold }} {{ item.unit }}
             </p>
           </div>
           <span
@@ -369,7 +369,7 @@ onMounted(async () => {
                 : 'bg-[color:var(--color-signal)]/15 text-[color:var(--color-signal)]'
             "
           >
-            {{ item.isLow ? "ใกล้หมด" : "ยังพอ" }}
+            {{ item.isLow ? "Low" : "OK" }}
           </span>
         </div>
         <p
@@ -386,7 +386,7 @@ onMounted(async () => {
             severity="secondary"
             outlined
             :disabled="busyId === item.id || item.quantity <= 0"
-            aria-label="ใช้ไป 1"
+            aria-label="Use 1"
             @click="adjustQuantity(item, -1)"
           />
           <Button
@@ -396,13 +396,13 @@ onMounted(async () => {
             severity="secondary"
             outlined
             :disabled="busyId === item.id"
-            aria-label="เติม 1"
+            aria-label="Add 1"
             @click="adjustQuantity(item, 1)"
           />
           <Button
             type="button"
             size="small"
-            label="แก้ไข"
+            label="Edit"
             icon="pi pi-pencil"
             severity="secondary"
             outlined
@@ -416,7 +416,7 @@ onMounted(async () => {
             outlined
             icon="pi pi-trash"
             :disabled="busyId === item.id"
-            aria-label="ลบ"
+            aria-label="Delete"
             @click="deleteTarget = item"
           />
         </div>
@@ -426,25 +426,25 @@ onMounted(async () => {
     <Dialog
       v-model:visible="editorOpen"
       modal
-      :header="editorMode === 'create' ? 'เพิ่มของใช้' : 'แก้ไขของใช้'"
+      :header="editorMode === 'create' ? 'Add supply' : 'Edit supply'"
       class="w-[min(100vw-1.5rem,28rem)]"
       :dismissable-mask="true"
     >
       <div class="flex flex-col gap-3">
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">ชื่อ</label>
-          <InputText v-model="formName" class="mt-2 w-full" maxlength="120" placeholder="เช่น ทิชชู่ม้วน" />
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">Name</label>
+          <InputText v-model="formName" class="mt-2 w-full" maxlength="120" placeholder="e.g. Toilet paper" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
-              >จำนวนที่เหลือ</label
+              >Quantity left</label
             >
             <InputNumber v-model="formQuantity" class="mt-2 w-full" :min="0" :max-fraction-digits="2" />
           </div>
           <div>
             <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
-              >หน่วย</label
+              >Unit</label
             >
             <InputText v-model="formUnit" class="mt-2 w-full" maxlength="32" list="supply-units" />
             <datalist id="supply-units">
@@ -454,7 +454,7 @@ onMounted(async () => {
         </div>
         <div>
           <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
-            >แจ้งเตือนเมื่อเหลือ ≤</label
+            >Alert when ≤</label
           >
           <InputNumber
             v-model="formLowThreshold"
@@ -464,32 +464,32 @@ onMounted(async () => {
           />
         </div>
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">โน้ต</label>
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">Notes</label>
           <Textarea v-model="formNotes" class="mt-2 w-full" rows="2" maxlength="2000" auto-resize />
         </div>
       </div>
       <template #footer>
-        <Button type="button" label="ยกเลิก" severity="secondary" text @click="editorOpen = false" />
-        <Button type="button" label="บันทึก" icon="pi pi-check" :loading="saving" @click="saveEditor" />
+        <Button type="button" label="Cancel" severity="secondary" text @click="editorOpen = false" />
+        <Button type="button" label="Save" icon="pi pi-check" :loading="saving" @click="saveEditor" />
       </template>
     </Dialog>
 
     <Dialog
       :visible="Boolean(deleteTarget)"
       modal
-      header="ลบรายการ?"
+      header="Delete item?"
       class="w-[min(100vw-1.5rem,24rem)]"
       :dismissable-mask="true"
       @update:visible="(value: boolean) => { if (!value) deleteTarget = null }"
     >
       <p class="text-sm text-[color:var(--color-mist)]">
-        ลบ <span class="text-[color:var(--color-foam)]">{{ deleteTarget?.name }}</span> ออกจากรายการ?
+        Remove <span class="text-[color:var(--color-foam)]">{{ deleteTarget?.name }}</span> from the list?
       </p>
       <template #footer>
-        <Button type="button" label="ยกเลิก" severity="secondary" text @click="deleteTarget = null" />
+        <Button type="button" label="Cancel" severity="secondary" text @click="deleteTarget = null" />
         <Button
           type="button"
-          label="ลบ"
+          label="Delete"
           severity="danger"
           icon="pi pi-trash"
           :loading="busyId === deleteTarget?.id"

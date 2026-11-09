@@ -119,15 +119,15 @@ onMounted(async () => {
         <h2
           class="mt-3 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
         >
-          ของใช้ในบ้าน
+          Home supplies
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
-          ติดตามจำนวนที่เหลือ ตั้งเกณฑ์ใกล้หมด แล้วรับแจ้งเตือนเมื่อควรซื้อเพิ่ม
+          Track remaining stock, set a low threshold, and get a reminder when it’s time to restock.
         </p>
         <span
           class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[color:var(--color-signal)]"
         >
-          เปิดรายการ
+          Open list
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>
@@ -159,15 +159,15 @@ onMounted(async () => {
         :to="{ name: 'discount' }"
         class="group relative overflow-hidden rounded-2xl border border-[#e4dfd6] bg-white p-5 text-[#1c1917] shadow-[0_20px_50px_rgba(0,0,0,0.12)] transition hover:border-[#cfc8bb] sm:col-span-2 sm:p-7"
       >
-        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[#8a8174]">บิลสั่งอาหาร</p>
+        <p class="text-xs font-medium uppercase tracking-[0.22em] text-[#8a8174]">Food delivery</p>
         <h2 class="mt-3 font-[family-name:var(--font-ebook)] text-2xl tracking-tight sm:text-3xl">
-          หารส่วนลด
+          Bill split
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-[#6b6560]">
-          กรอกยอดจาก Grab หรือ LINE MAN แล้วดูว่าแต่ละเมนูหรือแต่ละคนต้องจ่ายเท่าไหร่
+          Enter totals from Grab or LINE MAN and see what each item or person should pay.
         </p>
         <span class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#1c1917]">
-          เปิดเครื่องคิด
+          Open calculator
           <span class="transition group-hover:translate-x-0.5">→</span>
         </span>
       </RouterLink>

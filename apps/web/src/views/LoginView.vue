@@ -111,7 +111,7 @@ async function submit() {
         />
       </form>
       <RouterLink :to="{ name: 'discount' }" class="mt-6 inline-flex text-sm text-[color:var(--color-mist)]">
-        หารส่วนลด โดยไม่ต้องล็อกอิน
+        Bill split — no login required
       </RouterLink>
     </section>
   </main>

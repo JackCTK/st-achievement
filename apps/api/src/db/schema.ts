@@ -277,7 +277,7 @@ export const supplyItems = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     quantity: numeric("quantity", { precision: 12, scale: 2 }).notNull().default("0"),
-    unit: varchar("unit", { length: 32 }).notNull().default("ชิ้น"),
+    unit: varchar("unit", { length: 32 }).notNull().default("pcs"),
     lowThreshold: numeric("low_threshold", { precision: 12, scale: 2 }).notNull().default("1"),
     notes: text("notes").notNull().default(""),
     /** Cleared when restocked above threshold; set when a low-stock push was sent. */

@@ -7,7 +7,7 @@ export function parseAmount(value: unknown): number | null {
 
 export function normalizeUnit(value: string | null | undefined): string {
   const unit = (value ?? "").trim().slice(0, 32);
-  return unit || "ชิ้น";
+  return unit || "pcs";
 }
 
 export function normalizeSupplyName(value: string): string {

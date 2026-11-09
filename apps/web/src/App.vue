@@ -12,7 +12,7 @@ watch(
       root.dataset.theme = "ebook";
       root.classList.remove("p-dark");
       root.style.setProperty("--p-font-family", "var(--font-ebook)");
-      document.title = name === "discount" ? "หารส่วนลด" : "E-book Reader";
+      document.title = name === "discount" ? "Bill split" : "E-book Reader";
       return;
     }
     delete root.dataset.theme;
@@ -24,7 +24,7 @@ watch(
           : name === "watchlist"
             ? "Watchlist"
             : name === "supplies"
-              ? "ของใช้ในบ้าน"
+              ? "Supplies"
               : name === "pdf-split"
                 ? "Split PDF"
                 : "Steam Achievement Tracker";

@@ -106,16 +106,16 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
 
   const items = input.items.map((item) => ({
     id: item.id,
-    name: item.name.trim() || "ไม่มีชื่อ",
+    name: item.name.trim() || "Unnamed",
     line: nonNegative(item.price) * Math.max(0, Math.floor(nonNegative(item.qty) || 0)),
     personIds: item.personIds,
   }));
 
   if (input.items.some((item) => item.price < 0 || item.qty < 0)) {
-    warnings.push("ราคาหรือจำนวนติดลบ ระบบใช้ 0 แทน");
+    warnings.push("Negative price or qty was treated as 0");
   }
   if (input.deliveryFee < 0 || input.deliveryDiscount < 0) {
-    warnings.push("ค่าส่งหรือส่วนลดค่าส่งติดลบ ระบบใช้ 0 แทน");
+    warnings.push("Negative delivery fee or discount was treated as 0");
   }
 
   const foodTotal = items.reduce((sum, item) => sum + item.line, 0);
@@ -125,20 +125,20 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
   const discountRequested = requestedParts.reduce((sum, amount) => sum + amount, 0);
   const foodDiscount = Math.min(foodTotal, discountRequested);
   if (discountRequested > foodTotal + 0.000001 && foodTotal > 0) {
-    warnings.push("ส่วนลดอาหารรวมกันเกินยอดอาหาร จึงตัดที่ยอดอาหาร");
+    warnings.push("Food discounts exceed the food total, so they were capped");
   }
   if (input.discounts.some((discount) => discount.kind === "percent" && discount.percent < 0)) {
-    warnings.push("เปอร์เซ็นต์ส่วนลดติดลบ ระบบใช้ 0 แทน");
+    warnings.push("Negative discount percent was treated as 0");
   }
   if (input.discounts.some((discount) => discount.kind === "percent" && discount.percent > 100)) {
-    warnings.push("ส่วนลดมากกว่า 100%");
+    warnings.push("Discount is over 100%");
   }
 
   const deliveryFee = nonNegative(input.deliveryFee);
   const deliveryDiscount = nonNegative(input.deliveryDiscount);
   const netDelivery = Math.max(0, deliveryFee - deliveryDiscount);
   if (deliveryDiscount > deliveryFee) {
-    warnings.push("ส่วนลดค่าส่งมากกว่ค่าส่ง ค่าส่งสุทธิจึงเป็น 0");
+    warnings.push("Delivery discount exceeds the fee, so net delivery is 0");
   }
 
   const lineWeights = items.map((item) => item.line);
@@ -174,12 +174,12 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
   }
   const peopleResults: PersonResult[] = input.people.map((person) => ({
     id: person.id,
-    name: person.name.trim() || "ไม่มีชื่อ",
+    name: person.name.trim() || "Unnamed",
     pay: Number((peoplePay.get(person.id) ?? 0).toFixed(2)),
   }));
 
   if (input.people.length > 0 && menuResults.some((item) => item.line > 0 && item.personIds.length === 0)) {
-    warnings.push("มีเมนูที่ยังไม่ได้ระบุว่าใครกิน");
+    warnings.push("Some items have no one assigned");
   }
 
   const unassigned = menuResults
@@ -189,7 +189,7 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
   const appTotal = input.appTotal !== null && Number.isFinite(input.appTotal) ? input.appTotal : null;
   const matchesApp = appTotal === null ? null : Math.abs(appTotal - grandTotal) < roundUnit / 2;
   if (matchesApp === false) {
-    warnings.push("ยอดที่คำนวณได้ไม่ตรงกับยอดในแอป");
+    warnings.push("Calculated total doesn’t match the app total");
   }
 
   return {
@@ -209,7 +209,7 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
 
 export function formatBaht(value: number, round: RoundMode): string {
   const amount = round === "baht" ? Math.round(value) : value;
-  return amount.toLocaleString("th-TH", {
+  return amount.toLocaleString("en-US", {
     minimumFractionDigits: round === "baht" ? 0 : 2,
     maximumFractionDigits: round === "baht" ? 0 : 2,
   });
@@ -217,20 +217,20 @@ export function formatBaht(value: number, round: RoundMode): string {
 
 export function summaryText(input: DiscountInput, result: DiscountResult): string {
   const lines = [
-    "หารส่วนลด",
+    "Bill split",
     ...result.items.map(
-      (item) => `${item.name}: ${formatBaht(item.pay, input.round)} บาท`,
+      (item) => `${item.name}: ${formatBaht(item.pay, input.round)} THB`,
     ),
-    `รวม ${formatBaht(result.grandTotal, input.round)} บาท`,
+    `Total ${formatBaht(result.grandTotal, input.round)} THB`,
   ];
-  if (result.matchesApp === true) lines.push("ตรงกับยอดในแอป");
+  if (result.matchesApp === true) lines.push("Matches the app total");
   if (result.matchesApp === false && result.appTotal !== null) {
-    lines.push(`ยอดในแอป ${formatBaht(result.appTotal, input.round)} บาท`);
+    lines.push(`App total ${formatBaht(result.appTotal, input.round)} THB`);
   }
   if (result.people.length) {
-    lines.push("", "แต่ละคน");
+    lines.push("", "Per person");
     for (const person of result.people) {
-      lines.push(`${person.name}: ${formatBaht(person.pay, input.round)} บาท`);
+      lines.push(`${person.name}: ${formatBaht(person.pay, input.round)} THB`);
     }
   }
   return lines.join("\n");

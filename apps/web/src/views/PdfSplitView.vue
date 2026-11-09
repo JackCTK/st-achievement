@@ -166,8 +166,8 @@ onMounted(async () => {
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
         Upload a large PDF (including ~1&nbsp;GB), split by pages per part into
         <code class="text-[color:var(--color-foam)]">Vol. 1</code>,
-        <code class="text-[color:var(--color-foam)]">Vol. 2</code>, … (or custom suffix like
-        เล่ม), then download a ZIP. Optionally save each part into an e-book folder.
+        <code class="text-[color:var(--color-foam)]">Vol. 2</code>, … (or a custom suffix),
+        then download a ZIP. Optionally save each part into an e-book folder.
       </p>
     </header>
 
@@ -231,7 +231,7 @@ onMounted(async () => {
           <p class="mt-1.5 text-xs text-[color:var(--color-mist)]">
             Files will be named
             <span class="text-[color:var(--color-foam)]">{{ partNamePreview }}</span>
-            (e.g. เล่ม → เล่ม 1.pdf)
+            (e.g. Part → Part 1.pdf)
           </p>
         </div>
 
