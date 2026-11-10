@@ -346,9 +346,6 @@ export const WATCHLIST_PLATFORM_CATALOG: WatchlistPlatformOption[] = [
   { name: "Monomax", logoUrl: `${TMDB_LOGO}/kwuUSaCoI9XN0ofHGVTkRm4BMYt.jpg` },
   { name: "YouTube", logoUrl: `${TMDB_LOGO}/pTnn5JwWr4p3pG8H6VrpiQo7Vs0.jpg` },
   { name: "Crunchyroll", logoUrl: `${TMDB_LOGO}/mXeC4TrcgdU6ltE9bCBCEORwSQR.jpg` },
-  { name: "TrueID", logoUrl: "" },
-  { name: "AIS Play", logoUrl: "" },
-  { name: "Bilibili", logoUrl: "" },
 ];
 
 /** Map curated display names → TMDB/JustWatch provider_name aliases. */
