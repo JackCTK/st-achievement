@@ -116,12 +116,14 @@ describe("providers helpers", () => {
         name: "RentCo",
         logoUrl: "https://example.com/r.png",
         offerType: "rent",
+        custom: false,
       },
       {
         id: 8,
         name: "Netflix",
         logoUrl: "https://example.com/n.png",
         offerType: "flatrate",
+        custom: false,
       },
     ]);
     const parsed = parseProvidersJson(raw);
@@ -153,6 +155,7 @@ describe("toWatchlistDto", () => {
           name: "Netflix",
           logoUrl: "https://example.com/n.png",
           offerType: "flatrate",
+          custom: false,
         },
       ]),
       providersRegion: "TH",

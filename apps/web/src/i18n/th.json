@@ -256,7 +256,7 @@
     "platforms": "ดูได้ที่ไหน",
     "noPlatforms": "ยังไม่มีแพลตฟอร์ม — เพิ่มด้านล่างได้",
     "addPlatform": "เพิ่มแพลตฟอร์ม",
-    "platformPlaceholder": "เช่น Netflix, Viu, Disney+",
+    "platformPlaceholder": "เลือกแพลตฟอร์ม",
     "custom": "กำหนดเอง",
     "platformAdded": "เพิ่มแพลตฟอร์มแล้ว",
     "platformAddFailed": "เพิ่มแพลตฟอร์มไม่สำเร็จ",

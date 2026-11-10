@@ -171,6 +171,11 @@ export type WatchlistProvider = {
   custom: boolean;
 };
 
+export type WatchlistPlatformOption = {
+  name: string;
+  logoUrl: string;
+};
+
 export type WatchlistListItem = {
   id: number;
   mediaType: WatchlistMediaType;
@@ -179,6 +184,7 @@ export type WatchlistListItem = {
   year: number | null;
   isWatched: boolean;
   watchedAt: string | null;
+  providers: WatchlistProvider[];
   createdAt: string;
   updatedAt: string;
 };
@@ -641,6 +647,8 @@ export const api = {
   },
   getWatchlistItem: (id: number) =>
     request<{ item: WatchlistItem }>(`/watchlist/${id}`),
+  listWatchlistPlatforms: () =>
+    request<{ platforms: WatchlistPlatformOption[] }>("/watchlist/platforms"),
   searchWatchlist: (q: string, type?: WatchlistMediaType | "all") => {
     const params = new URLSearchParams({ q });
     if (type && type !== "all") params.set("type", type);

@@ -325,6 +325,31 @@ export function toWatchlistDto(
   };
 }
 
+export type WatchlistPlatformOption = {
+  name: string;
+  logoUrl: string;
+};
+
+const TMDB_LOGO = "https://image.tmdb.org/t/p/w45";
+
+/** Curated platforms for the add-platform dropdown (TH-focused). */
+export const WATCHLIST_PLATFORM_CATALOG: WatchlistPlatformOption[] = [
+  { name: "Netflix", logoUrl: `${TMDB_LOGO}/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg` },
+  { name: "Disney+", logoUrl: `${TMDB_LOGO}/97yvRBw1gzfNa3rQ5ZvyziDNBXV.jpg` },
+  { name: "Prime Video", logoUrl: `${TMDB_LOGO}/emthp39XA2YScoYL1p0sdbAH2WA.jpg` },
+  { name: "Apple TV+", logoUrl: `${TMDB_LOGO}/2E3kIFz2QFkjZKN4F0vPsgaXB21.jpg` },
+  { name: "Max", logoUrl: `${TMDB_LOGO}/6Q3ZYUNABmhYOyp5uisplrb6Erp.jpg` },
+  { name: "Viu", logoUrl: `${TMDB_LOGO}/gW57tGmd3W5QTk2WyeNiwv0I4Mn.jpg` },
+  { name: "iQIYI", logoUrl: `${TMDB_LOGO}/xTHlfDls7gh3fvTI8V8ksWcL0FO.jpg` },
+  { name: "WeTV", logoUrl: `${TMDB_LOGO}/5GEbAhFW2S5T8z0Jx7mFmxchuQY.jpg` },
+  { name: "TrueID", logoUrl: "" },
+  { name: "AIS Play", logoUrl: "" },
+  { name: "Monomax", logoUrl: "" },
+  { name: "YouTube", logoUrl: `${TMDB_LOGO}/pTnn5JwI7ubpzVyu1f4yoq2Z8hZ.jpg` },
+  { name: "Bilibili", logoUrl: "" },
+  { name: "Crunchyroll", logoUrl: `${TMDB_LOGO}/8GtVbMdZvieoXmoAQ3e5YpB9kDE.jpg` },
+];
+
 /** Compact list row — detail fields live on GET /watchlist/:id. */
 export function toWatchlistListDto(row: {
   id: number;
@@ -336,6 +361,7 @@ export function toWatchlistListDto(row: {
   watchedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  providersJson?: string | null;
 }) {
   return {
     id: row.id,
@@ -345,6 +371,7 @@ export function toWatchlistListDto(row: {
     year: row.year,
     isWatched: Boolean(row.isWatched),
     watchedAt: row.watchedAt?.toISOString() ?? null,
+    providers: prioritizeProviders(parseProvidersJson(row.providersJson), 6),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

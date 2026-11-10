@@ -8,6 +8,7 @@ import {
   type WatchlistItem,
   type WatchlistMediaType,
   type WatchlistOfferType,
+  type WatchlistPlatformOption,
 } from "../api/client";
 import { getToken } from "../auth/token";
 import AppNav from "../components/AppNav.vue";
@@ -29,7 +30,8 @@ const busySeasonKey = ref<string | null>(null);
 const notesDraft = ref("");
 const notesSaving = ref(false);
 
-const providerName = ref("");
+const platformCatalog = ref<WatchlistPlatformOption[]>([]);
+const selectedPlatform = ref<string | null>(null);
 const providerOffer = ref<WatchlistOfferType>("flatrate");
 const providerSaving = ref(false);
 const deleteOpen = ref(false);
@@ -41,6 +43,13 @@ const offerOptions = computed(() => [
   { label: t("watchlist.offerRent"), value: "rent" as const },
   { label: t("watchlist.offerBuy"), value: "buy" as const },
 ]);
+
+const availablePlatforms = computed(() => {
+  const taken = new Set(
+    (item.value?.providers ?? []).map((row) => row.name.trim().toLowerCase()),
+  );
+  return platformCatalog.value.filter((row) => !taken.has(row.name.trim().toLowerCase()));
+});
 
 const itemId = computed(() => {
   const raw = Number(route.params.id);
@@ -216,18 +225,31 @@ async function saveNotes() {
   }
 }
 
+async function loadPlatformCatalog() {
+  try {
+    const data = await api.listWatchlistPlatforms();
+    platformCatalog.value = data.platforms;
+  } catch {
+    platformCatalog.value = [];
+  }
+}
+
 async function addProvider() {
   const current = item.value;
-  const name = providerName.value.trim();
+  const name = selectedPlatform.value?.trim();
   if (!current || !name || providerSaving.value) return;
+  const catalog = platformCatalog.value.find(
+    (row) => row.name.toLowerCase() === name.toLowerCase(),
+  );
   providerSaving.value = true;
   try {
     const { item: updated } = await api.addWatchlistProvider(current.id, {
-      name,
+      name: catalog?.name ?? name,
       offerType: providerOffer.value,
+      logoUrl: catalog?.logoUrl || undefined,
     });
     item.value = updated;
-    providerName.value = "";
+    selectedPlatform.value = null;
     showSuccess(t("watchlist.platformAdded"));
   } catch (e) {
     showError(errorMessage(e, t("watchlist.platformAddFailed")));
@@ -274,7 +296,7 @@ onMounted(async () => {
     await router.replace({ name: "login" });
     return;
   }
-  await loadItem();
+  await Promise.all([loadItem(), loadPlatformCatalog()]);
 });
 </script>
 
@@ -493,13 +515,41 @@ onMounted(async () => {
             <label class="text-[10px] uppercase tracking-wide text-[color:var(--color-mist)]">
               {{ t("watchlist.addPlatform") }}
             </label>
-            <InputText
-              v-model="providerName"
+            <Select
+              v-model="selectedPlatform"
               class="mt-1 w-full"
-              maxlength="80"
+              :options="availablePlatforms"
+              option-label="name"
+              option-value="name"
               :placeholder="t('watchlist.platformPlaceholder')"
-              @keyup.enter="addProvider"
-            />
+              :disabled="!availablePlatforms.length"
+              filter
+              show-clear
+            >
+              <template #option="{ option }">
+                <div class="flex items-center gap-2">
+                  <img
+                    v-if="option.logoUrl"
+                    :src="option.logoUrl"
+                    :alt="option.name"
+                    class="h-5 w-5 rounded object-cover"
+                  />
+                  <span>{{ option.name }}</span>
+                </div>
+              </template>
+              <template #value="{ value }">
+                <div v-if="value" class="flex items-center gap-2">
+                  <img
+                    v-if="availablePlatforms.find((row) => row.name === value)?.logoUrl"
+                    :src="availablePlatforms.find((row) => row.name === value)?.logoUrl"
+                    :alt="String(value)"
+                    class="h-5 w-5 rounded object-cover"
+                  />
+                  <span>{{ value }}</span>
+                </div>
+                <span v-else>{{ t("watchlist.platformPlaceholder") }}</span>
+              </template>
+            </Select>
           </div>
           <Select
             v-model="providerOffer"
@@ -513,7 +563,7 @@ onMounted(async () => {
             icon="pi pi-plus"
             :label="t('common.add')"
             :loading="providerSaving"
-            :disabled="!providerName.trim()"
+            :disabled="!selectedPlatform"
             @click="addProvider"
           />
         </div>

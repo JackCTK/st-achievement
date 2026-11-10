@@ -17,6 +17,7 @@ import {
   toWatchlistListDto,
   WATCH_PROVIDERS_REGION,
   WATCHLIST_OFFER_TYPES,
+  WATCHLIST_PLATFORM_CATALOG,
   type WatchlistAiringStatus,
   type WatchlistMediaType,
   type WatchlistOfferType,
@@ -84,8 +85,14 @@ const listItemDto = t.Object({
   year: t.Union([t.Number(), t.Null()]),
   isWatched: t.Boolean(),
   watchedAt: t.Union([t.String(), t.Null()]),
+  providers: t.Array(providerDto),
   createdAt: t.String(),
   updatedAt: t.String(),
+});
+
+const platformOptionDto = t.Object({
+  name: t.String(),
+  logoUrl: t.String(),
 });
 
 const airingStatusDto = t.Union([
@@ -344,6 +351,25 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
           movieCount: t.Number(),
           tvCount: t.Number(),
           animeCount: t.Number(),
+        }),
+      },
+    },
+  )
+  .get(
+    "/platforms",
+    async ({ user }) => {
+      requireUser(user);
+      return { platforms: WATCHLIST_PLATFORM_CATALOG };
+    },
+    {
+      detail: {
+        tags: ["Watchlist"],
+        summary: "Curated streaming platforms for the add-platform dropdown",
+        security: [{ bearerAuth: [] }],
+      },
+      response: {
+        200: t.Object({
+          platforms: t.Array(platformOptionDto),
         }),
       },
     },
@@ -702,10 +728,13 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
       if (!(WATCHLIST_OFFER_TYPES as readonly string[]).includes(offerType)) {
         throw new Error("INVALID_PROVIDER");
       }
+      const catalogMatch = WATCHLIST_PLATFORM_CATALOG.find(
+        (row) => row.name.toLowerCase() === body.name.trim().toLowerCase(),
+      );
       const provider = createCustomProvider({
-        name: body.name,
+        name: catalogMatch?.name ?? body.name,
         offerType,
-        logoUrl: body.logoUrl,
+        logoUrl: body.logoUrl?.trim() || catalogMatch?.logoUrl || "",
       });
       if (!provider) throw new Error("INVALID_PROVIDER");
 

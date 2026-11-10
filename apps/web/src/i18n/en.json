@@ -256,7 +256,7 @@
     "platforms": "Where to watch",
     "noPlatforms": "No platforms yet — add one below.",
     "addPlatform": "Add platform",
-    "platformPlaceholder": "e.g. Netflix, Viu, Disney+",
+    "platformPlaceholder": "Select a platform",
     "custom": "Custom",
     "platformAdded": "Platform added",
     "platformAddFailed": "Could not add platform",
