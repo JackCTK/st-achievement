@@ -168,6 +168,7 @@ export type WatchlistProvider = {
   name: string;
   logoUrl: string;
   offerType: WatchlistOfferType;
+  url: string;
   custom: boolean;
 };
 
@@ -689,7 +690,12 @@ export const api = {
     }),
   addWatchlistProvider: (
     id: number,
-    body: { name: string; offerType?: WatchlistOfferType; logoUrl?: string },
+    body: {
+      name: string;
+      offerType?: WatchlistOfferType;
+      logoUrl?: string;
+      url?: string;
+    },
   ) =>
     request<{ item: WatchlistItem }>(`/watchlist/${id}/providers`, {
       method: "POST",

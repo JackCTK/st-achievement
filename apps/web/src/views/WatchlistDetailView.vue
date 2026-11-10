@@ -7,7 +7,6 @@ import {
   type WatchlistAiringStatus,
   type WatchlistItem,
   type WatchlistMediaType,
-  type WatchlistOfferType,
   type WatchlistPlatformOption,
 } from "../api/client";
 import { getToken } from "../auth/token";
@@ -32,7 +31,7 @@ const notesSaving = ref(false);
 
 const platformCatalog = ref<WatchlistPlatformOption[]>([]);
 const selectedPlatform = ref<string | null>(null);
-const providerOffer = ref<WatchlistOfferType>("flatrate");
+const providerUrl = ref("");
 const providerSaving = ref(false);
 const deleteOpen = ref(false);
 const brokenLogoNames = ref<Set<string>>(new Set());
@@ -53,13 +52,17 @@ function platformInitial(name: string): string {
   return name.trim().slice(0, 1).toUpperCase() || "?";
 }
 
-const offerOptions = computed(() => [
-  { label: t("watchlist.offerFlatrate"), value: "flatrate" as const },
-  { label: t("watchlist.offerFree"), value: "free" as const },
-  { label: t("watchlist.offerAds"), value: "ads" as const },
-  { label: t("watchlist.offerRent"), value: "rent" as const },
-  { label: t("watchlist.offerBuy"), value: "buy" as const },
-]);
+function providerHref(url: string | null | undefined): string {
+  const raw = (url ?? "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+}
 
 const availablePlatforms = computed(() => {
   const taken = new Set(
@@ -262,11 +265,12 @@ async function addProvider() {
   try {
     const { item: updated } = await api.addWatchlistProvider(current.id, {
       name: catalog?.name ?? name,
-      offerType: providerOffer.value,
       logoUrl: catalog?.logoUrl || undefined,
+      url: providerUrl.value.trim() || undefined,
     });
     item.value = updated;
     selectedPlatform.value = null;
+    providerUrl.value = "";
     showSuccess(t("watchlist.platformAdded"));
   } catch (e) {
     showError(errorMessage(e, t("watchlist.platformAddFailed")));
@@ -485,19 +489,45 @@ onMounted(async () => {
             :key="`${provider.offerType}-${provider.id}`"
             class="flex items-center gap-3 rounded-xl border border-[color:var(--color-line)] px-3 py-2"
           >
-            <img
-              v-if="provider.logoUrl && !brokenLogoNames.has(provider.name)"
-              :src="provider.logoUrl"
-              :alt="provider.name"
-              class="h-8 w-8 rounded-md bg-black/40 object-cover ring-1 ring-white/10"
-              referrerpolicy="no-referrer"
-              @error="markLogoBroken(provider.name)"
-            />
-            <div
-              v-else
-              class="flex h-8 w-8 items-center justify-center rounded-md bg-white/5 text-[10px] font-semibold text-[color:var(--color-mist)]"
+            <a
+              v-if="providerHref(provider.url)"
+              :href="providerHref(provider.url)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="shrink-0 transition hover:opacity-80"
+              :title="t('watchlist.openPlatform', { name: provider.name })"
+              @click.stop
             >
-              {{ platformInitial(provider.name) }}
+              <img
+                v-if="provider.logoUrl && !brokenLogoNames.has(provider.name)"
+                :src="provider.logoUrl"
+                :alt="provider.name"
+                class="h-8 w-8 rounded-md bg-black/40 object-cover ring-1 ring-white/10"
+                referrerpolicy="no-referrer"
+                @error="markLogoBroken(provider.name)"
+              />
+              <div
+                v-else
+                class="flex h-8 w-8 items-center justify-center rounded-md bg-white/5 text-[10px] font-semibold text-[color:var(--color-mist)]"
+              >
+                {{ platformInitial(provider.name) }}
+              </div>
+            </a>
+            <div v-else class="shrink-0">
+              <img
+                v-if="provider.logoUrl && !brokenLogoNames.has(provider.name)"
+                :src="provider.logoUrl"
+                :alt="provider.name"
+                class="h-8 w-8 rounded-md bg-black/40 object-cover ring-1 ring-white/10"
+                referrerpolicy="no-referrer"
+                @error="markLogoBroken(provider.name)"
+              />
+              <div
+                v-else
+                class="flex h-8 w-8 items-center justify-center rounded-md bg-white/5 text-[10px] font-semibold text-[color:var(--color-mist)]"
+              >
+                {{ platformInitial(provider.name) }}
+              </div>
             </div>
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm text-[color:var(--color-foam)]">
@@ -509,7 +539,9 @@ onMounted(async () => {
                   {{ t("watchlist.custom") }}
                 </span>
               </p>
-              <p class="text-[11px] text-[color:var(--color-mist)]">{{ provider.offerType }}</p>
+              <p v-if="providerHref(provider.url)" class="truncate text-[11px] text-[color:var(--color-signal)]">
+                {{ providerHref(provider.url) }}
+              </p>
             </div>
             <Button
               type="button"
@@ -528,80 +560,87 @@ onMounted(async () => {
         </p>
 
         <div
-          class="mt-4 flex flex-col gap-2 rounded-2xl border border-dashed border-[color:var(--color-line)] p-3 sm:flex-row sm:items-end"
+          class="mt-4 flex flex-col gap-3 rounded-2xl border border-dashed border-[color:var(--color-line)] p-3"
         >
-          <div class="min-w-0 flex-1">
-            <label class="text-[10px] uppercase tracking-wide text-[color:var(--color-mist)]">
-              {{ t("watchlist.addPlatform") }}
-            </label>
-            <Select
-              v-model="selectedPlatform"
-              class="mt-1 w-full"
-              :options="availablePlatforms"
-              option-label="name"
-              option-value="name"
-              :placeholder="t('watchlist.platformPlaceholder')"
-              :disabled="!availablePlatforms.length"
-              filter
-              show-clear
-            >
-              <template #option="{ option }">
-                <div class="flex items-center gap-2">
-                  <img
-                    v-if="option.logoUrl && !brokenLogoNames.has(option.name)"
-                    :src="option.logoUrl"
-                    :alt="option.name"
-                    class="h-6 w-6 shrink-0 rounded-md bg-black/40 object-cover"
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                    @error="markLogoBroken(option.name)"
-                  />
-                  <span
-                    v-else
-                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-[10px] font-semibold text-[color:var(--color-foam)]"
-                  >
-                    {{ platformInitial(option.name) }}
-                  </span>
-                  <span>{{ option.name }}</span>
-                </div>
-              </template>
-              <template #value="{ value }">
-                <div v-if="value" class="flex items-center gap-2">
-                  <img
-                    v-if="platformLogo(String(value))"
-                    :src="platformLogo(String(value))"
-                    :alt="String(value)"
-                    class="h-6 w-6 shrink-0 rounded-md bg-black/40 object-cover"
-                    referrerpolicy="no-referrer"
-                    @error="markLogoBroken(String(value))"
-                  />
-                  <span
-                    v-else
-                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-[10px] font-semibold text-[color:var(--color-foam)]"
-                  >
-                    {{ platformInitial(String(value)) }}
-                  </span>
-                  <span>{{ value }}</span>
-                </div>
-                <span v-else>{{ t("watchlist.platformPlaceholder") }}</span>
-              </template>
-            </Select>
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div class="min-w-0 flex-1">
+              <label class="text-[10px] uppercase tracking-wide text-[color:var(--color-mist)]">
+                {{ t("watchlist.addPlatform") }}
+              </label>
+              <Select
+                v-model="selectedPlatform"
+                class="mt-1 w-full"
+                :options="availablePlatforms"
+                option-label="name"
+                option-value="name"
+                :placeholder="t('watchlist.platformPlaceholder')"
+                :disabled="!availablePlatforms.length"
+                filter
+                show-clear
+              >
+                <template #option="{ option }">
+                  <div class="flex items-center gap-2">
+                    <img
+                      v-if="option.logoUrl && !brokenLogoNames.has(option.name)"
+                      :src="option.logoUrl"
+                      :alt="option.name"
+                      class="h-6 w-6 shrink-0 rounded-md bg-black/40 object-cover"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      @error="markLogoBroken(option.name)"
+                    />
+                    <span
+                      v-else
+                      class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-[10px] font-semibold text-[color:var(--color-foam)]"
+                    >
+                      {{ platformInitial(option.name) }}
+                    </span>
+                    <span>{{ option.name }}</span>
+                  </div>
+                </template>
+                <template #value="{ value }">
+                  <div v-if="value" class="flex items-center gap-2">
+                    <img
+                      v-if="platformLogo(String(value))"
+                      :src="platformLogo(String(value))"
+                      :alt="String(value)"
+                      class="h-6 w-6 shrink-0 rounded-md bg-black/40 object-cover"
+                      referrerpolicy="no-referrer"
+                      @error="markLogoBroken(String(value))"
+                    />
+                    <span
+                      v-else
+                      class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-[10px] font-semibold text-[color:var(--color-foam)]"
+                    >
+                      {{ platformInitial(String(value)) }}
+                    </span>
+                    <span>{{ value }}</span>
+                  </div>
+                  <span v-else>{{ t("watchlist.platformPlaceholder") }}</span>
+                </template>
+              </Select>
+            </div>
+            <Button
+              type="button"
+              icon="pi pi-plus"
+              :label="t('common.add')"
+              :loading="providerSaving"
+              :disabled="!selectedPlatform"
+              @click="addProvider"
+            />
           </div>
-          <Select
-            v-model="providerOffer"
-            class="w-full sm:w-40"
-            :options="offerOptions"
-            option-label="label"
-            option-value="value"
-          />
-          <Button
-            type="button"
-            icon="pi pi-plus"
-            :label="t('common.add')"
-            :loading="providerSaving"
-            :disabled="!selectedPlatform"
-            @click="addProvider"
-          />
+          <div>
+            <label class="text-[10px] uppercase tracking-wide text-[color:var(--color-mist)]">
+              {{ t("watchlist.platformLink") }}
+            </label>
+            <InputText
+              v-model="providerUrl"
+              class="mt-1 w-full"
+              type="url"
+              maxlength="500"
+              :placeholder="t('watchlist.platformLinkPlaceholder')"
+            />
+          </div>
         </div>
       </section>
 

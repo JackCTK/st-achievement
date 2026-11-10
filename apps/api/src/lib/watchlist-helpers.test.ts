@@ -116,6 +116,7 @@ describe("providers helpers", () => {
         name: "RentCo",
         logoUrl: "https://example.com/r.png",
         offerType: "rent",
+        url: "",
         custom: false,
       },
       {
@@ -123,6 +124,7 @@ describe("providers helpers", () => {
         name: "Netflix",
         logoUrl: "https://example.com/n.png",
         offerType: "flatrate",
+        url: "https://www.netflix.com/",
         custom: false,
       },
     ]);
@@ -155,6 +157,7 @@ describe("toWatchlistDto", () => {
           name: "Netflix",
           logoUrl: "https://example.com/n.png",
           offerType: "flatrate",
+          url: "",
           custom: false,
         },
       ]),

@@ -136,9 +136,24 @@ export type WatchlistProvider = {
   name: string;
   logoUrl: string;
   offerType: WatchlistOfferType;
+  /** Optional deep link / watch URL (opens from the platform icon). */
+  url: string;
   /** User-added platform (kept across TMDB provider refresh). */
   custom: boolean;
 };
+
+/** Allow only http(s) links; blank stays blank. */
+export function normalizeProviderUrl(value: string | null | undefined): string {
+  const raw = (value ?? "").trim().slice(0, 500);
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+}
 
 export function serializeProviders(providers: WatchlistProvider[]): string {
   return JSON.stringify(providers);
@@ -157,6 +172,9 @@ export function parseProvidersJson(raw: string | null | undefined): WatchlistPro
       const name = typeof item.name === "string" ? item.name.trim() : "";
       const logoUrl = typeof item.logoUrl === "string" ? item.logoUrl : "";
       const offerType = item.offerType;
+      const url = normalizeProviderUrl(
+        typeof item.url === "string" ? item.url : "",
+      );
       const custom = Boolean(item.custom) || id < 0;
       if (
         !Number.isFinite(id) ||
@@ -171,6 +189,7 @@ export function parseProvidersJson(raw: string | null | undefined): WatchlistPro
         name,
         logoUrl,
         offerType: offerType as WatchlistOfferType,
+        url,
         custom,
       });
     }
@@ -194,11 +213,13 @@ export function mergeProvidersWithCustom(
   existing: WatchlistProvider[],
 ): WatchlistProvider[] {
   const custom = extractCustomProviders(existing);
-  if (!custom.length) return fetched.map((p) => ({ ...p, custom: false }));
+  if (!custom.length) {
+    return fetched.map((p) => ({ ...p, url: p.url || "", custom: false }));
+  }
   const fetchedIds = new Set(fetched.map((p) => p.id));
   const keptCustom = custom.filter((p) => !fetchedIds.has(p.id));
   return [
-    ...fetched.map((p) => ({ ...p, custom: false })),
+    ...fetched.map((p) => ({ ...p, url: p.url || "", custom: false })),
     ...keptCustom.map((p) => ({ ...p, custom: true })),
   ];
 }
@@ -210,6 +231,7 @@ export function createCustomProvider(input: {
   name: string;
   offerType?: WatchlistOfferType;
   logoUrl?: string;
+  url?: string;
 }): WatchlistProvider | null {
   const name = input.name.trim().slice(0, 80);
   if (!name) return null;
@@ -222,6 +244,7 @@ export function createCustomProvider(input: {
     name,
     logoUrl: (input.logoUrl ?? "").trim().slice(0, 500),
     offerType,
+    url: normalizeProviderUrl(input.url),
     custom: true,
   };
 }

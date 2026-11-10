@@ -76,6 +76,7 @@ const providerDto = t.Object({
     t.Literal("rent"),
     t.Literal("buy"),
   ]),
+  url: t.String(),
   custom: t.Boolean(),
 });
 
@@ -742,6 +743,7 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
         name: catalogMatch?.name ?? body.name,
         offerType,
         logoUrl: body.logoUrl?.trim() || catalogMatch?.logoUrl || "",
+        url: body.url,
       });
       if (!provider) throw new Error("INVALID_PROVIDER");
 
@@ -788,6 +790,7 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
           ]),
         ),
         logoUrl: t.Optional(t.String({ maxLength: 500 })),
+        url: t.Optional(t.String({ maxLength: 500 })),
       }),
       response: {
         201: t.Object({ item: itemDto }),
