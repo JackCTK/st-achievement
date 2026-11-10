@@ -330,25 +330,61 @@ export type WatchlistPlatformOption = {
   logoUrl: string;
 };
 
-const TMDB_LOGO = "https://image.tmdb.org/t/p/w45";
+const TMDB_LOGO = "https://image.tmdb.org/t/p/w92";
 
-/** Curated platforms for the add-platform dropdown (TH-focused). */
+/** Verified JustWatch/TMDB logo paths (TH-focused curated list). */
 export const WATCHLIST_PLATFORM_CATALOG: WatchlistPlatformOption[] = [
   { name: "Netflix", logoUrl: `${TMDB_LOGO}/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg` },
-  { name: "Disney+", logoUrl: `${TMDB_LOGO}/97yvRBw1gzfNa3rQ5ZvyziDNBXV.jpg` },
-  { name: "Prime Video", logoUrl: `${TMDB_LOGO}/emthp39XA2YScoYL1p0sdbAH2WA.jpg` },
-  { name: "Apple TV+", logoUrl: `${TMDB_LOGO}/2E3kIFz2QFkjZKN4F0vPsgaXB21.jpg` },
-  { name: "Max", logoUrl: `${TMDB_LOGO}/6Q3ZYUNABmhYOyp5uisplrb6Erp.jpg` },
-  { name: "Viu", logoUrl: `${TMDB_LOGO}/gW57tGmd3W5QTk2WyeNiwv0I4Mn.jpg` },
-  { name: "iQIYI", logoUrl: `${TMDB_LOGO}/xTHlfDls7gh3fvTI8V8ksWcL0FO.jpg` },
-  { name: "WeTV", logoUrl: `${TMDB_LOGO}/5GEbAhFW2S5T8z0Jx7mFmxchuQY.jpg` },
+  { name: "Disney+", logoUrl: `${TMDB_LOGO}/97yvRBw1GzX7fXprcF80er19ot.jpg` },
+  { name: "Prime Video", logoUrl: `${TMDB_LOGO}/pvske1MyAoymrs5bguRfVqYiM9a.jpg` },
+  { name: "Apple TV+", logoUrl: `${TMDB_LOGO}/2E03IAZsX4ZaUqM7tXlctEPMGWS.jpg` },
+  { name: "Max", logoUrl: `${TMDB_LOGO}/fksCUZ9QDWZMUwL2LgMtLckROUN.jpg` },
+  { name: "Viu", logoUrl: `${TMDB_LOGO}/o7WsYI2r1llIf9h6JTGVX9yTHPx.jpg` },
+  { name: "iQIYI", logoUrl: `${TMDB_LOGO}/c4eVkfMna2VzHzZ8N2vWXUnMrlD.jpg` },
+  { name: "WeTV", logoUrl: `${TMDB_LOGO}/9abwIEW9wZ12RavyKnInlK684xm.jpg` },
+  { name: "Hotstar", logoUrl: `${TMDB_LOGO}/zdTSUEVZFXp3E0EkOMGN99QPVJp.jpg` },
+  { name: "Monomax", logoUrl: `${TMDB_LOGO}/kwuUSaCoI9XN0ofHGVTkRm4BMYt.jpg` },
+  { name: "YouTube", logoUrl: `${TMDB_LOGO}/pTnn5JwWr4p3pG8H6VrpiQo7Vs0.jpg` },
+  { name: "Crunchyroll", logoUrl: `${TMDB_LOGO}/mXeC4TrcgdU6ltE9bCBCEORwSQR.jpg` },
   { name: "TrueID", logoUrl: "" },
   { name: "AIS Play", logoUrl: "" },
-  { name: "Monomax", logoUrl: "" },
-  { name: "YouTube", logoUrl: `${TMDB_LOGO}/pTnn5JwI7ubpzVyu1f4yoq2Z8hZ.jpg` },
   { name: "Bilibili", logoUrl: "" },
-  { name: "Crunchyroll", logoUrl: `${TMDB_LOGO}/8GtVbMdZvieoXmoAQ3e5YpB9kDE.jpg` },
 ];
+
+/** Map curated display names → TMDB/JustWatch provider_name aliases. */
+export const WATCHLIST_PLATFORM_ALIASES: Record<string, string[]> = {
+  Netflix: ["netflix"],
+  "Disney+": ["disney plus", "disney+"],
+  "Prime Video": ["amazon prime video", "prime video"],
+  "Apple TV+": ["apple tv plus", "apple tv+"],
+  Max: ["max", "hbo max"],
+  Viu: ["viu"],
+  iQIYI: ["iqiyi"],
+  WeTV: ["wetv"],
+  Hotstar: ["hotstar", "disney+ hotstar"],
+  Monomax: ["monomax"],
+  YouTube: ["youtube"],
+  Crunchyroll: ["crunchyroll"],
+};
+
+/** Overlay live TMDB logo URLs onto the curated catalog when aliases match. */
+export function mergePlatformCatalogWithLive(
+  live: Array<{ name: string; logoUrl: string }>,
+): WatchlistPlatformOption[] {
+  const byAlias = new Map<string, string>();
+  for (const row of live) {
+    const key = row.name.trim().toLowerCase();
+    if (key && row.logoUrl) byAlias.set(key, row.logoUrl);
+  }
+  return WATCHLIST_PLATFORM_CATALOG.map((option) => {
+    const aliases = WATCHLIST_PLATFORM_ALIASES[option.name] ?? [
+      option.name.toLowerCase(),
+    ];
+    const logoUrl =
+      aliases.map((alias) => byAlias.get(alias)).find(Boolean) || option.logoUrl;
+    return { name: option.name, logoUrl };
+  });
+}
 
 /** Compact list row — detail fields live on GET /watchlist/:id. */
 export function toWatchlistListDto(row: {

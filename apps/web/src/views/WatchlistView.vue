@@ -538,24 +538,25 @@ onMounted(async () => {
             class="mt-2 flex flex-wrap items-center gap-1.5"
             :title="t('watchlist.platforms')"
           >
-            <img
-              v-for="provider in item.providers"
-              :key="`${item.id}-${provider.offerType}-${provider.id}`"
-              v-show="provider.logoUrl"
-              :src="provider.logoUrl"
-              :alt="provider.name"
-              :title="provider.name"
-              class="h-6 w-6 rounded-md bg-black/40 object-cover ring-1 ring-white/10"
-              loading="lazy"
-            />
-            <span
-              v-for="provider in item.providers.filter((row) => !row.logoUrl)"
-              :key="`${item.id}-name-${provider.id}`"
-              class="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] text-[color:var(--color-mist)] ring-1 ring-white/10"
-              :title="provider.name"
-            >
-              {{ provider.name }}
-            </span>
+            <template v-for="provider in item.providers" :key="`${item.id}-${provider.offerType}-${provider.id}`">
+              <img
+                v-if="provider.logoUrl"
+                :src="provider.logoUrl"
+                :alt="provider.name"
+                :title="provider.name"
+                class="h-6 w-6 rounded-md bg-black/40 object-cover ring-1 ring-white/10"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                @error="($event.target as HTMLImageElement).style.display = 'none'"
+              />
+              <span
+                v-else
+                class="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] text-[color:var(--color-mist)] ring-1 ring-white/10"
+                :title="provider.name"
+              >
+                {{ provider.name }}
+              </span>
+            </template>
           </div>
           <div class="mt-auto flex flex-wrap gap-2 pt-3">
             <Button

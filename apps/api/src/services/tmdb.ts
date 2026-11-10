@@ -212,7 +212,7 @@ type TmdbWatchProvidersResponse = {
 
 function logoUrl(path: string | null | undefined): string {
   if (!path) return "";
-  return `${IMAGE_BASE}/w45${path}`;
+  return `${IMAGE_BASE}/w92${path}`;
 }
 
 function mapProviders(
@@ -258,4 +258,38 @@ export async function fetchTmdbWatchProviders(
     ...mapProviders(local.rent, "rent"),
     ...mapProviders(local.buy, "buy"),
   ];
+}
+
+type TmdbProviderListResponse = {
+  results?: Array<{
+    provider_id?: number;
+    provider_name?: string;
+    logo_path?: string | null;
+  }>;
+};
+
+/** Region provider directory (logos for the add-platform dropdown). */
+export async function fetchTmdbProviderDirectory(
+  region = WATCH_PROVIDERS_REGION,
+): Promise<Array<{ name: string; logoUrl: string }>> {
+  const [tv, movie] = await Promise.all([
+    tmdbGet<TmdbProviderListResponse>("/watch/providers/tv", {
+      watch_region: region,
+    }),
+    tmdbGet<TmdbProviderListResponse>("/watch/providers/movie", {
+      watch_region: region,
+    }),
+  ]);
+  const byName = new Map<string, string>();
+  for (const row of [...(tv.results ?? []), ...(movie.results ?? [])]) {
+    const name = row.provider_name?.trim() || "";
+    const logo = logoUrl(row.logo_path);
+    if (!name || !logo) continue;
+    const key = name.toLowerCase();
+    if (!byName.has(key)) byName.set(key, logo);
+  }
+  return [...byName.entries()].map(([name, logoUrlValue]) => ({
+    name,
+    logoUrl: logoUrlValue,
+  }));
 }

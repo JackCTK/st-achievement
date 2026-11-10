@@ -35,6 +35,23 @@ const selectedPlatform = ref<string | null>(null);
 const providerOffer = ref<WatchlistOfferType>("flatrate");
 const providerSaving = ref(false);
 const deleteOpen = ref(false);
+const brokenLogoNames = ref<Set<string>>(new Set());
+
+function platformLogo(name: string | null | undefined): string {
+  if (!name) return "";
+  if (brokenLogoNames.value.has(name)) return "";
+  return platformCatalog.value.find((row) => row.name === name)?.logoUrl || "";
+}
+
+function markLogoBroken(name: string) {
+  const next = new Set(brokenLogoNames.value);
+  next.add(name);
+  brokenLogoNames.value = next;
+}
+
+function platformInitial(name: string): string {
+  return name.trim().slice(0, 1).toUpperCase() || "?";
+}
 
 const offerOptions = computed(() => [
   { label: t("watchlist.offerFlatrate"), value: "flatrate" as const },
@@ -469,16 +486,18 @@ onMounted(async () => {
             class="flex items-center gap-3 rounded-xl border border-[color:var(--color-line)] px-3 py-2"
           >
             <img
-              v-if="provider.logoUrl"
+              v-if="provider.logoUrl && !brokenLogoNames.has(provider.name)"
               :src="provider.logoUrl"
               :alt="provider.name"
               class="h-8 w-8 rounded-md bg-black/40 object-cover ring-1 ring-white/10"
+              referrerpolicy="no-referrer"
+              @error="markLogoBroken(provider.name)"
             />
             <div
               v-else
-              class="flex h-8 w-8 items-center justify-center rounded-md bg-white/5 text-[10px] text-[color:var(--color-mist)]"
+              class="flex h-8 w-8 items-center justify-center rounded-md bg-white/5 text-[10px] font-semibold text-[color:var(--color-mist)]"
             >
-              TV
+              {{ platformInitial(provider.name) }}
             </div>
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm text-[color:var(--color-foam)]">
@@ -529,22 +548,39 @@ onMounted(async () => {
               <template #option="{ option }">
                 <div class="flex items-center gap-2">
                   <img
-                    v-if="option.logoUrl"
+                    v-if="option.logoUrl && !brokenLogoNames.has(option.name)"
                     :src="option.logoUrl"
                     :alt="option.name"
-                    class="h-5 w-5 rounded object-cover"
+                    class="h-6 w-6 shrink-0 rounded-md bg-black/40 object-cover"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    @error="markLogoBroken(option.name)"
                   />
+                  <span
+                    v-else
+                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-[10px] font-semibold text-[color:var(--color-foam)]"
+                  >
+                    {{ platformInitial(option.name) }}
+                  </span>
                   <span>{{ option.name }}</span>
                 </div>
               </template>
               <template #value="{ value }">
                 <div v-if="value" class="flex items-center gap-2">
                   <img
-                    v-if="availablePlatforms.find((row) => row.name === value)?.logoUrl"
-                    :src="availablePlatforms.find((row) => row.name === value)?.logoUrl"
+                    v-if="platformLogo(String(value))"
+                    :src="platformLogo(String(value))"
                     :alt="String(value)"
-                    class="h-5 w-5 rounded object-cover"
+                    class="h-6 w-6 shrink-0 rounded-md bg-black/40 object-cover"
+                    referrerpolicy="no-referrer"
+                    @error="markLogoBroken(String(value))"
                   />
+                  <span
+                    v-else
+                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-[10px] font-semibold text-[color:var(--color-foam)]"
+                  >
+                    {{ platformInitial(String(value)) }}
+                  </span>
                   <span>{{ value }}</span>
                 </div>
                 <span v-else>{{ t("watchlist.platformPlaceholder") }}</span>

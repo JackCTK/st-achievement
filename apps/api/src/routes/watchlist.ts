@@ -17,6 +17,7 @@ import {
   toWatchlistListDto,
   WATCH_PROVIDERS_REGION,
   WATCHLIST_OFFER_TYPES,
+  mergePlatformCatalogWithLive,
   WATCHLIST_PLATFORM_CATALOG,
   type WatchlistAiringStatus,
   type WatchlistMediaType,
@@ -29,6 +30,7 @@ import { authPlugin, requireUser } from "../plugins/auth";
 import { fetchAnilistAnime } from "../services/anilist";
 import {
   fetchTmdbMovie,
+  fetchTmdbProviderDirectory,
   fetchTmdbTv,
   fetchTmdbWatchProviders,
   searchTmdbMovies,
@@ -359,7 +361,12 @@ export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
     "/platforms",
     async ({ user }) => {
       requireUser(user);
-      return { platforms: WATCHLIST_PLATFORM_CATALOG };
+      try {
+        const live = await fetchTmdbProviderDirectory(WATCH_PROVIDERS_REGION);
+        return { platforms: mergePlatformCatalogWithLive(live) };
+      } catch {
+        return { platforms: WATCHLIST_PLATFORM_CATALOG };
+      }
     },
     {
       detail: {
