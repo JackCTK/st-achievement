@@ -1,0 +1,45 @@
+export const SUPPORTED_THEMES = ["system", "dark", "light"] as const;
+export type AppTheme = (typeof SUPPORTED_THEMES)[number];
+export type ResolvedTheme = "dark" | "light";
+
+const STORAGE_KEY = "ctk-theme";
+
+export function isAppTheme(value: unknown): value is AppTheme {
+  return value === "system" || value === "dark" || value === "light";
+}
+
+export function readStoredTheme(fallback: AppTheme = "system"): AppTheme {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return isAppTheme(raw) ? raw : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function storeTheme(theme: AppTheme) {
+  try {
+    localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function resolveTheme(preference: AppTheme): ResolvedTheme {
+  if (preference === "dark") return "dark";
+  if (preference === "light") return "light";
+  if (typeof window !== "undefined" && window.matchMedia) {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  return "dark";
+}
+
+/** Apply preference to <html> — single theme for the whole app. */
+export function applyTheme(preference: AppTheme) {
+  const resolved = resolveTheme(preference);
+  const root = document.documentElement;
+  root.classList.toggle("theme-dark", resolved === "dark");
+  root.dataset.theme = resolved;
+  storeTheme(preference);
+  return resolved;
+}

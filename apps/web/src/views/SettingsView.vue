@@ -2,11 +2,12 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import type { AppLocale } from "../api/client";
+import type { AppLocale, AppTheme } from "../api/client";
 import { resolveApiAssetUrl } from "../api/base";
 import { getToken } from "../auth/token";
 import { AppCard, AppShell, PageHeader, SectionTitle } from "../design-system";
 import { useAuth } from "../composables/useAuth";
+import { isAppTheme } from "../lib/theme";
 
 const router = useRouter();
 const { t } = useI18n();
@@ -19,6 +20,7 @@ const {
   uploadAvatar,
   deleteAvatar,
   updateLocale,
+  updateTheme,
   loading,
 } = useAuth();
 
@@ -42,9 +44,20 @@ const localeError = ref<string | null>(null);
 const localeSuccess = ref<string | null>(null);
 const selectedLocale = ref<AppLocale>("en");
 
+const themeBusy = ref(false);
+const themeError = ref<string | null>(null);
+const themeSuccess = ref<string | null>(null);
+const selectedTheme = ref<AppTheme>("system");
+
 const localeOptions = computed(() => [
   { label: t("common.english"), value: "en" as const },
   { label: t("common.thai"), value: "th" as const },
+]);
+
+const themeOptions = computed(() => [
+  { label: t("settings.themeSystem"), value: "system" as const },
+  { label: t("settings.themeDark"), value: "dark" as const },
+  { label: t("settings.themeLight"), value: "light" as const },
 ]);
 
 const hasCustomAvatar = computed(() =>
@@ -62,6 +75,9 @@ onMounted(async () => {
   }
   steamInput.value = user.value?.steamId ?? "";
   selectedLocale.value = user.value?.config?.locale === "th" ? "th" : "en";
+  selectedTheme.value = isAppTheme(user.value?.config?.theme)
+    ? user.value!.config.theme
+    : "system";
 });
 
 async function onLocaleChange(locale: AppLocale) {
@@ -78,6 +94,25 @@ async function onLocaleChange(locale: AppLocale) {
     localeError.value = err instanceof Error ? err.message : t("settings.languageFailed");
   } finally {
     localeBusy.value = false;
+  }
+}
+
+async function onThemeChange(theme: AppTheme) {
+  if (!isAppTheme(theme) || theme === user.value?.config?.theme) return;
+  themeError.value = null;
+  themeSuccess.value = null;
+  themeBusy.value = true;
+  selectedTheme.value = theme;
+  try {
+    await updateTheme(theme);
+    themeSuccess.value = t("settings.themeSaved");
+  } catch (err) {
+    selectedTheme.value = isAppTheme(user.value?.config?.theme)
+      ? user.value!.config.theme
+      : "system";
+    themeError.value = err instanceof Error ? err.message : t("settings.themeFailed");
+  } finally {
+    themeBusy.value = false;
   }
 }
 
@@ -177,6 +212,25 @@ async function onRemoveAvatar() {
       />
       <Message v-if="localeError" class="mt-3" severity="error" size="small">{{ localeError }}</Message>
       <Message v-if="localeSuccess" class="mt-3" severity="success" size="small">{{ localeSuccess }}</Message>
+    </AppCard>
+
+    <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">
+      <SectionTitle>{{ t("settings.theme") }}</SectionTitle>
+      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+        {{ t("settings.themeHint") }}
+      </p>
+      <SelectButton
+        class="mt-5"
+        :model-value="selectedTheme"
+        :options="themeOptions"
+        option-label="label"
+        option-value="value"
+        :allow-empty="false"
+        :disabled="themeBusy || loading"
+        @update:model-value="(value: AppTheme) => void onThemeChange(value)"
+      />
+      <Message v-if="themeError" class="mt-3" severity="error" size="small">{{ themeError }}</Message>
+      <Message v-if="themeSuccess" class="mt-3" severity="success" size="small">{{ themeSuccess }}</Message>
     </AppCard>
 
     <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">

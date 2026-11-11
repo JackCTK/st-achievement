@@ -79,6 +79,19 @@ html.theme-dark {
   --color-panel: var(--color-bg-soft);
   --color-foam: var(--color-ink);
   --color-mist: var(--color-ink-soft);
+  --color-paper: var(--color-bg);
+  --color-paper-panel: var(--color-bg-soft);
+  --color-paper-cream: #1e1b30;
+  --color-paper-wash: #1c1930;
+  --color-paper-line: color-mix(in srgb, var(--color-panel-ink) 22%, transparent);
+  --color-paper-edge: #2a2640;
+  --color-paper-edge-strong: #35314d;
+  --color-paper-hover: #4a4566;
+  --color-paper-chip: #3d3858;
+  --color-paper-ink: var(--color-ink);
+  --color-paper-stone: #cfc8e8;
+  --color-paper-muted: var(--color-ink-soft);
+  --color-paper-subtle: #9b94b8;
 }
 
 @layer components {
@@ -443,32 +456,11 @@ html.theme-dark {
     background: var(--color-bg);
   }
 
-  html[data-theme="ebook"] body {
-    font-family: var(--font-ebook);
-    color: var(--color-ink);
-    background: var(--color-bg);
-  }
-
   button,
   a,
   input,
   select,
   textarea {
-    touch-action: manipulation;
-  }
-
-  html[data-theme="ebook"] img {
-    -webkit-user-drag: none;
-    -webkit-touch-callout: none;
-  }
-
-  html[data-theme="ebook"],
-  html[data-theme="ebook"] body {
-    touch-action: pan-y;
-  }
-
-  html[data-theme="ebook"] button,
-  html[data-theme="ebook"] a {
     touch-action: manipulation;
   }
 }

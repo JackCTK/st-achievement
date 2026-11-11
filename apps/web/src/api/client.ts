@@ -17,9 +17,11 @@ export class ApiError extends Error {
 }
 
 export type AppLocale = "en" | "th";
+export type AppTheme = "system" | "dark" | "light";
 
 export type UserConfig = {
   locale: AppLocale;
+  theme: AppTheme;
 };
 
 export type AuthUser = {
@@ -343,7 +345,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ username, password }),
     }),
-  updateConfig: (config: { locale: AppLocale }) =>
+  updateConfig: (config: { locale?: AppLocale; theme?: AppTheme }) =>
     request<{ config: UserConfig }>("/auth/config", {
       method: "PATCH",
       body: JSON.stringify(config),

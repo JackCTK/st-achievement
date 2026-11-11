@@ -15,6 +15,7 @@ data class SettingsUiState(
     val loading: Boolean = true,
     val saving: Boolean = false,
     val locale: String = "en",
+    val theme: String = "system",
     val error: String? = null,
     val saved: Boolean = false,
 )
@@ -28,7 +29,8 @@ class SettingsViewModel(
     init {
         viewModelScope.launch {
             val locale = repository.currentLocale()
-            _state.update { it.copy(loading = false, locale = locale) }
+            val theme = repository.currentTheme()
+            _state.update { it.copy(loading = false, locale = locale, theme = theme) }
         }
     }
 
@@ -39,7 +41,12 @@ class SettingsViewModel(
             try {
                 val config = repository.updateLocale(locale)
                 _state.update {
-                    it.copy(saving = false, locale = config.locale, saved = true)
+                    it.copy(
+                        saving = false,
+                        locale = config.locale,
+                        theme = config.theme,
+                        saved = true,
+                    )
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -49,6 +56,34 @@ class SettingsViewModel(
                         saving = false,
                         locale = previous,
                         error = e.message ?: "Failed to update language",
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectTheme(theme: String) {
+        if (theme == _state.value.theme) return
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true, error = null, saved = false, theme = theme) }
+            try {
+                val config = repository.updateTheme(theme)
+                _state.update {
+                    it.copy(
+                        saving = false,
+                        locale = config.locale,
+                        theme = config.theme,
+                        saved = true,
+                    )
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val previous = repository.currentTheme()
+                _state.update {
+                    it.copy(
+                        saving = false,
+                        theme = previous,
+                        error = e.message ?: "Failed to update theme",
                     )
                 }
             }

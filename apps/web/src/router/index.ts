@@ -13,7 +13,6 @@ declare module "vue-router" {
   interface RouteMeta {
     requiresAuth?: boolean;
     requiresSteam?: boolean;
-    theme?: "ebook";
   }
 }
 
@@ -43,7 +42,7 @@ export const router = createRouter({
       path: "/ebooks",
       name: "ebooks",
       component: () => import("../views/EbookLibraryView.vue"),
-      meta: { requiresAuth: true, theme: "ebook" },
+      meta: { requiresAuth: true },
     },
     {
       path: "/watchlist",
@@ -73,7 +72,7 @@ export const router = createRouter({
       path: "/ebooks/:id",
       name: "ebook-reader",
       component: () => import("../views/EbookReaderView.vue"),
-      meta: { requiresAuth: true, theme: "ebook" },
+      meta: { requiresAuth: true },
     },
     {
       path: "/games",
@@ -97,7 +96,7 @@ export const router = createRouter({
       path: "/discount",
       name: "discount",
       component: () => import("../views/DiscountView.vue"),
-      meta: { theme: "ebook" },
+      meta: {},
     },
   ],
 });

@@ -4,7 +4,10 @@ import App from "./App.vue";
 import { router } from "./router";
 import { i18n } from "./i18n";
 import { setupDesignSystem } from "./design-system/setup";
+import { startThemeRuntime } from "./composables/useTheme";
 import "./style.css";
+
+startThemeRuntime();
 
 const app = createApp(App);
 app.use(createPinia());

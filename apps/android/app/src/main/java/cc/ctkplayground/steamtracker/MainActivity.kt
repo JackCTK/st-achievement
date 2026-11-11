@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -54,7 +55,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SteamTrackerTheme {
+            val app = applicationContext as SteamTrackerApp
+            val themePref by app.container.themeStore.themeFlow.collectAsStateWithLifecycle(
+                initialValue = "system",
+            )
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (themePref) {
+                "dark" -> true
+                "light" -> false
+                else -> systemDark
+            }
+            SteamTrackerTheme(darkTheme = darkTheme) {
                 Surface(Modifier.fillMaxSize()) {
                     SteamTrackerRoot(onReady = { keepSplash.set(false) })
                 }
@@ -228,6 +239,7 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
                 state = settingsState,
                 onBack = { navController.popBackStack() },
                 onSelectLocale = settingsViewModel::selectLocale,
+                onSelectTheme = settingsViewModel::selectTheme,
             )
         }
         composable(Routes.Games) {

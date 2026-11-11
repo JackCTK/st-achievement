@@ -8,6 +8,7 @@ import kotlinx.serialization.json.doubleOrNull
 @Serializable
 data class UserConfig(
     val locale: String = "en",
+    val theme: String = "system",
 )
 
 @Serializable
@@ -40,7 +41,8 @@ data class AuthCredentials(
 
 @Serializable
 data class UpdateConfigBody(
-    val locale: String,
+    val locale: String? = null,
+    val theme: String? = null,
 )
 
 @Serializable

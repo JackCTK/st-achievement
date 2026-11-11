@@ -7,18 +7,8 @@ const route = useRoute();
 const { t, locale } = useI18n();
 
 watch(
-  () => [route.name, route.meta.theme, locale.value] as const,
-  ([name, theme]) => {
-    const root = document.documentElement;
-    if (theme === "ebook") {
-      root.dataset.theme = "ebook";
-      root.classList.remove("theme-dark");
-      document.title =
-        name === "discount" ? t("titles.billSplit") : t("titles.ebookReader");
-      return;
-    }
-    delete root.dataset.theme;
-    root.classList.add("theme-dark");
+  () => [route.name, locale.value] as const,
+  ([name]) => {
     document.title =
       name === "home"
         ? t("titles.apps")
@@ -28,7 +18,11 @@ watch(
             ? t("titles.supplies")
             : name === "pdf-split"
               ? t("titles.pdfSplit")
-              : t("titles.steamTracker");
+              : name === "discount"
+                ? t("titles.billSplit")
+                : name === "ebooks" || name === "ebook-reader"
+                  ? t("titles.ebookReader")
+                  : t("titles.steamTracker");
   },
   { immediate: true },
 );

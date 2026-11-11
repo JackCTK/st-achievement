@@ -820,17 +820,17 @@ onUnmounted(() => {
 
       <RouterLink
         :to="{ name: 'ebooks' }"
-        class="inline-flex text-sm text-[#6b6560] transition hover:text-[#1c1917]"
+        class="inline-flex text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-ink)]"
       >
         {{ t("ebookReader.back") }}
       </RouterLink>
 
       <header class="mt-5 mb-5 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
-          <h1 class="truncate text-2xl font-semibold tracking-tight text-[#1c1917] sm:text-3xl">
+          <h1 class="truncate text-2xl font-semibold tracking-tight text-[color:var(--color-ink)] sm:text-3xl">
             {{ ebook?.title || t("ebookReader.reading") }}
           </h1>
-          <p class="mt-1 text-sm text-[#6b6560]">
+          <p class="mt-1 text-sm text-[color:var(--color-mist)]">
             <span v-if="pageCount">
               {{
                 t("ebookReader.pageOf", {
@@ -912,8 +912,8 @@ onUnmounted(() => {
     >
       <Button type="button" :label="t('ebookReader.exitImmersive')" size="small" class="shrink-0" @click="exitImmersive" />
       <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-[#1c1917]">{{ ebook?.title || t("ebookReader.reading") }}</p>
-        <p class="text-xs text-[#6b6560]">
+        <p class="truncate text-sm font-semibold text-[color:var(--color-ink)]">{{ ebook?.title || t("ebookReader.reading") }}</p>
+        <p class="text-xs text-[color:var(--color-mist)]">
           <span v-if="pageCount">{{ currentPage }} / {{ pageCount }}</span>
           {{ t("ebookReader.turnHint") }}
         </p>
@@ -948,13 +948,13 @@ onUnmounted(() => {
       />
     </header>
 
-    <p v-if="loading" class="px-4 text-[#6b6560]" :class="immersive ? 'pt-16' : ''">
+    <p v-if="loading" class="px-4 text-[color:var(--color-mist)]" :class="immersive ? 'pt-16' : ''">
       <span v-if="isAlbum">{{ t("ebookReader.loading") }}</span>
       <span v-else-if="loadFromCache">{{ t("ebookReader.loading") }}</span>
       <span v-else-if="loadPercent != null">{{ t("ebookReader.loading") }} {{ loadPercent }}%</span>
       <span v-else>{{ t("ebookReader.loading") }}</span>
     </p>
-    <p v-else-if="error" class="px-4 text-[#b45309]" :class="immersive ? 'pt-16' : ''">{{ error }}</p>
+    <p v-else-if="error" class="px-4 text-[color:var(--color-supplies)]" :class="immersive ? 'pt-16' : ''">{{ error }}</p>
 
     <div
       v-show="!loading && !error"
@@ -962,8 +962,8 @@ onUnmounted(() => {
       class="relative select-none"
       :class="
         immersive
-          ? 'min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[#fffdf8] [-webkit-overflow-scrolling:touch]'
-          : 'overflow-visible rounded-none border-y border-[#ece7de] bg-[#fffdf8] sm:rounded-2xl sm:border sm:shadow-[0_16px_40px_rgba(28,25,23,0.06)]'
+          ? 'min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[color:var(--color-paper-cream)] [-webkit-overflow-scrolling:touch]'
+          : 'overflow-visible rounded-none border-y border-[color:var(--color-paper-edge)] bg-[color:var(--color-paper-cream)] sm:rounded-2xl sm:border sm:shadow-[0_16px_40px_rgba(28,25,23,0.06)]'
       "
       :style="immersive ? { touchAction: isAlbum || zoom <= 1 ? 'pan-y' : 'pan-x pan-y' } : undefined"
       @click="onPageClick"
@@ -976,7 +976,7 @@ onUnmounted(() => {
           :key="image.id"
           :data-page="index + 1"
           data-album-page
-          class="w-full bg-[#fffdf8]"
+          class="w-full bg-[color:var(--color-paper-cream)]"
         >
           <img
             v-if="albumBlobs[image.id]"
@@ -985,7 +985,7 @@ onUnmounted(() => {
             class="pointer-events-none block h-auto w-full max-w-none select-none"
             draggable="false"
           />
-          <div v-else class="flex min-h-[40vh] items-center justify-center text-sm text-[#8a8174]">
+          <div v-else class="flex min-h-[40vh] items-center justify-center text-sm text-[color:var(--color-paper-subtle)]">
             Loading image {{ index + 1 }}…
           </div>
         </div>
@@ -997,7 +997,7 @@ onUnmounted(() => {
       />
       <p
         v-if="rendering"
-        class="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs text-[#8a8174]"
+        class="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs text-[color:var(--color-paper-subtle)]"
       >
         Rendering…
       </p>

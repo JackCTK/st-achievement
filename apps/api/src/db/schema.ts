@@ -36,6 +36,8 @@ export const userConfigs = pgTable("user_configs", {
     .references(() => users.id, { onDelete: "cascade" }),
   /** UI language: en | th */
   locale: varchar("locale", { length: 8 }).notNull().default("en"),
+  /** UI theme: system | dark | light */
+  theme: varchar("theme", { length: 16 }).notNull().default("system"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

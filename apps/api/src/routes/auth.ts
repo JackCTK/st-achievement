@@ -9,6 +9,7 @@ import { sniffImage } from "../lib/image";
 import {
   getOrCreateUserConfig,
   isAppLocale,
+  isAppTheme,
   toUserConfigDto,
   updateUserConfig,
 } from "../lib/user-config";
@@ -28,6 +29,7 @@ const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 const configResponse = t.Object({
   locale: t.Union([t.Literal("en"), t.Literal("th")]),
+  theme: t.Union([t.Literal("system"), t.Literal("dark"), t.Literal("light")]),
 });
 
 const userResponse = t.Object({
@@ -441,11 +443,22 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
     async ({ user, body, set }) => {
       try {
         const current = requireUser(user);
-        if (!isAppLocale(body.locale)) {
+        if (body.locale !== undefined && !isAppLocale(body.locale)) {
           set.status = 400;
           return { error: "locale must be en or th" };
         }
-        const updated = await updateUserConfig(current.id, { locale: body.locale });
+        if (body.theme !== undefined && !isAppTheme(body.theme)) {
+          set.status = 400;
+          return { error: "theme must be system, dark, or light" };
+        }
+        if (body.locale === undefined && body.theme === undefined) {
+          set.status = 400;
+          return { error: "Provide locale and/or theme" };
+        }
+        const updated = await updateUserConfig(current.id, {
+          ...(body.locale !== undefined ? { locale: body.locale } : {}),
+          ...(body.theme !== undefined ? { theme: body.theme } : {}),
+        });
         return { config: toUserConfigDto(updated) };
       } catch (error) {
         if (error instanceof Error && error.message === "UNAUTHORIZED") {
@@ -458,11 +471,14 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
     {
       detail: {
         tags: ["Auth"],
-        summary: "Update user config (locale, …)",
+        summary: "Update user config (locale, theme, …)",
         security: [{ bearerAuth: [] }],
       },
       body: t.Object({
-        locale: t.Union([t.Literal("en"), t.Literal("th")]),
+        locale: t.Optional(t.Union([t.Literal("en"), t.Literal("th")])),
+        theme: t.Optional(
+          t.Union([t.Literal("system"), t.Literal("dark"), t.Literal("light")]),
+        ),
       }),
       response: {
         200: t.Object({ config: configResponse }),

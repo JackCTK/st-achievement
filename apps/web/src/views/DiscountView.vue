@@ -191,7 +191,7 @@ async function copySummary() {
               class="min-h-11 rounded-full border px-3 text-sm"
               :class="
                 item.personIds.includes(person.id)
-                  ? 'border-[color:var(--color-paper-ink)] bg-[color:var(--color-paper-ink)] text-white'
+                  ? 'border-[color:var(--color-paper-ink)] bg-[color:var(--color-paper-ink)] text-[color:var(--color-bg)]'
                   : 'border-[color:var(--color-paper-chip)] bg-[color:var(--color-paper-panel)]'
               "
               @click="toggleEater(item, person.id)"

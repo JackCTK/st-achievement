@@ -2,16 +2,15 @@
 import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
-import { RouterLink, useRoute, useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { resolveApiAssetUrl } from "../../api/base";
 import { useAuth } from "../../composables/useAuth";
 import { useUploadsStore } from "../../stores/uploads";
+
 const router = useRouter();
-const route = useRoute();
 const { t } = useI18n();
 const { user, logout } = useAuth();
 const menu = ref<{ toggle: (e: Event) => void } | null>(null);
-const light = computed(() => route.meta.theme === "ebook");
 const uploads = useUploadsStore();
 const { busyCount, activeJob } = storeToRefs(uploads);
 const avatarSrc = computed(() =>
@@ -39,17 +38,11 @@ const menuItems = computed(() => [
 
 <template>
   <nav
-    class="relative mb-6 flex items-center justify-between gap-3 border-b pb-4 sm:mb-8 sm:pb-5"
-    :class="light ? 'border-[color:var(--color-paper-line)]' : 'border-[color:var(--color-line)]'"
+    class="relative mb-6 flex items-center justify-between gap-3 border-b border-[color:var(--color-line)] pb-4 sm:mb-8 sm:pb-5"
   >
     <RouterLink
       :to="{ name: 'home' }"
-      class="min-w-0 text-base tracking-tight transition sm:text-lg"
-      :class="
-        light
-          ? 'font-[family-name:var(--font-ebook)] font-semibold text-[color:var(--color-paper-ink)] hover:text-[color:var(--color-paper-stone)]'
-          : 'font-[family-name:var(--font-display)] text-[color:var(--color-foam)] hover:text-[color:var(--color-signal)]'
-      "
+      class="min-w-0 font-[family-name:var(--font-display)] text-base tracking-tight text-[color:var(--color-foam)] transition hover:text-[color:var(--color-signal)] sm:text-lg"
     >
       {{ t("titles.apps") }}
     </RouterLink>
@@ -58,12 +51,7 @@ const menuItems = computed(() => [
       <RouterLink
         v-if="busyCount > 0"
         :to="{ name: 'ebooks' }"
-        class="hidden max-w-[11rem] truncate rounded-full border px-2.5 py-1 text-xs sm:inline-flex"
-        :class="
-          light
-            ? 'border-[color:var(--color-paper-chip)] bg-[color:var(--color-paper-panel)] text-[color:var(--color-paper-stone)]'
-            : 'border-[color:var(--color-line)] bg-[color:var(--color-panel)] text-[color:var(--color-foam)]'
-        "
+        class="hidden max-w-[11rem] truncate rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 text-xs text-[color:var(--color-foam)] sm:inline-flex"
         :title="activeJob ? `Uploading ${activeJob.label}` : 'Uploads in progress'"
       >
         Uploading {{ busyCount }}…

@@ -20,6 +20,12 @@
     <string name="settings_language">ภาษา</string>
     <string name="settings_language_hint">ใช้ทั้งแอปและซิงก์กับบัญชีของคุณ</string>
     <string name="settings_language_saved">อัปเดตภาษาแล้ว</string>
+    <string name="settings_theme">ธีม</string>
+    <string name="settings_theme_hint">อัตโนมัติตามอุปกรณ์ Dark และ Light ใช้ได้ทุกหน้าจอ</string>
+    <string name="theme_system">อัตโนมัติ</string>
+    <string name="theme_dark">มืด</string>
+    <string name="theme_light">สว่าง</string>
+    <string name="settings_prefs_saved">อัปเดตการตั้งค่าแล้ว</string>
     <string name="locale_english">English</string>
     <string name="locale_thai">ไทย</string>
     <string name="login_title">Steam Tracker</string>

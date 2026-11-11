@@ -162,8 +162,8 @@ function progressWidth(ebook: Ebook): string {
 
 function chipClass(active: boolean) {
   return active
-    ? "border-[#1c1917] bg-[#1c1917] text-white"
-    : "border-[#ddd6cb] bg-white text-[#44403c] hover:border-[#cfc8bb]";
+    ? "border-[color:var(--color-ink)] bg-[color:var(--color-ink)] text-[color:var(--color-bg)]"
+    : "border-[color:var(--color-paper-edge-strong)] bg-[color:var(--color-panel)] text-[color:var(--color-paper-stone)] hover:border-[color:var(--color-paper-hover)]";
 }
 
 async function loadFolders() {
@@ -577,8 +577,8 @@ onUnmounted(() => {
 
     <header class="flex max-w-xl flex-col gap-4 sm:max-w-none sm:flex-row sm:items-end sm:justify-between">
       <div class="max-w-xl">
-        <h1 class="text-3xl font-semibold tracking-tight text-[#1c1917] sm:text-4xl">{{ t("ebooks.title") }}</h1>
-        <p class="mt-2 text-sm leading-relaxed text-[#6b6560] sm:text-base">
+        <h1 class="text-3xl font-semibold tracking-tight text-[color:var(--color-ink)] sm:text-4xl">{{ t("ebooks.title") }}</h1>
+        <p class="mt-2 text-sm leading-relaxed text-[color:var(--color-mist)] sm:text-base">
           {{ t("ebooks.subtitle") }}
         </p>
       </div>
@@ -594,9 +594,9 @@ onUnmounted(() => {
       />
     </header>
 
-    <section class="mt-8 rounded-2xl border border-dashed border-[#ddd6cb] bg-white/70 p-5 sm:p-6">
-      <h2 class="text-base font-semibold text-[#1c1917]">{{ t("ebooks.addTitle") }}</h2>
-      <p class="mt-1 text-sm text-[#6b6560]">
+    <section class="mt-8 rounded-2xl border border-dashed border-[color:var(--color-paper-edge-strong)] bg-[color:var(--color-panel)]/70 p-5 sm:p-6">
+      <h2 class="text-base font-semibold text-[color:var(--color-ink)]">{{ t("ebooks.addTitle") }}</h2>
+      <p class="mt-1 text-sm text-[color:var(--color-mist)]">
         {{ t("ebooks.addBody") }}
         <template v-if="activeFolder">
           {{ t("ebooks.uploadIntoFolder", { name: activeFolder.name }) }}
@@ -606,7 +606,7 @@ onUnmounted(() => {
         </template>
       </p>
 
-      <label class="mt-5 block text-sm font-medium text-[#44403c]" for="ebook-title">
+      <label class="mt-5 block text-sm font-medium text-[color:var(--color-paper-stone)]" for="ebook-title">
         {{ t("ebooks.bookTitle") }}
       </label>
       <InputText
@@ -644,12 +644,12 @@ onUnmounted(() => {
         </Message>
         <div
           v-if="recentJobs.length"
-          class="mt-2 space-y-2 rounded-xl border border-[#e6e1d8] bg-white/80 p-3"
+          class="mt-2 space-y-2 rounded-xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-panel)]/80 p-3"
         >
           <div
             v-for="job in recentJobs"
             :key="job.id"
-            class="text-sm text-[#44403c]"
+            class="text-sm text-[color:var(--color-paper-stone)]"
           >
             <div class="flex items-center justify-between gap-2">
               <span class="min-w-0 truncate font-medium">{{ job.label }}</span>
@@ -721,7 +721,7 @@ onUnmounted(() => {
       </div>
 
       <div v-if="activeFolder" class="mt-3 flex flex-wrap items-center gap-2">
-        <p class="text-sm text-[#6b6560]">
+        <p class="text-sm text-[color:var(--color-mist)]">
           {{ t("ebooks.folderLabel", { name: activeFolder.name }) }}
         </p>
         <Button
@@ -769,7 +769,7 @@ onUnmounted(() => {
       {{ t("ebooks.loading") }}
     </Message>
     <Message v-else-if="error" class="mt-10" severity="error">{{ error }}</Message>
-    <p v-else-if="!ebooks.length" class="mt-10 text-[#6b6560]">
+    <p v-else-if="!ebooks.length" class="mt-10 text-[color:var(--color-mist)]">
       {{ t("ebooks.empty") }}
     </p>
 
@@ -777,7 +777,7 @@ onUnmounted(() => {
       <li
         v-for="ebook in ebooks"
         :key="ebook.id"
-        class="rounded-2xl border border-[#ece7de] bg-white p-4 shadow-[0_8px_24px_rgba(28,25,23,0.04)] sm:p-5"
+        class="rounded-2xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-panel)] p-4 shadow-[0_8px_24px_rgba(28,25,23,0.04)] sm:p-5"
       >
         <div class="flex gap-4">
           <button
@@ -796,7 +796,7 @@ onUnmounted(() => {
               @error="onCoverError(ebook.id)"
             />
             <span
-              class="relative line-clamp-3 text-[10px] font-semibold leading-tight text-[#1c1917]/80"
+              class="relative line-clamp-3 text-[10px] font-semibold leading-tight text-[color:var(--color-ink)]/80"
               :class="coverSrc(ebook) ? 'text-white drop-shadow' : ''"
             >
               {{ ebook.title }}
@@ -805,16 +805,16 @@ onUnmounted(() => {
 
           <div class="min-w-0 flex-1">
             <button type="button" class="w-full text-left" @click="openReader(ebook)">
-              <p class="flex items-center gap-2 truncate text-lg font-semibold tracking-tight text-[#1c1917]">
+              <p class="flex items-center gap-2 truncate text-lg font-semibold tracking-tight text-[color:var(--color-ink)]">
                 <span class="truncate">{{ ebook.title }}</span>
                 <span
                   v-if="ebook.isRead"
-                  class="shrink-0 rounded-full bg-[#e8f5e9] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[#2e7d32]"
+                  class="shrink-0 rounded-full bg-[color:var(--color-bill-soft)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[color:var(--color-bill)]"
                 >
                   {{ t("ebooks.read") }}
                 </span>
               </p>
-              <p class="mt-1 text-sm text-[#6b6560]">
+              <p class="mt-1 text-sm text-[color:var(--color-mist)]">
                 <template v-if="isAlbum(ebook)">
                   <span v-if="ebook.pageCount">
                     {{
@@ -843,14 +843,14 @@ onUnmounted(() => {
                 · {{ formatLastPlayed(ebook.lastReadAt) }}
               </p>
             </button>
-            <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-[#efebe4]">
+            <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-[color:var(--color-paper-edge)]">
               <div
-                class="h-full rounded-full bg-[#1c1917]"
+                class="h-full rounded-full bg-[color:var(--color-ink)]"
                 :style="{ width: progressWidth(ebook) }"
               />
             </div>
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-[#8a8174]">{{ formatCompletion(ebook.percentComplete) }}</p>
+              <p class="text-xs text-[color:var(--color-paper-subtle)]">{{ formatCompletion(ebook.percentComplete) }}</p>
               <div class="flex flex-wrap items-center gap-2">
                 <Select
                   :modelValue="ebook.folderId"

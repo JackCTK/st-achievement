@@ -5,25 +5,41 @@ import { userConfigs, type UserConfig } from "../db/schema";
 export const SUPPORTED_LOCALES = ["en", "th"] as const;
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
 
+export const SUPPORTED_THEMES = ["system", "dark", "light"] as const;
+export type AppTheme = (typeof SUPPORTED_THEMES)[number];
+
 export type UserConfigDto = {
   locale: AppLocale;
+  theme: AppTheme;
 };
 
 export function isAppLocale(value: unknown): value is AppLocale {
   return value === "en" || value === "th";
 }
 
+export function isAppTheme(value: unknown): value is AppTheme {
+  return value === "system" || value === "dark" || value === "light";
+}
+
 export function normalizeLocale(value: unknown, fallback: AppLocale = "en"): AppLocale {
   return isAppLocale(value) ? value : fallback;
 }
 
+export function normalizeTheme(value: unknown, fallback: AppTheme = "system"): AppTheme {
+  return isAppTheme(value) ? value : fallback;
+}
+
 export function toUserConfigDto(row: UserConfig): UserConfigDto {
-  return { locale: normalizeLocale(row.locale) };
+  return {
+    locale: normalizeLocale(row.locale),
+    theme: normalizeTheme(row.theme),
+  };
 }
 
 export async function getOrCreateUserConfig(
   userId: number,
   initialLocale: AppLocale = "en",
+  initialTheme: AppTheme = "system",
 ): Promise<UserConfig> {
   const [existing] = await db
     .select()
@@ -37,6 +53,7 @@ export async function getOrCreateUserConfig(
     .values({
       userId,
       locale: initialLocale,
+      theme: initialTheme,
     })
     .onConflictDoNothing()
     .returning();
@@ -55,13 +72,14 @@ export async function getOrCreateUserConfig(
 
 export async function updateUserConfig(
   userId: number,
-  patch: { locale?: AppLocale },
+  patch: { locale?: AppLocale; theme?: AppTheme },
 ): Promise<UserConfig> {
   await getOrCreateUserConfig(userId);
   const [updated] = await db
     .update(userConfigs)
     .set({
-      ...(patch.locale ? { locale: patch.locale } : {}),
+      ...(patch.locale !== undefined ? { locale: patch.locale } : {}),
+      ...(patch.theme !== undefined ? { theme: patch.theme } : {}),
       updatedAt: new Date(),
     })
     .where(eq(userConfigs.userId, userId))
@@ -75,8 +93,8 @@ export async function updateUserConfig(
 /** Backfill helper used by migrations / one-off ops. */
 export async function ensureUserConfigsForAllUsers(): Promise<number> {
   const result = await db.execute(sql`
-    INSERT INTO user_configs (user_id, locale)
-    SELECT id, 'en' FROM users
+    INSERT INTO user_configs (user_id, locale, theme)
+    SELECT id, 'en', 'system' FROM users
     ON CONFLICT (user_id) DO NOTHING
   `);
   return Number(result.rowCount ?? 0);

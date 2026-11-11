@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 class AppContainer(context: Context) {
     val tokenStore = TokenStore(context.applicationContext)
     val localeStore = LocaleStore(context.applicationContext)
+    val themeStore = ThemeStore(context.applicationContext)
 
     private val _unauthorized = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val unauthorized: SharedFlow<Unit> = _unauthorized.asSharedFlow()
@@ -17,5 +18,5 @@ class AppContainer(context: Context) {
         onUnauthorized = { _unauthorized.emit(Unit) },
     )
 
-    val repository = TrackerRepository(apiClient, tokenStore, localeStore)
+    val repository = TrackerRepository(apiClient, tokenStore, localeStore, themeStore)
 }

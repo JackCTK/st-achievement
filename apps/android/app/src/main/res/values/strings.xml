@@ -20,6 +20,12 @@
     <string name="settings_language">Language</string>
     <string name="settings_language_hint">Applies across the app and syncs with your account.</string>
     <string name="settings_language_saved">Language updated.</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_hint">Auto follows your device. Dark and light apply across every screen.</string>
+    <string name="theme_system">Auto</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="settings_prefs_saved">Settings updated.</string>
     <string name="locale_english">English</string>
     <string name="locale_thai">ไทย</string>
     <string name="login_title">Steam Tracker</string>

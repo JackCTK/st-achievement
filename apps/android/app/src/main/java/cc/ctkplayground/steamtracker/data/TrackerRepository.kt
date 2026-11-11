@@ -4,6 +4,7 @@ class TrackerRepository(
     private val client: ApiClient,
     private val tokenStore: TokenStore,
     private val localeStore: LocaleStore,
+    private val themeStore: ThemeStore,
 ) {
     suspend fun bootstrap(): AuthUser? {
         client.warmToken()
@@ -12,7 +13,7 @@ class TrackerRepository(
         client.updateCachedToken(token)
         return try {
             val user = client.call { me() }
-            syncLocaleFromUser(user)
+            syncPrefsFromUser(user)
             user
         } catch (_: ApiException) {
             null
@@ -23,7 +24,7 @@ class TrackerRepository(
         val session = client.call { login(AuthCredentials(username, password)) }
         tokenStore.setToken(session.token)
         client.updateCachedToken(session.token)
-        syncLocaleFromUser(session.user)
+        syncPrefsFromUser(session.user)
         return session.user
     }
 
@@ -34,7 +35,7 @@ class TrackerRepository(
         }
         tokenStore.setToken(session.token)
         client.updateCachedToken(session.token)
-        syncLocaleFromUser(session.user)
+        syncPrefsFromUser(session.user)
         return session.user
     }
 
@@ -45,20 +46,33 @@ class TrackerRepository(
 
     suspend fun linkSteam(steamId: String): AuthUser {
         val user = client.call { linkSteamId(SteamIdBody(steamId)).user }
-        syncLocaleFromUser(user)
+        syncPrefsFromUser(user)
         return user
     }
 
     suspend fun updateLocale(locale: String): UserConfig {
-        val config = client.call { updateConfig(UpdateConfigBody(locale)).config }
+        val config = client.call { updateConfig(UpdateConfigBody(locale = locale)).config }
         localeStore.setLocale(config.locale)
+        themeStore.setTheme(config.theme)
+        return config
+    }
+
+    suspend fun updateTheme(theme: String): UserConfig {
+        val config = client.call { updateConfig(UpdateConfigBody(theme = theme)).config }
+        localeStore.setLocale(config.locale)
+        themeStore.setTheme(config.theme)
         return config
     }
 
     suspend fun currentLocale(): String = localeStore.getLocale()
 
-    private suspend fun syncLocaleFromUser(user: AuthUser) {
+    suspend fun currentTheme(): String = themeStore.getTheme()
+
+    fun themeFlow() = themeStore.themeFlow
+
+    private suspend fun syncPrefsFromUser(user: AuthUser) {
         localeStore.setLocale(user.config.locale)
+        themeStore.setTheme(user.config.theme)
     }
 
     suspend fun dashboard(): DashboardSummary = client.call { dashboard() }

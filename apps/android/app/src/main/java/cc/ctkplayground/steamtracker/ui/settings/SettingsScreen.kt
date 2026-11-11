@@ -2,6 +2,7 @@ package cc.ctkplayground.steamtracker.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     onBack: () -> Unit,
     onSelectLocale: (String) -> Unit,
+    onSelectTheme: (String) -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -65,7 +67,7 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            androidx.compose.foundation.layout.Row(
+            Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -82,12 +84,47 @@ fun SettingsScreen(
                     label = { Text(stringResource(R.string.locale_thai)) },
                 )
             }
+
+            Text(
+                stringResource(R.string.settings_theme),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                stringResource(R.string.settings_theme_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                FilterChip(
+                    selected = state.theme == "system",
+                    onClick = { onSelectTheme("system") },
+                    enabled = !state.saving,
+                    label = { Text(stringResource(R.string.theme_system)) },
+                )
+                FilterChip(
+                    selected = state.theme == "dark",
+                    onClick = { onSelectTheme("dark") },
+                    enabled = !state.saving,
+                    label = { Text(stringResource(R.string.theme_dark)) },
+                )
+                FilterChip(
+                    selected = state.theme == "light",
+                    onClick = { onSelectTheme("light") },
+                    enabled = !state.saving,
+                    label = { Text(stringResource(R.string.theme_light)) },
+                )
+            }
+
             if (state.error != null) {
                 ErrorText(state.error)
             }
             if (state.saved) {
                 Text(
-                    stringResource(R.string.settings_language_saved),
+                    stringResource(R.string.settings_prefs_saved),
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
