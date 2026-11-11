@@ -7,6 +7,7 @@ import { resolveApiAssetUrl } from "../api/base";
 import { getToken } from "../auth/token";
 import { AppCard, AppShell, PageHeader, SectionTitle } from "../design-system";
 import { useAuth } from "../composables/useAuth";
+import { useTheme } from "../composables/useTheme";
 import { isAppTheme } from "../lib/theme";
 
 const router = useRouter();
@@ -23,6 +24,7 @@ const {
   updateTheme,
   loading,
 } = useAuth();
+const { preference: themePreference } = useTheme();
 
 const steamInput = ref("");
 const steamError = ref<string | null>(null);
@@ -47,7 +49,6 @@ const selectedLocale = ref<AppLocale>("en");
 const themeBusy = ref(false);
 const themeError = ref<string | null>(null);
 const themeSuccess = ref<string | null>(null);
-const selectedTheme = ref<AppTheme>("system");
 
 const localeOptions = computed(() => [
   { label: t("common.english"), value: "en" as const },
@@ -75,9 +76,6 @@ onMounted(async () => {
   }
   steamInput.value = user.value?.steamId ?? "";
   selectedLocale.value = user.value?.config?.locale === "th" ? "th" : "en";
-  selectedTheme.value = isAppTheme(user.value?.config?.theme)
-    ? user.value!.config.theme
-    : "system";
 });
 
 async function onLocaleChange(locale: AppLocale) {
@@ -98,18 +96,14 @@ async function onLocaleChange(locale: AppLocale) {
 }
 
 async function onThemeChange(theme: AppTheme) {
-  if (!isAppTheme(theme) || theme === user.value?.config?.theme) return;
+  if (!isAppTheme(theme) || theme === themePreference.value) return;
   themeError.value = null;
   themeSuccess.value = null;
   themeBusy.value = true;
-  selectedTheme.value = theme;
   try {
     await updateTheme(theme);
     themeSuccess.value = t("settings.themeSaved");
   } catch (err) {
-    selectedTheme.value = isAppTheme(user.value?.config?.theme)
-      ? user.value!.config.theme
-      : "system";
     themeError.value = err instanceof Error ? err.message : t("settings.themeFailed");
   } finally {
     themeBusy.value = false;
@@ -221,7 +215,7 @@ async function onRemoveAvatar() {
       </p>
       <SelectButton
         class="mt-5"
-        :model-value="selectedTheme"
+        :model-value="themePreference"
         :options="themeOptions"
         option-label="label"
         option-value="value"

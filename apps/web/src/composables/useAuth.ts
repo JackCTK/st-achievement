@@ -2,6 +2,7 @@ import { computed, ref } from "vue";
 import { api, type AuthUser, type AppLocale, type AppTheme } from "../api/client";
 import { clearToken, getToken, setToken } from "../auth/token";
 import { applyLocale, isAppLocale, readStoredLocale } from "../i18n";
+import { isAppTheme } from "../lib/theme";
 import { useTheme } from "./useTheme";
 import { useGamesStore } from "../stores/games";
 
@@ -13,7 +14,7 @@ function syncPrefsFromUser(next: AuthUser | null) {
   if (next?.config?.locale && isAppLocale(next.config.locale)) {
     applyLocale(next.config.locale);
   }
-  if (next?.config?.theme) {
+  if (isAppTheme(next?.config?.theme)) {
     useTheme().syncFromUser(next.config.theme);
   }
 }
@@ -84,10 +85,14 @@ export function useAuth() {
   }
 
   async function updateTheme(theme: AppTheme) {
+    // Apply locally first so the toggle and page stay in sync even if sync fails.
     setTheme(theme);
     const { config } = await api.updateConfig({ theme });
     if (user.value) {
       user.value = { ...user.value, config };
+    }
+    if (isAppTheme(config.theme)) {
+      setTheme(config.theme);
     }
     return config;
   }
