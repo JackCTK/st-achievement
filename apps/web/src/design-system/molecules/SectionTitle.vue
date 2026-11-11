@@ -13,7 +13,7 @@ withDefaults(
     :class="[
       tone === 'light'
         ? 'text-lg font-semibold text-[color:var(--color-paper-ink)]'
-        : 'font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)] sm:text-xl',
+        : 'font-[family-name:var(--font-display)] text-lg font-black text-[color:var(--color-foam)] sm:text-xl',
       $props.class,
     ]"
   >

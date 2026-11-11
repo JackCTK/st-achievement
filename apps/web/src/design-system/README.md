@@ -10,6 +10,8 @@ Comic-panel / manga UI for the CTK Apps hub. **PrimeVue has been removed** — c
 
 Icons still use `primeicons` (`pi pi-*`) only.
 
+Thai: stacks fall through to **Kanit** per glyph — no locale-specific components. Display titles should use weight **900** so Thai headlines keep shout energy (Bangers has no Thai glyphs).
+
 ```ts
 import { AppShell, PageHeader, AppCard } from "../design-system";
 ```

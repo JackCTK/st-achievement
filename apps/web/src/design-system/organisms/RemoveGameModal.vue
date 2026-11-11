@@ -43,7 +43,7 @@ function onVisible(value: boolean) {
           class="h-36 w-full object-cover"
         />
       </div>
-      <h2 class="m-0 font-[family-name:var(--font-display)] text-2xl leading-tight text-[color:var(--color-foam)]">
+      <h2 class="m-0 font-[family-name:var(--font-display)] text-2xl font-black leading-tight text-[color:var(--color-foam)]">
         {{ t("games.stopTracking", { name: game.name }) }}
       </h2>
       <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">

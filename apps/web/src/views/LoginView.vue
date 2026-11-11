@@ -64,7 +64,7 @@ async function submit() {
       </TextEyebrow>
 
       <h1
-        class="mt-4 max-w-xl font-[family-name:var(--font-display)] text-3xl leading-[1.05] tracking-tight text-[color:var(--color-foam)] sm:mt-5 sm:text-5xl sm:leading-[0.95] md:text-6xl"
+        class="mt-4 max-w-xl font-[family-name:var(--font-display)] text-3xl font-black leading-[1.05] tracking-tight text-[color:var(--color-foam)] sm:mt-5 sm:text-5xl sm:leading-[0.95] md:text-6xl"
       >
         {{ t("login.headline") }}
       </h1>

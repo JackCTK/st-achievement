@@ -50,7 +50,7 @@ function onLogout() {
         {{ t("linkSteam.step") }}
       </TextEyebrow>
       <h1
-        class="mt-3 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:mt-4 sm:text-4xl"
+        class="mt-3 font-[family-name:var(--font-display)] text-3xl font-black tracking-tight text-[color:var(--color-foam)] sm:mt-4 sm:text-4xl"
       >
         {{ t("linkSteam.title") }}
       </h1>

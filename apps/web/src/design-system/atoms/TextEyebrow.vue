@@ -16,7 +16,7 @@ const toneClass: Record<string, string> = {
 
 <template>
   <p
-    class="font-[family-name:var(--font-display)] text-[1.05rem] uppercase tracking-[0.1em]"
+    class="font-[family-name:var(--font-display)] text-[1.05rem] font-black uppercase tracking-[0.1em]"
     :class="toneClass[tone]"
   >
     <slot />

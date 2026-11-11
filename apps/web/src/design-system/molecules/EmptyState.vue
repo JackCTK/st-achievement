@@ -15,7 +15,7 @@ withDefaults(
   >
     <h2
       v-if="title"
-      class="font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl"
+      class="font-[family-name:var(--font-display)] text-2xl font-black text-[color:var(--color-foam)] sm:text-3xl"
     >
       {{ title }}
     </h2>

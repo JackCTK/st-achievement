@@ -67,7 +67,7 @@ const accent: Record<string, { soft: string; solid: string }> = {
       >
         {{ eyebrow }}
       </p>
-      <h2 class="m-0 font-[family-name:var(--font-display)] text-[1.3rem] text-[color:var(--color-ink)]">
+      <h2 class="m-0 font-[family-name:var(--font-display)] text-[1.3rem] font-black text-[color:var(--color-ink)]">
         {{ title }}
       </h2>
       <p class="m-0 text-[0.84rem] leading-relaxed text-[color:var(--color-ink-soft)]">

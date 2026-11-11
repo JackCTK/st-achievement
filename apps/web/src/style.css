@@ -2,9 +2,10 @@
 
 /* CTK Apps design system tokens */
 @theme {
-  --font-display: "Bangers", "Sarabun", sans-serif;
-  --font-body: "Poppins", "Sarabun", "Segoe UI", sans-serif;
-  --font-ebook: "Poppins", "Sarabun", "Segoe UI", sans-serif;
+  /* Latin: Bangers / Poppins; Thai falls through to Kanit (see DS typography) */
+  --font-display: "Bangers", "Kanit", sans-serif;
+  --font-body: "Poppins", "Kanit", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+  --font-ebook: "Poppins", "Kanit", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --color-bg: #f6f3ee;
