@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import cc.ctkplayground.steamtracker.data.ApiException
+import cc.ctkplayground.steamtracker.data.Ebook
 import cc.ctkplayground.steamtracker.data.EbookFolder
 import cc.ctkplayground.steamtracker.data.TrackerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
