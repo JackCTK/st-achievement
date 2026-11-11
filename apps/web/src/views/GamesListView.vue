@@ -12,8 +12,7 @@ import {
   formatLastPlayed,
   formatPlaytime,
 } from "../lib/format";
-import RemoveGameModal from "../components/RemoveGameModal.vue";
-import AppNav from "../components/AppNav.vue";
+import { AppCard, AppShell, EmptyState, PageHeader, RemoveGameModal } from "../design-system";
 
 type SortKey = "progress" | "name" | "playtime" | "lastPlayed";
 type SortDir = "asc" | "desc";
@@ -227,26 +226,18 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page-shell">
-    <AppNav />
-
-    <header class="flex flex-col gap-4 sm:gap-6 md:flex-row md:items-end md:justify-between">
-      <div class="min-w-0">
-        <h1
-          class="font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl md:text-5xl"
-        >
-          {{ t("games.title") }}
-        </h1>
-        <p class="mt-2 text-sm text-[color:var(--color-mist)] sm:text-base">
-          {{
-            user?.personaName
-              ? t("games.playingAs", { name: user.personaName })
-              : t("games.board")
-          }}
-        </p>
-      </div>
-
-      <div class="flex w-full flex-wrap items-center gap-3 md:w-auto">
+  <AppShell>
+    <PageHeader
+      class="w-full max-w-none [&_h1]:md:text-5xl"
+      :title="t('games.title')"
+      :subtitle="
+        user?.personaName
+          ? t('games.playingAs', { name: user.personaName })
+          : t('games.board')
+      "
+      size="hero"
+    >
+      <template #actions>
         <Button
           type="button"
           class="w-full sm:w-auto"
@@ -254,12 +245,13 @@ onMounted(async () => {
           :icon="showAdd ? 'pi pi-times' : 'pi pi-plus'"
           @click="showAdd = !showAdd"
         />
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
-    <section
+    <AppCard
       v-if="showAdd"
-      class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-4 sm:mt-8 sm:p-6"
+      variant="panel"
+      class="mt-6 sm:mt-8"
     >
       <label class="block font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg">
         {{ t("games.searchLibrary") }}
@@ -353,7 +345,7 @@ onMounted(async () => {
         </form>
         <Message v-if="appIdError" class="mt-3" severity="error" size="small">{{ appIdError }}</Message>
       </div>
-    </section>
+    </AppCard>
 
     <Message v-if="authLoading || listLoading" class="mt-10 sm:mt-12" severity="info" size="small">
       {{ t("games.loading") }}
@@ -470,16 +462,8 @@ onMounted(async () => {
       </ul>
     </template>
 
-    <div
-      v-else
-      class="mt-12 rounded-lg border border-dashed border-[color:var(--color-line)] px-5 py-12 text-center sm:mt-16 sm:px-8 sm:py-16"
-    >
-      <h2 class="font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-3xl">
-        {{ t("games.emptyTitle") }}
-      </h2>
-      <p class="mt-3 text-sm text-[color:var(--color-mist)] sm:text-base">
-        {{ t("games.emptyBody") }}
-      </p>
+    <EmptyState v-else class="mt-12 px-5 py-12 sm:mt-16 sm:px-8 sm:py-16" :title="t('games.emptyTitle')">
+      <p class="text-sm text-[color:var(--color-mist)] sm:text-base">{{ t("games.emptyBody") }}</p>
       <Button
         type="button"
         class="mt-8 w-full sm:w-auto"
@@ -487,7 +471,7 @@ onMounted(async () => {
         icon="pi pi-plus"
         @click="showAdd = true"
       />
-    </div>
+    </EmptyState>
 
     <RemoveGameModal
       :open="Boolean(removeTarget)"
@@ -496,5 +480,5 @@ onMounted(async () => {
       @cancel="cancelRemove"
       @confirm="confirmRemove"
     />
-  </div>
+  </AppShell>
 </template>

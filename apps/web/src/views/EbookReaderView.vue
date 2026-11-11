@@ -10,7 +10,7 @@ import { connectEbookLive, type EbookLiveHandle } from "../lib/ebook-live";
 import { fillCacheFromNetwork, FULL_CACHE_MAX_BYTES, readCachedPdfBlob } from "../lib/pdf-cache";
 import { loadPdfjs } from "../lib/pdfjs";
 import { parkLiveSession, takeLiveSession } from "../lib/pdf-session";
-import AppNav from "../components/AppNav.vue";
+import { AppNav } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 
 /** Cap retina scale so a phone at 3x does not paint a full-width page at 3x. */
@@ -811,7 +811,7 @@ onUnmounted(() => {
   <div
     :class="
       immersive
-        ? 'fixed inset-0 z-50 flex h-dvh flex-col bg-[#f3f0ea]'
+        ? 'fixed inset-0 z-50 flex h-dvh flex-col bg-[color:var(--color-paper)]'
         : 'page-shell'
     "
   >

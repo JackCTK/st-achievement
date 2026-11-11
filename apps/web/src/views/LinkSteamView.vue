@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import { AppCard, AuthShell, TextEyebrow } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
@@ -39,17 +40,15 @@ function onLogout() {
 </script>
 
 <template>
-  <main
-    class="page-shell-auth"
-  >
-    <section
-      class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 px-5 py-8 sm:px-8 sm:py-10 md:px-12"
+  <AuthShell :glow="false">
+    <AppCard
+      variant="panel"
+      padding="none"
+      class="px-5 py-8 sm:px-8 sm:py-10 md:px-12"
     >
-      <p
-        class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.3em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.35em]"
-      >
+      <TextEyebrow class="sm:text-sm sm:tracking-[0.35em]">
         {{ t("linkSteam.step") }}
-      </p>
+      </TextEyebrow>
       <h1
         class="mt-3 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:mt-4 sm:text-4xl"
       >
@@ -114,6 +113,6 @@ function onLogout() {
           />
         </div>
       </form>
-    </section>
-  </main>
+    </AppCard>
+  </AuthShell>
 </template>

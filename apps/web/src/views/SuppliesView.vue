@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { api, type SupplyItem } from "../api/client";
 import { getToken } from "../auth/token";
-import AppNav from "../components/AppNav.vue";
+import { AppShell, EmptyState, PageHeader } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
@@ -273,46 +273,36 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page-shell">
-    <AppNav />
-
-    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div class="min-w-0">
-        <p
-          class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.28em] text-[color:var(--color-signal)]"
-        >
-          {{ t("supplies.eyebrow") }}
-        </p>
-        <h1
-          class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
-        >
-          {{ t("supplies.title") }}
-        </h1>
-        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-          {{ t("supplies.counts", { low: lowCount, ok: okCount, total: totalCount }) }}
-        </p>
-      </div>
-      <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-        <Button
-          type="button"
-          :label="t('supplies.remindLow')"
-          icon="pi pi-bell"
-          severity="secondary"
-          outlined
-          class="w-full sm:w-auto"
-          :loading="reminding"
-          :disabled="reminding || lowCount === 0"
-          @click="remindLow"
-        />
-        <Button
-          type="button"
-          :label="t('common.add')"
-          icon="pi pi-plus"
-          class="w-full sm:w-auto"
-          @click="openCreate"
-        />
-      </div>
-    </header>
+  <AppShell>
+    <PageHeader
+      class="w-full max-w-none sm:flex sm:items-end sm:justify-between"
+      :eyebrow="t('supplies.eyebrow')"
+      :title="t('supplies.title')"
+      :subtitle="t('supplies.counts', { low: lowCount, ok: okCount, total: totalCount })"
+    >
+      <template #actions>
+        <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button
+            type="button"
+            :label="t('supplies.remindLow')"
+            icon="pi pi-bell"
+            severity="secondary"
+            outlined
+            class="w-full sm:w-auto"
+            :loading="reminding"
+            :disabled="reminding || lowCount === 0"
+            @click="remindLow"
+          />
+          <Button
+            type="button"
+            :label="t('common.add')"
+            icon="pi pi-plus"
+            class="w-full sm:w-auto"
+            @click="openCreate"
+          />
+        </div>
+      </template>
+    </PageHeader>
 
     <div class="mt-6 flex flex-col gap-3 sm:mt-8">
       <div class="flex flex-wrap gap-2">
@@ -340,12 +330,9 @@ onMounted(async () => {
       Loading…
     </Message>
 
-    <p
-      v-else-if="!items.length"
-      class="mt-10 rounded-2xl border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)]"
-    >
+    <EmptyState v-else-if="!items.length" class="mt-10">
       {{ emptyHint }}
-    </p>
+    </EmptyState>
 
     <ul v-else class="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2">
       <li
@@ -499,5 +486,5 @@ onMounted(async () => {
         />
       </template>
     </Dialog>
-  </div>
+  </AppShell>
 </template>

@@ -6,7 +6,7 @@ import { useRouter } from "vue-router";
 import { apiUrl } from "../api/base";
 import { api, type Ebook, type EbookFolder } from "../api/client";
 import { getToken } from "../auth/token";
-import AppNav from "../components/AppNav.vue";
+import { AppShell } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { formatCompletion, formatLastPlayed } from "../lib/format";
@@ -573,8 +573,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="page-shell">
-    <AppNav />
+  <AppShell>
 
     <header class="flex max-w-xl flex-col gap-4 sm:max-w-none sm:flex-row sm:items-end sm:justify-between">
       <div class="max-w-xl">
@@ -1076,5 +1075,5 @@ onUnmounted(() => {
         />
       </template>
     </Dialog>
-  </div>
+  </AppShell>
 </template>

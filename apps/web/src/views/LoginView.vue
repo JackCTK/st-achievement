@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
 import type { AppLocale } from "../api/client";
+import { AppCard, AuthShell, TextEyebrow } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 import { applyLocale, readStoredLocale } from "../i18n";
 
@@ -52,21 +53,15 @@ async function submit() {
 </script>
 
 <template>
-  <main
-    class="page-shell-auth"
-  >
-    <div
-      class="pointer-events-none absolute inset-x-0 top-10 mx-auto h-64 max-w-3xl rounded-full bg-[radial-gradient(circle,rgba(125,255,154,0.16),transparent_70%)] blur-2xl"
-    />
-
-    <section
-      class="relative overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 px-5 py-8 shadow-[0_30px_80px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:px-8 sm:py-12 md:px-14"
+  <AuthShell>
+    <AppCard
+      variant="panel"
+      padding="none"
+      class="relative overflow-hidden px-5 py-8 shadow-[0_30px_80px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:px-8 sm:py-12 md:px-14"
     >
-      <p
-        class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.3em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.35em]"
-      >
+      <TextEyebrow class="sm:text-sm sm:tracking-[0.35em]">
         {{ t("login.eyebrow") }}
-      </p>
+      </TextEyebrow>
 
       <h1
         class="mt-4 max-w-xl font-[family-name:var(--font-display)] text-3xl leading-[1.05] tracking-tight text-[color:var(--color-foam)] sm:mt-5 sm:text-5xl sm:leading-[0.95] md:text-6xl"
@@ -144,6 +139,6 @@ async function submit() {
           @update:model-value="(value: AppLocale) => onGuestLocale(value)"
         />
       </div>
-    </section>
-  </main>
+    </AppCard>
+  </AuthShell>
 </template>

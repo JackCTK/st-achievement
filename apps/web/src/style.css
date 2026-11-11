@@ -12,6 +12,20 @@
   --color-foam: #eef2ff;
   --color-signal: #4a72e8;
   --color-ember: #ffb400;
+  /* Light / paper surfaces (ebook theme, discount, home light tiles) */
+  --color-paper: #f3f0ea;
+  --color-paper-panel: #ffffff;
+  --color-paper-cream: #f7f4ee;
+  --color-paper-wash: #faf8f5;
+  --color-paper-line: #e6e1d8;
+  --color-paper-edge: #efebe4;
+  --color-paper-edge-strong: #e4dfd6;
+  --color-paper-hover: #cfc8bb;
+  --color-paper-chip: #d6d3d1;
+  --color-paper-ink: #1c1917;
+  --color-paper-stone: #44403c;
+  --color-paper-muted: #6b6560;
+  --color-paper-subtle: #8a8174;
 }
 
 :root,
@@ -59,8 +73,8 @@ html[data-theme="ebook"] {
 
   html[data-theme="ebook"] body {
     font-family: var(--font-ebook);
-    color: #1c1917;
-    background: #f3f0ea;
+    color: var(--color-paper-ink);
+    background: var(--color-paper);
   }
 
   html.p-dark body {

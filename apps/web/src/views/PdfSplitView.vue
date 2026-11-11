@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { api, type EbookFolder, type PdfSplitJob } from "../api/client";
 import { getToken } from "../auth/token";
-import AppNav from "../components/AppNav.vue";
+import { AppCard, AppShell, PageHeader } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
@@ -151,28 +151,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page-shell">
-    <AppNav />
+  <AppShell>
+    <PageHeader
+      :eyebrow="t('pdfSplit.eyebrow')"
+      :title="t('pdfSplit.title')"
+      :subtitle="t('pdfSplit.body')"
+    />
 
-    <header class="max-w-xl">
-      <p
-        class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.28em] text-[color:var(--color-signal)]"
-      >
-        {{ t("pdfSplit.eyebrow") }}
-      </p>
-      <h1
-        class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
-      >
-        {{ t("pdfSplit.title") }}
-      </h1>
-      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        {{ t("pdfSplit.body") }}
-      </p>
-    </header>
-
-    <section
-      class="mt-8 rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85 p-4 sm:p-6"
-    >
+    <AppCard variant="raised" class="mt-8">
       <input
         ref="fileInput"
         type="file"
@@ -347,6 +333,6 @@ onMounted(async () => {
           </div>
         </div>
       </div>
-    </section>
-  </div>
+    </AppCard>
+  </AppShell>
 </template>

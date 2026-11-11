@@ -10,7 +10,7 @@ import {
   type WatchlistPlatformOption,
 } from "../api/client";
 import { getToken } from "../auth/token";
-import AppNav from "../components/AppNav.vue";
+import { AppShell } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
@@ -322,8 +322,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page-shell">
-    <AppNav />
+  <AppShell>
 
     <div class="mb-4">
       <Button
@@ -726,5 +725,5 @@ onMounted(async () => {
         />
       </template>
     </Dialog>
-  </div>
+  </AppShell>
 </template>

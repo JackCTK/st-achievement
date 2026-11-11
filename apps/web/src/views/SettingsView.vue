@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 import type { AppLocale } from "../api/client";
 import { resolveApiAssetUrl } from "../api/base";
 import { getToken } from "../auth/token";
-import AppNav from "../components/AppNav.vue";
+import { AppCard, AppShell, PageHeader, SectionTitle } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
@@ -157,22 +157,11 @@ async function onRemoveAvatar() {
 </script>
 
 <template>
-  <div class="page-shell">
-    <AppNav />
+  <AppShell>
+    <PageHeader class="mb-8" :title="t('settings.title')" :subtitle="t('settings.subtitle')" />
 
-    <header class="mb-8">
-      <h1 class="font-[family-name:var(--font-display)] text-3xl text-[color:var(--color-foam)] sm:text-4xl">
-        {{ t("settings.title") }}
-      </h1>
-      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        {{ t("settings.subtitle") }}
-      </p>
-    </header>
-
-    <section class="rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
-      <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
-        {{ t("settings.language") }}
-      </h2>
+    <AppCard variant="panel" padding="md" class="!p-5 sm:!p-6">
+      <SectionTitle>{{ t("settings.language") }}</SectionTitle>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
         {{ t("settings.languageHint") }}
       </p>
@@ -188,12 +177,10 @@ async function onRemoveAvatar() {
       />
       <Message v-if="localeError" class="mt-3" severity="error" size="small">{{ localeError }}</Message>
       <Message v-if="localeSuccess" class="mt-3" severity="success" size="small">{{ localeSuccess }}</Message>
-    </section>
+    </AppCard>
 
-    <section class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
-      <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
-        {{ t("settings.profileImage") }}
-      </h2>
+    <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">
+      <SectionTitle>{{ t("settings.profileImage") }}</SectionTitle>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
         {{ t("settings.profileImageHint") }}
       </p>
@@ -241,12 +228,10 @@ async function onRemoveAvatar() {
       </div>
       <Message v-if="avatarError" class="mt-3" severity="error" size="small">{{ avatarError }}</Message>
       <Message v-if="avatarSuccess" class="mt-3" severity="success" size="small">{{ avatarSuccess }}</Message>
-    </section>
+    </AppCard>
 
-    <section class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
-      <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
-        {{ t("settings.steamId") }}
-      </h2>
+    <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">
+      <SectionTitle>{{ t("settings.steamId") }}</SectionTitle>
       <p class="mt-2 text-sm text-[color:var(--color-mist)]">
         {{ t("settings.current") }}
         <span class="text-[color:var(--color-foam)]">{{ user?.steamId || t("common.notLinked") }}</span>
@@ -276,12 +261,10 @@ async function onRemoveAvatar() {
           :loading="loading"
         />
       </form>
-    </section>
+    </AppCard>
 
-    <section class="mt-6 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-5 sm:p-6">
-      <h2 class="font-[family-name:var(--font-display)] text-xl text-[color:var(--color-foam)]">
-        {{ t("settings.changePassword") }}
-      </h2>
+    <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">
+      <SectionTitle>{{ t("settings.changePassword") }}</SectionTitle>
       <form class="mt-5 space-y-4" @submit.prevent="savePassword">
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="current-password">
@@ -335,6 +318,6 @@ async function onRemoveAvatar() {
           :loading="loading"
         />
       </form>
-    </section>
-  </div>
+    </AppCard>
+  </AppShell>
 </template>

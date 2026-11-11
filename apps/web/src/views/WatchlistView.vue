@@ -9,7 +9,7 @@ import {
   type WatchlistSearchResult,
 } from "../api/client";
 import { getToken } from "../auth/token";
-import AppNav from "../components/AppNav.vue";
+import { AppShell, EmptyState, PageHeader } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
@@ -404,39 +404,29 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page-shell">
-    <AppNav />
-
-    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div class="min-w-0">
-        <p
-          class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.28em] text-[color:var(--color-signal)]"
-        >
-          {{ t("watchlist.eyebrow") }}
-        </p>
-        <h1
-          class="mt-2 font-[family-name:var(--font-display)] text-3xl tracking-tight text-[color:var(--color-foam)] sm:text-4xl"
-        >
-          {{ t("watchlist.title") }}
-        </h1>
-        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-          {{
-            t("watchlist.counts", {
-              unwatched: unwatchedCount,
-              watched: watchedCount,
-              total: totalCount,
-            })
-          }}
-        </p>
-      </div>
-      <Button
-        type="button"
-        :label="t('watchlist.add')"
-        icon="pi pi-search"
-        class="w-full sm:w-auto"
-        @click="openSearch"
-      />
-    </header>
+  <AppShell>
+    <PageHeader
+      class="w-full max-w-none"
+      :eyebrow="t('watchlist.eyebrow')"
+      :title="t('watchlist.title')"
+      :subtitle="
+        t('watchlist.counts', {
+          unwatched: unwatchedCount,
+          watched: watchedCount,
+          total: totalCount,
+        })
+      "
+    >
+      <template #actions>
+        <Button
+          type="button"
+          :label="t('watchlist.add')"
+          icon="pi pi-search"
+          class="w-full sm:w-auto"
+          @click="openSearch"
+        />
+      </template>
+    </PageHeader>
 
     <div class="mt-6 flex flex-col gap-3 sm:mt-8">
       <div class="flex flex-wrap gap-2">
@@ -479,12 +469,9 @@ onMounted(async () => {
       {{ t("watchlist.loading") }}
     </Message>
 
-    <p
-      v-else-if="!items.length"
-      class="mt-10 rounded-2xl border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)]"
-    >
+    <EmptyState v-else-if="!items.length" class="mt-10">
       {{ emptyHint }}
-    </p>
+    </EmptyState>
 
     <ul v-else class="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-3">
       <li
@@ -751,5 +738,5 @@ onMounted(async () => {
         />
       </template>
     </Dialog>
-  </div>
+  </AppShell>
 </template>

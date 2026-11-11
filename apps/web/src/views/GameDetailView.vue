@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import type { TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
-import AppNav from "../components/AppNav.vue";
+import { AppShell, EmptyState } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 import { useGamesStore } from "../stores/games";
 import {
@@ -121,10 +121,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page-shell">
-    <div>
-      <AppNav />
-    </div>
+  <AppShell>
 
     <div class="pb-4 sm:pb-6">
       <RouterLink
@@ -317,12 +314,9 @@ onMounted(async () => {
         </li>
       </ul>
 
-      <div
-        v-else
-        class="mt-8 rounded-lg border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)] sm:mt-10 sm:px-6 sm:py-12 sm:text-base"
-      >
+      <EmptyState v-else class="mt-8 sm:mt-10">
         {{ t("gameDetail.emptyFilters") }}
-      </div>
+      </EmptyState>
     </template>
-  </div>
+  </AppShell>
 </template>

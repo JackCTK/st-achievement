@@ -6,7 +6,7 @@ import { useRoute, useRouter } from "vue-router";
 import type { AchievementItem, TrackedGame } from "../api/client";
 import { MAX_ACHIEVEMENT_ICON_BYTES } from "../api/client";
 import { getToken } from "../auth/token";
-import AppNav from "../components/AppNav.vue";
+import { AppShell } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage } from "../lib/optimistic";
@@ -190,8 +190,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page-shell">
-    <AppNav />
+  <AppShell>
 
     <div class="pb-4 sm:pb-6">
       <RouterLink
@@ -378,5 +377,5 @@ onMounted(async () => {
         {{ t("achievementEdit.noMatch") }}
       </div>
     </template>
-  </div>
+  </AppShell>
 </template>
