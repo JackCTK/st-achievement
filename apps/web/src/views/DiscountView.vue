@@ -157,7 +157,7 @@ async function copySummary() {
           class="rounded-xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-paper-wash)] p-3"
         >
           <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.itemName") }}</label>
-          <InputText v-model="item.name" class="mt-1 min-h-12 text-base" fluid />
+          <InputText v-model="item.name" class="mt-1 text-base" fluid />
           <div class="mt-3 grid grid-cols-2 gap-3">
             <div>
               <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.paidPrice") }}</label>
@@ -167,7 +167,7 @@ async function copySummary() {
                 :minFractionDigits="0"
                 :maxFractionDigits="2"
                 class="mt-1"
-                inputClass="min-h-12 text-base"
+                inputClass="text-base"
                 fluid
               />
             </div>
@@ -178,7 +178,7 @@ async function copySummary() {
                 :min="1"
                 :maxFractionDigits="0"
                 class="mt-1"
-                inputClass="min-h-12 text-base"
+                inputClass="text-base"
                 fluid
               />
             </div>
@@ -218,11 +218,11 @@ async function copySummary() {
       <div class="mt-3 grid grid-cols-2 gap-3">
         <div>
           <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.deliveryFee") }}</label>
-          <InputNumber v-model="deliveryFee" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="min-h-12 text-base" fluid />
+          <InputNumber v-model="deliveryFee" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
         </div>
         <div>
           <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.deliveryDiscount") }}</label>
-          <InputNumber v-model="deliveryDiscount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="min-h-12 text-base" fluid />
+          <InputNumber v-model="deliveryDiscount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
         </div>
       </div>
       <p class="mt-3 text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.splitNet") }}</p>
@@ -245,17 +245,17 @@ async function copySummary() {
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.percent") }}</label>
-                <InputNumber v-model="discount.percent" :min="0" :maxFractionDigits="2" suffix="%" class="mt-1" inputClass="min-h-12 text-base" fluid />
+                <InputNumber v-model="discount.percent" :min="0" :maxFractionDigits="2" suffix="%" class="mt-1" inputClass="text-base" fluid />
               </div>
               <div>
                 <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.cap") }}</label>
-                <InputNumber v-model="discount.cap" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="min-h-12 text-base" fluid />
+                <InputNumber v-model="discount.cap" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
               </div>
             </div>
           </template>
           <template v-else>
             <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.fixedDiscount") }}</label>
-            <InputNumber v-model="discount.amount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="min-h-12 text-base" fluid />
+            <InputNumber v-model="discount.amount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
           </template>
           <Button type="button" :label="t('discount.removeDiscount')" severity="danger" text class="mt-2" @click="removeDiscount(discount.id)" />
         </li>
@@ -270,7 +270,7 @@ async function copySummary() {
       <p class="mt-1 text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.peopleHint") }}</p>
       <ul class="mt-3 space-y-2">
         <li v-for="person in people" :key="person.id" class="flex items-center gap-2">
-          <InputText v-model="person.name" :placeholder="t('discount.name')" class="min-h-12 text-base" fluid />
+          <InputText v-model="person.name" :placeholder="t('discount.name')" class="text-base" fluid />
           <Button type="button" icon="pi pi-times" severity="danger" outlined :aria-label="t('discount.removePerson')" @click="removePerson(person.id)" />
         </li>
       </ul>
@@ -280,7 +280,7 @@ async function copySummary() {
       <SectionTitle tone="light">{{ t("discount.rounding") }}</SectionTitle>
       <SelectButton v-model="round" :options="roundOptions" optionLabel="label" optionValue="value" class="mt-3" :allowEmpty="false" />
       <label class="mt-4 block text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.appTotal") }}</label>
-      <InputText v-model="appTotalText" inputmode="decimal" class="mt-1 min-h-12 text-base" fluid :placeholder="t('discount.leaveBlank')" />
+      <InputText v-model="appTotalText" inputmode="decimal" class="mt-1 text-base" fluid :placeholder="t('discount.leaveBlank')" />
     </AppCard>
 
     <AppCard variant="ink" padding="sm" class="mt-4 !p-4">
