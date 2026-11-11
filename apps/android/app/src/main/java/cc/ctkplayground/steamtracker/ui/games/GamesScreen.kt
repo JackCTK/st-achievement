@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,7 +23,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import cc.ctkplayground.steamtracker.R
 import cc.ctkplayground.steamtracker.data.OwnedGameSearchResult
 import cc.ctkplayground.steamtracker.ui.components.ErrorText
 import cc.ctkplayground.steamtracker.ui.components.LoadingBox
@@ -35,23 +36,19 @@ import cc.ctkplayground.steamtracker.ui.dashboard.GameRow
 @Composable
 fun GamesScreen(
     state: GamesUiState,
-    onBack: () -> Unit,
     onQueryChange: (String) -> Unit,
     onAdd: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     onOpenGame: (Int) -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val trackedIds = state.games.map { it.appId }.toSet()
 
     Scaffold(
+        bottomBar = bottomBar,
         topBar = {
             TopAppBar(
-                title = { Text("Games") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+                title = { Text(stringResource(R.string.nav_games)) },
             )
         },
     ) { padding ->

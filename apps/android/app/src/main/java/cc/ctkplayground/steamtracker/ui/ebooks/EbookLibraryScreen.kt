@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -45,11 +44,11 @@ import cc.ctkplayground.steamtracker.ui.components.formatPercent
 @Composable
 fun EbookLibraryScreen(
     state: EbookLibraryUiState,
-    onBack: () -> Unit,
     onOpen: (Int) -> Unit,
     onFilter: (FolderFilter) -> Unit,
     onRefresh: () -> Unit,
     onToggleRead: (Ebook) -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     // Re-fetch whenever this screen is shown (including after leaving the reader).
     LaunchedEffect(Unit) {
@@ -57,17 +56,10 @@ fun EbookLibraryScreen(
     }
 
     Scaffold(
+        bottomBar = bottomBar,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.ebooks_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
                 actions = {
                     IconButton(
                         onClick = onRefresh,

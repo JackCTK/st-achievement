@@ -18,4 +18,11 @@ object Routes {
 
     fun isEbookRoute(route: String?): Boolean =
         route == Ebooks || route?.startsWith("ebooks/") == true
+
+    fun isMainTab(route: String?): Boolean =
+        route == Home || route == Ebooks || route == Games || route == Settings
+
+    /** Tabs available without a linked Steam ID. */
+    fun isSteamOptionalTab(route: String?): Boolean =
+        isEbookRoute(route) || route == Settings
 }

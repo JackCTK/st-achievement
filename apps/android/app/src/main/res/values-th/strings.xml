@@ -13,9 +13,11 @@
     <string name="action_logout">ออกจากระบบ</string>
     <string name="action_refresh">รีเฟรช</string>
     <string name="action_sync_all">ซิงก์ทั้งหมด</string>
+    <string name="nav_home">หน้าแรก</string>
     <string name="nav_games">เกม</string>
     <string name="nav_ebooks">อีบุ๊ก</string>
-    <string name="dashboard_title">แดชบอร์ด</string>
+    <string name="nav_settings">ตั้งค่า</string>
+    <string name="dashboard_title">หน้าแรก</string>
     <string name="settings_title">ตั้งค่า</string>
     <string name="settings_language">ภาษา</string>
     <string name="settings_language_hint">ใช้ทั้งแอปและซิงก์กับบัญชีของคุณ</string>

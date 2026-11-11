@@ -21,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cc.ctkplayground.steamtracker.data.NetworkMonitor
@@ -29,7 +30,9 @@ import cc.ctkplayground.steamtracker.ui.auth.AuthViewModel
 import cc.ctkplayground.steamtracker.ui.auth.LinkSteamScreen
 import cc.ctkplayground.steamtracker.ui.auth.LoginScreen
 import cc.ctkplayground.steamtracker.ui.auth.RegisterScreen
+import cc.ctkplayground.steamtracker.ui.components.CtkBottomBar
 import cc.ctkplayground.steamtracker.ui.components.LoadingBox
+import cc.ctkplayground.steamtracker.ui.components.MainTab
 import cc.ctkplayground.steamtracker.ui.dashboard.DashboardScreen
 import cc.ctkplayground.steamtracker.ui.dashboard.DashboardViewModel
 import cc.ctkplayground.steamtracker.ui.ebooks.EbookLibraryScreen
@@ -141,8 +144,9 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
             return@LaunchedEffect
         }
 
+        // First screen after auth is Ebooks (Steam optional).
         if (current == Routes.Login || current == Routes.Register || current == Routes.Splash) {
-            val next = if (user.steamId.isNullOrBlank()) Routes.LinkSteam else Routes.Home
+            val next = if (user.steamId.isNullOrBlank()) Routes.LinkSteam else Routes.Ebooks
             navController.navigate(next) {
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
@@ -151,24 +155,52 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
         }
 
         if (!user.steamId.isNullOrBlank() && current == Routes.LinkSteam) {
-            navController.navigate(Routes.Home) {
+            navController.navigate(Routes.Ebooks) {
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
             }
             return@LaunchedEffect
         }
 
-        // Ebooks + Settings are available without Steam. Games/Home require Steam.
+        // Home + Games need Steam. Ebooks / Settings / reader stay available.
         if (user.steamId.isNullOrBlank() &&
-            !Routes.isEbookRoute(current) &&
-            current != Routes.LinkSteam &&
-            current != Routes.Settings
+            !Routes.isSteamOptionalTab(current) &&
+            current != Routes.LinkSteam
         ) {
             navController.navigate(Routes.LinkSteam) {
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
             }
         }
+    }
+
+    fun navigateMainTab(tab: MainTab) {
+        val user = authState.user
+        val needsSteam = tab == MainTab.Home || tab == MainTab.Games
+        if (needsSteam && user?.steamId.isNullOrBlank()) {
+            navController.navigate(Routes.LinkSteam) {
+                launchSingleTop = true
+            }
+            return
+        }
+        navController.navigate(tab.route) {
+            popUpTo(Routes.Ebooks) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    @Composable
+    fun MainBottomBar() {
+        val backStack by navController.currentBackStackEntryAsState()
+        val route = backStack?.destination?.route
+        if (!Routes.isMainTab(route)) return
+        CtkBottomBar(
+            currentRoute = route,
+            onSelect = ::navigateMainTab,
+        )
     }
 
     if (!authState.bootstrapped) {
@@ -221,13 +253,12 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
             DashboardScreen(
                 user = user,
                 state = dashState,
-                onOpenGames = { navController.navigate(Routes.Games) },
-                onOpenEbooks = { navController.navigate(Routes.Ebooks) },
-                onOpenSettings = { navController.navigate(Routes.Settings) },
+                onOpenGames = { navigateMainTab(MainTab.Games) },
                 onOpenGame = { appId -> navController.navigate(Routes.gameDetail(appId)) },
                 onSyncAll = dashboardViewModel::syncAll,
                 onRefresh = dashboardViewModel::refresh,
                 onLogout = authViewModel::logout,
+                bottomBar = { MainBottomBar() },
             )
         }
         composable(Routes.Settings) {
@@ -237,9 +268,9 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
             val settingsState by settingsViewModel.state.collectAsStateWithLifecycle()
             SettingsScreen(
                 state = settingsState,
-                onBack = { navController.popBackStack() },
                 onSelectLocale = settingsViewModel::selectLocale,
                 onSelectTheme = settingsViewModel::selectTheme,
+                bottomBar = { MainBottomBar() },
             )
         }
         composable(Routes.Games) {
@@ -249,11 +280,11 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
             val gamesState by gamesViewModel.state.collectAsStateWithLifecycle()
             GamesScreen(
                 state = gamesState,
-                onBack = { navController.popBackStack() },
                 onQueryChange = gamesViewModel::onQueryChange,
                 onAdd = gamesViewModel::addGame,
                 onRemove = gamesViewModel::removeGame,
                 onOpenGame = { appId -> navController.navigate(Routes.gameDetail(appId)) },
+                bottomBar = { MainBottomBar() },
             )
         }
         composable(
@@ -282,11 +313,11 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
             val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
             EbookLibraryScreen(
                 state = libraryState,
-                onBack = { navController.popBackStack() },
                 onOpen = { id -> navController.navigate(Routes.ebookReader(id)) },
                 onFilter = libraryViewModel::setFilter,
                 onRefresh = libraryViewModel::refresh,
                 onToggleRead = libraryViewModel::toggleRead,
+                bottomBar = { MainBottomBar() },
             )
         }
         composable(

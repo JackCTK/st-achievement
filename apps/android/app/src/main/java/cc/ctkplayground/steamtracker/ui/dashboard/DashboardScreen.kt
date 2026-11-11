@@ -13,10 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,14 +43,14 @@ fun DashboardScreen(
     user: AuthUser,
     state: DashboardUiState,
     onOpenGames: () -> Unit,
-    onOpenEbooks: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenGame: (Int) -> Unit,
     onSyncAll: () -> Unit,
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     Scaffold(
+        bottomBar = bottomBar,
         topBar = {
             TopAppBar(
                 title = {
@@ -66,24 +63,6 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onOpenEbooks) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = stringResource(R.string.nav_ebooks),
-                        )
-                    }
-                    IconButton(onClick = onOpenGames) {
-                        Icon(
-                            Icons.Default.SportsEsports,
-                            contentDescription = stringResource(R.string.nav_games),
-                        )
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            Icons.Default.Settings,
-                            contentDescription = stringResource(R.string.action_settings),
-                        )
-                    }
                     IconButton(onClick = onSyncAll, enabled = !state.syncing && !state.loading) {
                         Icon(
                             Icons.Default.Refresh,

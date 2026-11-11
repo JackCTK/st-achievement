@@ -8,11 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -36,14 +32,15 @@ import cc.ctkplayground.steamtracker.ui.theme.CtkTypography
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
-    onBack: () -> Unit,
     onSelectLocale: (String) -> Unit,
     onSelectTheme: (String) -> Unit,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val colors = CtkTheme.colors
 
     Scaffold(
         containerColor = colors.bg,
+        bottomBar = bottomBar,
         topBar = {
             TopAppBar(
                 title = {
@@ -52,15 +49,6 @@ fun SettingsScreen(
                         style = CtkTypography.titleLarge,
                         color = colors.ink,
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                            tint = colors.ink,
-                        )
-                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.bg,
