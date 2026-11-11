@@ -58,6 +58,8 @@ class TrackerRepository(
     }
 
     suspend fun updateTheme(theme: String): UserConfig {
+        // Apply locally first so Material theme + Settings toggle stay aligned.
+        themeStore.setTheme(theme)
         val config = client.call { updateConfig(UpdateConfigBody(theme = theme)).config }
         localeStore.setLocale(config.locale)
         themeStore.setTheme(config.theme)

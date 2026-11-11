@@ -78,11 +78,10 @@ class SettingsViewModel(
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                val previous = repository.currentTheme()
+                // Keep local theme selection; ThemeStore already applied it.
                 _state.update {
                     it.copy(
                         saving = false,
-                        theme = previous,
                         error = e.message ?: "Failed to update theme",
                     )
                 }

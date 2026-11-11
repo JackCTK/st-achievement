@@ -5,47 +5,69 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
-/** CTK Read brand — matches splash / launcher icon. */
-private val BrandBlue = Color(0xFF4A72E8)
-private val BrandBlueDeep = Color(0xFF3B5CE0)
-private val BrandNavy = Color(0xFF0F172A)
-private val BrandPanel = Color(0xFF16213F)
-private val BrandGold = Color(0xFFFFB400)
-private val BrandFoam = Color(0xFFEEF2FF)
-
-private val DarkColors = darkColorScheme(
-    primary = BrandBlue,
+private fun ctkLightScheme(c: CtkColors) = lightColorScheme(
+    primary = c.games,
     onPrimary = Color.White,
-    secondary = BrandGold,
-    onSecondary = BrandNavy,
-    tertiary = BrandBlueDeep,
-    background = BrandNavy,
-    surface = BrandPanel,
-    onBackground = BrandFoam,
-    onSurface = BrandFoam,
+    secondary = c.supplies,
+    onSecondary = c.panelInk,
+    tertiary = c.ebooks,
+    background = c.bg,
+    onBackground = c.ink,
+    surface = c.bgSoft,
+    onSurface = c.ink,
+    surfaceVariant = c.gamesSoft,
+    onSurfaceVariant = c.inkSoft,
+    outline = c.panelInk.copy(alpha = 0.35f),
+    outlineVariant = c.line,
+    error = c.watchlist,
+    onError = Color.White,
+    errorContainer = c.watchlistSoft,
+    onErrorContainer = c.ink,
 )
 
-private val LightColors = lightColorScheme(
-    primary = BrandBlue,
+private fun ctkDarkScheme(c: CtkColors) = darkColorScheme(
+    primary = c.games,
     onPrimary = Color.White,
-    secondary = BrandGold,
-    onSecondary = BrandNavy,
-    tertiary = BrandBlueDeep,
-    background = Color(0xFFF3F5FC),
-    surface = Color.White,
-    onBackground = BrandNavy,
-    onSurface = BrandNavy,
+    secondary = c.supplies,
+    onSecondary = c.panelInk,
+    tertiary = c.ebooks,
+    background = c.bg,
+    onBackground = c.ink,
+    surface = c.bgSoft,
+    onSurface = c.ink,
+    surfaceVariant = c.gamesSoft,
+    onSurfaceVariant = c.inkSoft,
+    outline = c.panelInk.copy(alpha = 0.4f),
+    outlineVariant = c.line,
+    error = c.watchlist,
+    onError = Color.White,
+    errorContainer = c.watchlistSoft,
+    onErrorContainer = c.ink,
 )
+
+object CtkTheme {
+    val colors: CtkColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalCtkColors.current
+}
 
 @Composable
 fun SteamTrackerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        content = content,
-    )
+    val ctk = if (darkTheme) CtkColors.Dark else CtkColors.Light
+    CompositionLocalProvider(LocalCtkColors provides ctk) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) ctkDarkScheme(ctk) else ctkLightScheme(ctk),
+            typography = CtkTypography,
+            shapes = CtkShapes,
+            content = content,
+        )
+    }
 }
