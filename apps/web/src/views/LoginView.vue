@@ -57,7 +57,7 @@ async function submit() {
     <AppCard
       variant="panel"
       padding="none"
-      class="relative overflow-hidden px-5 py-8 shadow-[0_30px_80px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:px-8 sm:py-12 md:px-14"
+      class="relative px-5 py-8 sm:px-8 sm:py-12 md:px-14"
     >
       <TextEyebrow class="sm:text-sm sm:tracking-[0.35em]">
         {{ t("login.eyebrow") }}

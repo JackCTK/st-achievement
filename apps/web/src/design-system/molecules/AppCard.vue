@@ -31,8 +31,14 @@ const paddingClass: Record<string, string> = {
 </script>
 
 <template>
-  <div v-if="variant !== 'dashed' && variant !== 'ink'" class="ctk-panel-wrap" :class="$props.class">
-    <component :is="as" :class="[variantClass[variant], paddingClass[padding]]">
+  <div
+    v-if="variant !== 'dashed' && variant !== 'ink'"
+    class="ctk-panel-wrap"
+  >
+    <component
+      :is="as"
+      :class="[variantClass[variant], paddingClass[padding], $props.class]"
+    >
       <slot />
     </component>
   </div>

@@ -233,11 +233,14 @@ html.theme-dark {
     background: var(--color-bg-soft);
     gap: 2px;
   }
-  .ctk-segtabs button {
-    all: unset;
+  .ctk-segtabs .ctk-segbtn {
     box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    background: transparent;
     padding: 7px 16px;
     border-radius: 999px;
+    font-family: var(--font-body);
     font-weight: 700;
     font-size: 0.78rem;
     text-transform: uppercase;
@@ -245,10 +248,10 @@ html.theme-dark {
     color: var(--color-ink-soft);
     cursor: pointer;
   }
-  .ctk-segtabs button:hover {
+  .ctk-segtabs .ctk-segbtn:hover {
     color: var(--color-ink);
   }
-  .ctk-segtabs button.is-active {
+  .ctk-segtabs .ctk-segbtn.is-active {
     background: var(--color-panel-ink);
     color: var(--color-bg-soft);
   }

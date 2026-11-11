@@ -50,6 +50,7 @@ function pick(opt: Option) {
       v-for="(opt, idx) in options"
       :key="idx"
       type="button"
+      class="ctk-segbtn"
       :class="valueOf(opt) === modelValue ? 'is-active' : ''"
       :disabled="disabled"
       @click="pick(opt)"

@@ -26,10 +26,8 @@ const props = withDefaults(
 defineOptions({ inheritAttrs: false });
 const attrs = useAttrs();
 
-const tag = computed(() => {
-  if (props.as === "router-link" || props.to) return RouterLink;
-  return "button";
-});
+/** Never use :is="'button'" — Vue resolves that to this global Button component (infinite recurse / Aw Snap). */
+const isLink = computed(() => Boolean(props.as === "router-link" || props.to));
 
 const classes = computed(() => [
   "ctk-btn",
@@ -47,16 +45,27 @@ const classes = computed(() => [
 </script>
 
 <template>
-  <component
-    :is="tag"
-    v-bind="{ ...attrs, ...(to ? { to } : {}), ...(tag === 'button' ? { type } : {}) }"
+  <RouterLink
+    v-if="isLink"
+    v-bind="{ ...attrs, to: to as string | object }"
     :class="[classes, attrs.class]"
-    :disabled="tag === 'button' ? disabled || loading : undefined"
+  >
+    <i v-if="loading" class="pi pi-spin pi-spinner" aria-hidden="true" />
+    <i v-else-if="icon" :class="icon" aria-hidden="true" />
+    <span v-if="label">{{ label }}</span>
+    <slot />
+  </RouterLink>
+  <button
+    v-else
+    v-bind="attrs"
+    :type="type"
+    :class="[classes, attrs.class]"
+    :disabled="disabled || loading"
     :aria-busy="loading || undefined"
   >
     <i v-if="loading" class="pi pi-spin pi-spinner" aria-hidden="true" />
     <i v-else-if="icon" :class="icon" aria-hidden="true" />
     <span v-if="label">{{ label }}</span>
     <slot />
-  </component>
+  </button>
 </template>
