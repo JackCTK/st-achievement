@@ -1,7 +1,6 @@
 package cc.ctkplayground.steamtracker.ui.ebooks
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,24 +10,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -47,10 +51,8 @@ fun EbookLibraryScreen(
     onOpen: (Int) -> Unit,
     onFilter: (FolderFilter) -> Unit,
     onRefresh: () -> Unit,
-    onToggleRead: (Ebook) -> Unit,
     bottomBar: @Composable () -> Unit = {},
 ) {
-    // Re-fetch whenever this screen is shown (including after leaving the reader).
     LaunchedEffect(Unit) {
         onRefresh()
     }
@@ -97,41 +99,14 @@ fun EbookLibraryScreen(
                     if (state.refreshing) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
-                    Row(
-                        Modifier
+
+                    FolderFilterDropdown(
+                        state = state,
+                        onFilter = onFilter,
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChip(
-                            selected = state.filter is FolderFilter.All,
-                            onClick = { onFilter(FolderFilter.All) },
-                            label = {
-                                Text(stringResource(R.string.ebooks_filter_all, state.totalCount))
-                            },
-                        )
-                        FilterChip(
-                            selected = state.filter is FolderFilter.Unfiled,
-                            onClick = { onFilter(FolderFilter.Unfiled) },
-                            label = {
-                                Text(
-                                    stringResource(
-                                        R.string.ebooks_filter_unfiled,
-                                        state.unfiledCount,
-                                    ),
-                                )
-                            },
-                        )
-                        state.folders.forEach { folder ->
-                            FilterChip(
-                                selected = state.filter is FolderFilter.Folder &&
-                                    (state.filter as FolderFilter.Folder).id == folder.id,
-                                onClick = { onFilter(FolderFilter.Folder(folder.id)) },
-                                label = { Text("${folder.name} (${folder.ebookCount})") },
-                            )
-                        }
-                    }
+                    )
 
                     if (state.error != null) {
                         ErrorText(state.error)
@@ -145,7 +120,6 @@ fun EbookLibraryScreen(
                             EbookRow(
                                 ebook = ebook,
                                 onClick = { onOpen(ebook.id) },
-                                onToggleRead = { onToggleRead(ebook) },
                             )
                         }
                         if (state.ebooks.isEmpty()) {
@@ -160,11 +134,71 @@ fun EbookLibraryScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FolderFilterDropdown(
+    state: EbookLibraryUiState,
+    onFilter: (FolderFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = buildList {
+        add(FolderFilter.All to stringResource(R.string.ebooks_filter_all, state.totalCount))
+        add(
+            FolderFilter.Unfiled to stringResource(
+                R.string.ebooks_filter_unfiled,
+                state.unfiledCount,
+            ),
+        )
+        state.folders.forEach { folder ->
+            add(FolderFilter.Folder(folder.id) to "${folder.name} (${folder.ebookCount})")
+        }
+    }
+    val selectedLabel = options.firstOrNull { (filter, _) ->
+        when (val current = state.filter) {
+            FolderFilter.All -> filter is FolderFilter.All
+            FolderFilter.Unfiled -> filter is FolderFilter.Unfiled
+            is FolderFilter.Folder -> filter is FolderFilter.Folder && filter.id == current.id
+        }
+    }?.second ?: options.firstOrNull()?.second.orEmpty()
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier,
+    ) {
+        OutlinedTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(stringResource(R.string.ebooks_filter_label)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            options.forEach { (filter, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        expanded = false
+                        onFilter(filter)
+                    },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun EbookRow(
     ebook: Ebook,
     onClick: () -> Unit,
-    onToggleRead: () -> Unit,
 ) {
     Row(
         Modifier
@@ -184,24 +218,10 @@ private fun EbookRow(
             tint = MaterialTheme.colorScheme.primary,
         )
         Column(Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    ebook.title.ifBlank { ebook.originalFilename },
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (ebook.isRead) {
-                    Text(
-                        "READ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
+            Text(
+                ebook.title.ifBlank { ebook.originalFilename },
+                fontWeight = FontWeight.Medium,
+            )
             Text(
                 buildString {
                     append(if (ebook.isAlbum) "Album" else "PDF")
@@ -218,21 +238,6 @@ private fun EbookRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp),
-            )
-        }
-        IconButton(onClick = onToggleRead) {
-            Icon(
-                imageVector = if (ebook.isRead) {
-                    Icons.Default.CheckCircle
-                } else {
-                    Icons.Default.RadioButtonUnchecked
-                },
-                contentDescription = if (ebook.isRead) "Mark unread" else "Mark read",
-                tint = if (ebook.isRead) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                },
             )
         }
     }

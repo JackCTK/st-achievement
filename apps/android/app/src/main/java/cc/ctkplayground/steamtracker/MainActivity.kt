@@ -176,8 +176,7 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
 
     fun navigateMainTab(tab: MainTab) {
         val user = authState.user
-        val needsSteam = tab == MainTab.Home || tab == MainTab.Games
-        if (needsSteam && user?.steamId.isNullOrBlank()) {
+        if (tab == MainTab.Games && user?.steamId.isNullOrBlank()) {
             navController.navigate(Routes.LinkSteam) {
                 launchSingleTop = true
             }
@@ -316,7 +315,6 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
                 onOpen = { id -> navController.navigate(Routes.ebookReader(id)) },
                 onFilter = libraryViewModel::setFilter,
                 onRefresh = libraryViewModel::refresh,
-                onToggleRead = libraryViewModel::toggleRead,
                 bottomBar = { MainBottomBar() },
             )
         }

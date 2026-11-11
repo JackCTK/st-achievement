@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import cc.ctkplayground.steamtracker.data.ApiException
-import cc.ctkplayground.steamtracker.data.Ebook
 import cc.ctkplayground.steamtracker.data.EbookFolder
 import cc.ctkplayground.steamtracker.data.TrackerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,26 +101,6 @@ class EbookLibraryViewModel(
             )
         }
         refresh()
-    }
-
-    fun toggleRead(ebook: Ebook) {
-        viewModelScope.launch {
-            try {
-                val updated = repository.markEbookRead(ebook.id, !ebook.isRead)
-                _state.update { state ->
-                    state.copy(
-                        error = null,
-                        ebooks = state.ebooks.map { if (it.id == updated.id) updated else it },
-                    )
-                }
-            } catch (e: ApiException) {
-                _state.update { it.copy(error = e.message) }
-            } catch (e: Exception) {
-                _state.update {
-                    it.copy(error = e.message ?: "Failed to update read status")
-                }
-            }
-        }
     }
 
     companion object {

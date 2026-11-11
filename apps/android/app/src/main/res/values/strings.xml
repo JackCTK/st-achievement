@@ -51,6 +51,7 @@
     <string name="ebooks_title">Ebooks</string>
     <string name="ebooks_empty">No ebooks here. Upload from the web app, then refresh.</string>
     <string name="ebooks_retry">Tap to retry</string>
+    <string name="ebooks_filter_label">Folder</string>
     <string name="ebooks_filter_all">All (%1$d)</string>
     <string name="ebooks_filter_unfiled">Unfiled (%1$d)</string>
 </resources>

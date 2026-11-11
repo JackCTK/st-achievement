@@ -51,6 +51,7 @@
     <string name="ebooks_title">อีบุ๊ก</string>
     <string name="ebooks_empty">ยังไม่มีอีบุ๊ก อัปโหลดจากเว็บแล้วรีเฟรช</string>
     <string name="ebooks_retry">แตะเพื่อลองใหม่</string>
+    <string name="ebooks_filter_label">โฟลเดอร์</string>
     <string name="ebooks_filter_all">ทั้งหมด (%1$d)</string>
     <string name="ebooks_filter_unfiled">ยังไม่จัดโฟลเดอร์ (%1$d)</string>
 </resources>

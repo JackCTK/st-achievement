@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
@@ -44,13 +43,12 @@ import cc.ctkplayground.steamtracker.ui.theme.CtkTheme
 import cc.ctkplayground.steamtracker.ui.theme.CtkTypography
 
 enum class MainTab(val route: String) {
-    Ebooks(Routes.Ebooks),
     Games(Routes.Games),
-    Home(Routes.Home),
+    Ebooks(Routes.Ebooks),
     Settings(Routes.Settings),
 }
 
-/** Comic-ink bottom bar with a large raised Home button in the center. */
+/** Comic-ink bottom bar: Games | Ebook (large center) | Settings. */
 @Composable
 fun CtkBottomBar(
     currentRoute: String?,
@@ -59,7 +57,6 @@ fun CtkBottomBar(
 ) {
     val colors = CtkTheme.colors
     val selected = when (currentRoute) {
-        Routes.Home -> MainTab.Home
         Routes.Ebooks -> MainTab.Ebooks
         Routes.Games -> MainTab.Games
         Routes.Settings -> MainTab.Settings
@@ -73,7 +70,6 @@ fun CtkBottomBar(
             .navigationBarsPadding()
             .padding(top = 28.dp),
     ) {
-        // Halftone offset under the bar
         HalftoneRect(
             color = colors.dot,
             modifier = Modifier
@@ -102,13 +98,6 @@ fun CtkBottomBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SideTab(
-                    label = stringResource(R.string.nav_ebooks),
-                    icon = Icons.AutoMirrored.Filled.MenuBook,
-                    selected = selected == MainTab.Ebooks,
-                    onClick = { onSelect(MainTab.Ebooks) },
-                    modifier = Modifier.weight(1f),
-                )
-                SideTab(
                     label = stringResource(R.string.nav_games),
                     icon = Icons.Default.SportsEsports,
                     selected = selected == MainTab.Games,
@@ -126,9 +115,11 @@ fun CtkBottomBar(
             }
         }
 
-        HomeTabButton(
-            selected = selected == MainTab.Home,
-            onClick = { onSelect(MainTab.Home) },
+        CenterTabButton(
+            label = stringResource(R.string.nav_ebooks),
+            icon = Icons.AutoMirrored.Filled.MenuBook,
+            selected = selected == MainTab.Ebooks,
+            onClick = { onSelect(MainTab.Ebooks) },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .offset(y = (-22).dp),
@@ -169,13 +160,14 @@ private fun SideTab(
 }
 
 @Composable
-private fun HomeTabButton(
+private fun CenterTabButton(
+    label: String,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = CtkTheme.colors
-    val label = stringResource(R.string.nav_home)
 
     Column(
         modifier = modifier,
@@ -199,7 +191,7 @@ private fun HomeTabButton(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Default.Home,
+                    imageVector = icon,
                     contentDescription = label,
                     tint = if (selected) colors.bgSoft else colors.ink,
                     modifier = Modifier.size(32.dp),
