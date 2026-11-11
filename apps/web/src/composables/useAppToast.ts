@@ -1,4 +1,4 @@
-import { useToast } from "primevue/usetoast";
+import { useToast } from "../design-system/toast";
 
 export function useAppToast() {
   const toast = useToast();

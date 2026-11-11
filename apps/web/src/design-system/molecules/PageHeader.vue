@@ -38,9 +38,7 @@ const titleSizeClass: Record<string, string> = {
           class="tracking-tight"
           :class="[
             eyebrow ? (tone === 'light' ? 'mt-1' : 'mt-2 sm:mt-3') : '',
-            tone === 'light'
-              ? 'font-[family-name:var(--font-ebook)] font-semibold text-[color:var(--color-paper-ink)]'
-              : 'font-[family-name:var(--font-display)] text-[color:var(--color-foam)]',
+            'font-[family-name:var(--font-display)] text-[color:var(--color-ink)] [-webkit-text-stroke:1px_var(--color-panel-ink)]',
             titleSizeClass[size],
           ]"
         >

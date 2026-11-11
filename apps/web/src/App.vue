@@ -12,15 +12,13 @@ watch(
     const root = document.documentElement;
     if (theme === "ebook") {
       root.dataset.theme = "ebook";
-      root.classList.remove("p-dark");
-      root.style.setProperty("--p-font-family", "var(--font-ebook)");
+      root.classList.remove("theme-dark");
       document.title =
         name === "discount" ? t("titles.billSplit") : t("titles.ebookReader");
       return;
     }
     delete root.dataset.theme;
-    root.classList.add("p-dark");
-    root.style.setProperty("--p-font-family", "var(--font-body)");
+    root.classList.add("theme-dark");
     document.title =
       name === "home"
         ? t("titles.apps")

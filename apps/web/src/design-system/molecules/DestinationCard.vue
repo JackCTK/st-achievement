@@ -8,95 +8,77 @@ withDefaults(
     title: string;
     body: string;
     cta: string;
-    tone?: "dark" | "light" | "ember";
-    /** Light-tone background: cream (default) or white panel */
+    tone?: "dark" | "light" | "ember" | "games" | "ebooks" | "watchlist" | "supplies" | "pdf" | "bill";
     surface?: "cream" | "panel";
     span?: boolean;
     glow?: "signal" | "ember" | "mint" | "none";
+    tilt?: "a" | "b" | "none";
   }>(),
   {
-    tone: "dark",
+    tone: "games",
     surface: "cream",
     span: false,
     glow: "none",
+    tilt: "none",
   },
 );
 
-const glowClass: Record<string, string> = {
-  none: "",
-  signal: "bg-[radial-gradient(circle,rgba(125,255,154,0.18),transparent_70%)]",
-  ember: "bg-[radial-gradient(circle,rgba(255,180,0,0.16),transparent_70%)]",
-  mint: "bg-[radial-gradient(circle,rgba(120,220,180,0.14),transparent_70%)]",
+const accent: Record<string, { soft: string; solid: string }> = {
+  dark: { soft: "var(--color-games-soft)", solid: "var(--color-games)" },
+  light: { soft: "var(--color-ebooks-soft)", solid: "var(--color-ebooks)" },
+  ember: { soft: "var(--color-supplies-soft)", solid: "var(--color-supplies)" },
+  games: { soft: "var(--color-games-soft)", solid: "var(--color-games)" },
+  ebooks: { soft: "var(--color-ebooks-soft)", solid: "var(--color-ebooks)" },
+  watchlist: { soft: "var(--color-watchlist-soft)", solid: "var(--color-watchlist)" },
+  supplies: { soft: "var(--color-supplies-soft)", solid: "var(--color-supplies)" },
+  pdf: { soft: "var(--color-pdf-soft)", solid: "var(--color-pdf)" },
+  bill: { soft: "var(--color-bill-soft)", solid: "var(--color-bill)" },
 };
 </script>
 
 <template>
-  <RouterLink
-    :to="to"
-    class="group relative overflow-hidden rounded-2xl p-5 transition sm:p-7"
+  <div
+    class="group relative"
     :class="[
       span ? 'sm:col-span-2' : '',
-      tone === 'light'
-        ? [
-            'border border-[color:var(--color-paper-edge-strong)] text-[color:var(--color-paper-ink)] hover:border-[color:var(--color-paper-hover)]',
-            surface === 'panel'
-              ? 'bg-[color:var(--color-paper-panel)] shadow-[0_20px_50px_rgba(0,0,0,0.12)]'
-              : 'bg-[color:var(--color-paper-cream)] shadow-[0_20px_50px_rgba(0,0,0,0.18)]',
-          ]
-        : tone === 'ember'
-          ? 'border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85 shadow-[0_20px_50px_rgba(0,0,0,0.28)] hover:border-[color:var(--color-ember)]/40'
-          : 'border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85 shadow-[0_20px_50px_rgba(0,0,0,0.28)] hover:border-[color:var(--color-signal)]/50',
+      tilt === 'a' ? 'rotate-[-1.1deg]' : tilt === 'b' ? 'rotate-[0.8deg]' : '',
     ]"
   >
     <div
-      v-if="glow !== 'none'"
-      class="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full"
-      :class="glowClass[glow]"
+      class="pointer-events-none absolute inset-0 translate-x-[10px] translate-y-[10px] rounded-[6px] transition group-hover:translate-x-[15px] group-hover:translate-y-[15px]"
+      style="
+        background-image: radial-gradient(var(--color-dot) 1.6px, transparent 1.8px);
+        background-size: 8px 8px;
+      "
     />
-    <p
-      class="text-xs font-medium uppercase tracking-[0.22em]"
-      :class="
-        tone === 'light'
-          ? 'text-[color:var(--color-paper-subtle)]'
-          : tone === 'ember'
-            ? 'text-[color:var(--color-ember)]'
-            : 'text-[color:var(--color-signal)]'
-      "
+    <RouterLink
+      :to="to"
+      class="relative z-[1] flex flex-col gap-3 rounded-[6px] border-[3.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-5 transition group-hover:-translate-x-[5px] group-hover:-translate-y-[7px] sm:p-7"
     >
-      {{ eyebrow }}
-    </p>
-    <h2
-      class="mt-3 text-2xl tracking-tight sm:text-3xl"
-      :class="
-        tone === 'light'
-          ? 'font-[family-name:var(--font-ebook)]'
-          : 'font-[family-name:var(--font-display)] text-[color:var(--color-foam)]'
-      "
-    >
-      {{ title }}
-    </h2>
-    <p
-      class="mt-3 text-sm leading-relaxed"
-      :class="
-        tone === 'light'
-          ? 'text-[color:var(--color-paper-muted)]'
-          : 'text-[color:var(--color-mist)]'
-      "
-    >
-      {{ body }}
-    </p>
-    <span
-      class="mt-6 inline-flex items-center gap-2 text-sm font-medium"
-      :class="
-        tone === 'light'
-          ? 'text-[color:var(--color-paper-ink)]'
-          : tone === 'ember'
-            ? 'text-[color:var(--color-ember)]'
-            : 'text-[color:var(--color-signal)]'
-      "
-    >
-      {{ cta }}
-      <span class="transition group-hover:translate-x-0.5">→</span>
-    </span>
-  </RouterLink>
+      <div
+        class="flex h-[130px] items-center justify-center overflow-hidden rounded border-[2.5px] border-[color:var(--color-panel-ink)]"
+        :style="{ background: accent[tone]?.soft }"
+      >
+        <slot name="mascot" />
+      </div>
+      <p
+        class="text-xs font-bold uppercase tracking-[0.22em]"
+        :style="{ color: accent[tone]?.solid }"
+      >
+        {{ eyebrow }}
+      </p>
+      <h2 class="m-0 font-[family-name:var(--font-display)] text-[1.3rem] text-[color:var(--color-ink)]">
+        {{ title }}
+      </h2>
+      <p class="m-0 text-[0.84rem] leading-relaxed text-[color:var(--color-ink-soft)]">
+        {{ body }}
+      </p>
+      <span
+        class="mt-1 inline-flex items-center gap-1.5 self-start rounded-full border-[2.5px] border-[color:var(--color-panel-ink)] px-3 py-1.5 text-[0.74rem] font-bold uppercase tracking-[0.04em] text-white"
+        :style="{ background: accent[tone]?.solid }"
+      >
+        {{ cta }}
+      </span>
+    </RouterLink>
+  </div>
 </template>

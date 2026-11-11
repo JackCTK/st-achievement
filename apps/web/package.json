@@ -12,11 +12,9 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@primeuix/themes": "^2.0.3",
     "pdfjs-dist": "6.4.299",
     "pinia": "^4.0.2",
     "primeicons": "^7.0.0",
-    "primevue": "^4.5.4",
     "vue": "^3.5.40",
     "vue-i18n": "11",
     "vue-router": "4"

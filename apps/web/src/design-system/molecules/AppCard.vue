@@ -14,15 +14,12 @@ withDefaults(
 );
 
 const variantClass: Record<string, string> = {
-  panel:
-    "rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80",
-  raised:
-    "rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/85",
-  light:
-    "rounded-2xl border border-[color:var(--color-paper-line)] bg-[color:var(--color-paper-panel)] shadow-sm text-[color:var(--color-paper-ink)]",
-  ink: "rounded-2xl border border-[color:var(--color-paper-ink)] bg-[color:var(--color-paper-ink)] text-white",
+  panel: "ctk-panel",
+  raised: "ctk-panel",
+  light: "ctk-panel",
+  ink: "rounded-[6px] border-[3px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-panel-ink)] text-[color:var(--color-bg-soft)]",
   dashed:
-    "rounded-2xl border border-dashed border-[color:var(--color-line)] text-center text-sm text-[color:var(--color-mist)]",
+    "rounded-[6px] border-[2.5px] border-dashed border-[color:var(--color-panel-ink)] text-center text-sm text-[color:var(--color-ink-soft)]",
 };
 
 const paddingClass: Record<string, string> = {
@@ -34,7 +31,13 @@ const paddingClass: Record<string, string> = {
 </script>
 
 <template>
+  <div v-if="variant !== 'dashed' && variant !== 'ink'" class="ctk-panel-wrap" :class="$props.class">
+    <component :is="as" :class="[variantClass[variant], paddingClass[padding]]">
+      <slot />
+    </component>
+  </div>
   <component
+    v-else
     :is="as"
     :class="[variantClass[variant], paddingClass[padding], $props.class]"
   >

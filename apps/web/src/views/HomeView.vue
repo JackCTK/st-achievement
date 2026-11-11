@@ -31,14 +31,15 @@ onMounted(async () => {
       size="hero"
     />
 
-    <div class="mt-8 grid gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-5">
+    <div class="mt-8 grid gap-6 sm:mt-10 sm:grid-cols-2 sm:gap-7">
       <DestinationCard
         :to="{ name: 'games' }"
         :eyebrow="t('home.gamesEyebrow')"
         :title="t('home.gamesTitle')"
         :body="t('home.gamesBody')"
         :cta="t('home.gamesCta')"
-        glow="signal"
+        tone="games"
+        tilt="a"
       />
       <DestinationCard
         :to="{ name: 'ebooks' }"
@@ -46,7 +47,8 @@ onMounted(async () => {
         :title="t('home.ebooksTitle')"
         :body="t('home.ebooksBody')"
         :cta="t('home.ebooksCta')"
-        tone="light"
+        tone="ebooks"
+        tilt="b"
       />
       <DestinationCard
         :to="{ name: 'watchlist' }"
@@ -54,8 +56,8 @@ onMounted(async () => {
         :title="t('home.watchTitle')"
         :body="t('home.watchBody')"
         :cta="t('home.watchCta')"
-        tone="ember"
-        glow="ember"
+        tone="watchlist"
+        tilt="b"
       />
       <DestinationCard
         :to="{ name: 'supplies' }"
@@ -63,7 +65,8 @@ onMounted(async () => {
         :title="t('home.suppliesTitle')"
         :body="t('home.suppliesBody')"
         :cta="t('home.suppliesCta')"
-        glow="mint"
+        tone="supplies"
+        tilt="a"
       />
       <DestinationCard
         :to="{ name: 'pdf-split' }"
@@ -71,6 +74,8 @@ onMounted(async () => {
         :title="t('home.pdfTitle')"
         :body="t('home.pdfBody')"
         :cta="t('home.pdfCta')"
+        tone="pdf"
+        tilt="a"
       />
       <DestinationCard
         :to="{ name: 'discount' }"
@@ -78,9 +83,9 @@ onMounted(async () => {
         :title="t('home.billTitle')"
         :body="t('home.billBody')"
         :cta="t('home.billCta')"
-        tone="light"
-        surface="panel"
+        tone="bill"
         span
+        tilt="b"
       />
     </div>
   </AppShell>

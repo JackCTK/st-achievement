@@ -1,20 +1,15 @@
-# Design system (Atomic Design)
+# CTK Apps design system
 
-Import from the barrel:
+Comic-panel / manga UI for the CTK Apps hub. **PrimeVue has been removed** — controls live under `controls/` and are registered globally with the old Prime names (`Button`, `InputText`, `Dialog`, …).
+
+| Layer | Path |
+|-------|------|
+| Foundations | `style.css` tokens + `.ctk-*` utilities |
+| Atoms / molecules / organisms / templates | as before |
+| Controls | `controls/` — Button, Input*, Select*, Dialog, Menu, Toast, … |
+
+Icons still use `primeicons` (`pi pi-*`) only.
 
 ```ts
-import { AppShell, PageHeader, AppCard, EmptyState } from "../design-system";
+import { AppShell, PageHeader, AppCard } from "../design-system";
 ```
-
-| Layer | Path | Role |
-|-------|------|------|
-| Foundations | `foundations/`, `style.css` `@theme` | Tokens (dark + `--color-paper-*`) |
-| Atoms | `atoms/` | `TextEyebrow` |
-| Molecules | `molecules/` | `PageHeader`, `AppCard`, `EmptyState`, `SectionTitle`, `DestinationCard` |
-| Organisms | `organisms/` | `AppNav`, `RemoveGameModal` |
-| Templates | `templates/` | `AppShell`, `AuthShell` |
-| Pages | `views/` | Router screens — compose templates + data |
-
-PrimeVue remains the source of interactive controls (Button, InputText, Dialog, …). Prefer semantic wrappers over reimplementing them.
-
-Legacy shims live in `src/components/` and re-export organisms — prefer `design-system` imports.

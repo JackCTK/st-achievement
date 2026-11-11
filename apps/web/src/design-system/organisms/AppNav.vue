@@ -3,16 +3,14 @@ import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import type Menu from "primevue/menu";
 import { resolveApiAssetUrl } from "../../api/base";
 import { useAuth } from "../../composables/useAuth";
 import { useUploadsStore } from "../../stores/uploads";
-
 const router = useRouter();
 const route = useRoute();
 const { t } = useI18n();
 const { user, logout } = useAuth();
-const menu = ref<InstanceType<typeof Menu> | null>(null);
+const menu = ref<{ toggle: (e: Event) => void } | null>(null);
 const light = computed(() => route.meta.theme === "ebook");
 const uploads = useUploadsStore();
 const { busyCount, activeJob } = storeToRefs(uploads);
