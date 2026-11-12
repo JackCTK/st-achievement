@@ -46,6 +46,10 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 </script>
 
 <template>
+  <!--
+    Keep local dialog for rich header/footer slots.
+    ctk-modal only supports a string heading today.
+  -->
   <Teleport to="body">
     <div
       v-if="visible"

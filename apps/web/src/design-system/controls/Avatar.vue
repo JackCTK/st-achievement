@@ -1,5 +1,7 @@
 <script setup lang="ts">
-withDefaults(
+import { computed } from "vue";
+
+const props = withDefaults(
   defineProps<{
     image?: string;
     label?: string;
@@ -12,22 +14,13 @@ withDefaults(
   },
 );
 
-const sizeClass: Record<string, string> = {
-  normal: "h-9 w-9 text-sm",
-  large: "h-12 w-12 text-base",
-  xlarge: "h-16 w-16 text-xl",
-};
+const ctkSize = computed<"sm" | "md" | "lg">(() => {
+  if (props.size === "large" || props.size === "xlarge" || props.size === "lg") return "lg";
+  if (props.size === "sm" || props.size === "small") return "sm";
+  return "md";
+});
 </script>
 
 <template>
-  <span
-    class="inline-flex shrink-0 items-center justify-center overflow-hidden border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-games-soft)] font-bold text-[color:var(--color-ink)]"
-    :class="[
-      shape === 'circle' ? 'rounded-full' : 'rounded-md',
-      sizeClass[size] || sizeClass.normal,
-    ]"
-  >
-    <img v-if="image" :src="image" alt="" class="h-full w-full object-cover" />
-    <span v-else>{{ label }}</span>
-  </span>
+  <ctk-avatar :src="image || ''" :initials="label || ''" :size="ctkSize" :alt="label || ''" />
 </template>

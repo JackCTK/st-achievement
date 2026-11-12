@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from "vue";
+
 type Option = Record<string, unknown> | string | number;
 
 const props = withDefaults(
@@ -32,30 +34,32 @@ function valueOf(opt: Option): unknown {
   return opt[props.optionValue];
 }
 
-function pick(opt: Option) {
-  if (props.disabled) return;
-  const value = valueOf(opt);
-  if (!props.allowEmpty && value === props.modelValue) return;
-  if (props.allowEmpty && value === props.modelValue) {
+const tabs = computed(() =>
+  props.options.map((opt) => ({
+    value: String(valueOf(opt) ?? ""),
+    label: labelOf(opt),
+    disabled: props.disabled,
+  })),
+);
+
+const stringValue = computed(() => {
+  if (props.modelValue == null || props.modelValue === "") return "";
+  return String(props.modelValue);
+});
+
+function onChange(e: Event) {
+  const raw = (e as CustomEvent<{ value: string }>).detail?.value ?? "";
+  const hit = props.options.find((opt) => String(valueOf(opt) ?? "") === raw);
+  const next = hit === undefined ? raw : valueOf(hit);
+  if (!props.allowEmpty && next === props.modelValue) return;
+  if (props.allowEmpty && next === props.modelValue) {
     emit("update:modelValue", null);
     return;
   }
-  emit("update:modelValue", value);
+  emit("update:modelValue", next);
 }
 </script>
 
 <template>
-  <div class="ctk-segtabs" role="group">
-    <button
-      v-for="(opt, idx) in options"
-      :key="idx"
-      type="button"
-      class="ctk-segbtn"
-      :class="valueOf(opt) === modelValue ? 'is-active' : ''"
-      :disabled="disabled"
-      @click="pick(opt)"
-    >
-      {{ labelOf(opt) }}
-    </button>
-  </div>
+  <ctk-tabs :tabs.prop="tabs" :value="stringValue" @ctk-change="onChange" />
 </template>

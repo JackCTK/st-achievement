@@ -40,6 +40,8 @@ export function applyTheme(preference: AppTheme) {
   const root = document.documentElement;
   root.classList.toggle("theme-dark", resolved === "dark");
   root.dataset.theme = resolved;
+  // Keep @ctk-apps/ui tokens in sync (explicit override, ignore OS when set).
+  root.dataset.ctkTheme = resolved;
   storeTheme(preference);
   return resolved;
 }

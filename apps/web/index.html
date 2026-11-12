@@ -20,9 +20,11 @@
               window.matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.classList.toggle("theme-dark", dark);
           document.documentElement.dataset.theme = dark ? "dark" : "light";
+          document.documentElement.dataset.ctkTheme = dark ? "dark" : "light";
         } catch (e) {
           document.documentElement.classList.add("theme-dark");
           document.documentElement.dataset.theme = "dark";
+          document.documentElement.dataset.ctkTheme = "dark";
         }
       })();
     </script>

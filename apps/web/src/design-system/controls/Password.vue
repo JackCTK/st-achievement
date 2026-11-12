@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useAttrs } from "vue";
+import { useAttrs } from "vue";
 
 withDefaults(
   defineProps<{
@@ -12,6 +12,7 @@ withDefaults(
     required?: boolean;
     autocomplete?: string;
     minlength?: number | string;
+    placeholder?: string;
   }>(),
   {
     modelValue: "",
@@ -25,32 +26,23 @@ const emit = defineEmits<{
 
 defineOptions({ inheritAttrs: false });
 const attrs = useAttrs();
-const visible = ref(false);
+
+function onInput(e: Event) {
+  const detail = (e as CustomEvent<{ value: string }>).detail;
+  emit("update:modelValue", detail?.value ?? "");
+}
 </script>
 
 <template>
-  <div class="ctk-input-wrap relative w-full">
-    <input
-      :id="inputId"
-      class="ctk-field-input pr-11"
-      :class="attrs.class"
-      :type="visible ? 'text' : 'password'"
-      :value="modelValue"
-      :disabled="disabled"
-      :required="required"
-      :autocomplete="autocomplete"
-      :minlength="minlength"
-      v-bind="{ ...attrs, class: undefined }"
-      @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-    />
-    <button
-      v-if="toggleMask"
-      type="button"
-      class="absolute right-2 top-1/2 z-[2] -translate-y-1/2 rounded px-1 text-sm text-[color:var(--color-ink-soft)]"
-      :aria-label="visible ? 'Hide password' : 'Show password'"
-      @click="visible = !visible"
-    >
-      <i :class="visible ? 'pi pi-eye-slash' : 'pi pi-eye'" />
-    </button>
-  </div>
+  <ctk-text-input
+    class="block w-full"
+    :class="attrs.class"
+    type="password"
+    :value="modelValue"
+    :placeholder="placeholder"
+    :disabled="disabled"
+    :id="inputId"
+    v-bind="{ ...attrs, class: undefined }"
+    @ctk-input="onInput"
+  />
 </template>

@@ -1,4 +1,6 @@
 import type { App } from "vue";
+import "@ctk-apps/ui";
+import "@ctk-apps/ui/tokens.css";
 import Avatar from "./controls/Avatar.vue";
 import Button from "./controls/Button.vue";
 import Checkbox from "./controls/Checkbox.vue";
@@ -15,7 +17,7 @@ import Textarea from "./controls/Textarea.vue";
 import Toast from "./controls/Toast.vue";
 import "primeicons/primeicons.css";
 
-/** Register CTK controls under the former PrimeVue global names. */
+/** Register CTK Vue bridges (PrimeVue-compatible names) + load @ctk-apps/ui. */
 export function setupDesignSystem(app: App) {
   app.component("Avatar", Avatar);
   app.component("Button", Button);

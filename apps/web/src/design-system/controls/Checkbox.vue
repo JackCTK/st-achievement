@@ -7,6 +7,7 @@ const props = defineProps<{
   inputId?: string;
   disabled?: boolean;
   value?: unknown;
+  label?: string;
 }>();
 
 const emit = defineEmits<{
@@ -20,7 +21,8 @@ const checked = computed(() => {
   return Array.isArray(props.modelValue) && props.modelValue.includes(props.value);
 });
 
-function onChange(next: boolean) {
+function onChange(e: Event) {
+  const next = Boolean((e as CustomEvent<{ checked: boolean }>).detail?.checked);
   if (props.binary || typeof props.modelValue === "boolean" || props.modelValue == null) {
     emit("update:modelValue", next);
     return;
@@ -37,20 +39,11 @@ function onChange(next: boolean) {
 </script>
 
 <template>
-  <label class="inline-flex cursor-pointer items-center gap-2">
-    <input
-      :id="inputId"
-      type="checkbox"
-      class="sr-only"
-      :checked="checked"
-      :disabled="disabled"
-      @change="onChange(($event.target as HTMLInputElement).checked)"
-    />
-    <span
-      class="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)]"
-      :class="checked ? 'bg-[color:var(--color-games)]' : ''"
-    >
-      <i v-if="checked" class="pi pi-check text-[10px] font-bold text-white" />
-    </span>
-  </label>
+  <ctk-checkbox
+    :id="inputId"
+    :label="label || ''"
+    :checked.prop="checked"
+    :disabled="disabled"
+    @ctk-change="onChange"
+  />
 </template>

@@ -1,28 +1,27 @@
 @import "tailwindcss";
 
-/* CTK Apps design system tokens */
+/* App tokens — prefer @ctk-apps/ui --ctk-* when present */
 @theme {
-  /* Latin: Bangers / Poppins; Thai falls through to Kanit (see DS typography) */
-  --font-display: "Bangers", "Kanit", sans-serif;
-  --font-body: "Poppins", "Kanit", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
-  --font-ebook: "Poppins", "Kanit", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: var(--ctk-font-display, "Bangers", "Kanit", sans-serif);
+  --font-body: var(--ctk-font-body, "Poppins", "Kanit", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif);
+  --font-ebook: var(--ctk-font-body, "Poppins", "Kanit", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif);
+  --font-mono: var(--ctk-font-mono, "JetBrains Mono", ui-monospace, monospace);
 
-  --color-bg: #f6f3ee;
-  --color-bg-soft: #ffffff;
-  --color-ink: #2b2740;
-  --color-ink-soft: #5c5675;
-  --color-panel-ink: #1a1725;
-  --color-dot: rgba(26, 23, 37, 0.55);
-  --color-panel-ink-tint: rgba(26, 23, 37, 0.1);
-  --color-panel-bg: #ffffff;
+  --color-bg: var(--ctk-bg, #f6f3ee);
+  --color-bg-soft: var(--ctk-bg-soft, #ffffff);
+  --color-ink: var(--ctk-ink, #2b2740);
+  --color-ink-soft: var(--ctk-ink-soft, #5c5675);
+  --color-panel-ink: var(--ctk-panel-ink, #1a1725);
+  --color-dot: var(--ctk-dot-color, rgba(26, 23, 37, 0.55));
+  --color-panel-ink-tint: var(--ctk-panel-ink-tint, rgba(26, 23, 37, 0.1));
+  --color-panel-bg: var(--ctk-bg-soft, #ffffff);
 
-  --color-games: #7c5cff;
-  --color-games-soft: #efe9ff;
+  --color-games: var(--ctk-accent, #7c5cff);
+  --color-games-soft: var(--ctk-accent-soft, #efe9ff);
   --color-ebooks: #1fab89;
   --color-ebooks-soft: #e3f7f0;
-  --color-watchlist: #ff5a7a;
-  --color-watchlist-soft: #ffe7ec;
+  --color-watchlist: var(--ctk-danger, #ff5a7a);
+  --color-watchlist-soft: var(--ctk-danger-soft, #ffe7ec);
   --color-supplies: #ff9f45;
   --color-supplies-soft: #fff1e2;
   --color-pdf: #3d8bff;

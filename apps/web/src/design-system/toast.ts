@@ -1,4 +1,4 @@
-import { reactive } from "vue";
+import { showToast, type CtkToastVariant } from "@ctk-apps/ui";
 
 export type ToastMessage = {
   id: number;
@@ -8,17 +8,19 @@ export type ToastMessage = {
   life: number;
 };
 
-let seq = 0;
-export const toastState = reactive<{ messages: ToastMessage[] }>({
-  messages: [],
-});
+function toVariant(severity: ToastMessage["severity"]): CtkToastVariant {
+  if (severity === "error") return "danger";
+  if (severity === "warn") return "warning";
+  if (severity === "success") return "success";
+  return "info";
+}
 
 export function addToast(input: Omit<ToastMessage, "id">) {
-  const id = ++seq;
-  toastState.messages.push({ ...input, id });
-  window.setTimeout(() => {
-    toastState.messages = toastState.messages.filter((m) => m.id !== id);
-  }, input.life);
+  const message = [input.summary, input.detail].filter(Boolean).join(" — ");
+  showToast(message || " ", {
+    variant: toVariant(input.severity),
+    duration: input.life,
+  });
 }
 
 export function useToast() {
