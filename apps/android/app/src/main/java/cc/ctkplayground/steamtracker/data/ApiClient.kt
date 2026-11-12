@@ -22,6 +22,8 @@ class ApiClient(
         ignoreUnknownKeys = true
         isLenient = true
         coerceInputValues = true
+        encodeDefaults = false
+        explicitNulls = false
     }
 
     @Volatile

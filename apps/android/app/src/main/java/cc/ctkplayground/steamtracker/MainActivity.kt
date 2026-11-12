@@ -3,9 +3,9 @@ package cc.ctkplayground.steamtracker
 import android.app.Application
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -49,7 +49,7 @@ import cc.ctkplayground.steamtracker.ui.theme.SteamTrackerTheme
 import coil.ImageLoader
 import java.util.concurrent.atomic.AtomicBoolean
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val keepSplash = AtomicBoolean(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {

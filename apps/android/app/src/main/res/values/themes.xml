@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SteamTracker" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.SteamTracker" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:colorPrimary">@color/splash_background</item>
         <item name="android:statusBarColor">@color/splash_background</item>
         <item name="android:navigationBarColor">@color/splash_background</item>
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 
     <!-- Shown while the process starts; then switches to Theme.SteamTracker. -->

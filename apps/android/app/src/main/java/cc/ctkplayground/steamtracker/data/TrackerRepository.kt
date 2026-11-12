@@ -51,17 +51,21 @@ class TrackerRepository(
     }
 
     suspend fun updateLocale(locale: String): UserConfig {
+        // Persist + sync only. Caller applies locale after UI feedback (avoids losing toasts).
+        // Never touch theme here — that was resetting the theme toggle to Auto.
         val config = client.call { updateConfig(UpdateConfigBody(locale = locale)).config }
-        localeStore.setLocale(config.locale)
-        themeStore.setTheme(config.theme)
+        localeStore.persistLocale(config.locale)
         return config
     }
 
+    fun applyLocale(locale: String) {
+        localeStore.applyAppLocale(locale)
+    }
+
     suspend fun updateTheme(theme: String): UserConfig {
-        // Apply locally first so Material theme + Settings toggle stay aligned.
+        // Apply theme locally first. Do not re-apply locale (avoids Activity recreate).
         themeStore.setTheme(theme)
         val config = client.call { updateConfig(UpdateConfigBody(theme = theme)).config }
-        localeStore.setLocale(config.locale)
         themeStore.setTheme(config.theme)
         return config
     }
@@ -73,7 +77,8 @@ class TrackerRepository(
     fun themeFlow() = themeStore.themeFlow
 
     private suspend fun syncPrefsFromUser(user: AuthUser) {
-        localeStore.setLocale(user.config.locale)
+        localeStore.persistLocale(user.config.locale)
+        localeStore.applyAppLocale(user.config.locale)
         themeStore.setTheme(user.config.theme)
     }
 

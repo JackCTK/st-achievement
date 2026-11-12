@@ -1,8 +1,14 @@
 package cc.ctkplayground.steamtracker.ui.settings
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import android.widget.Toast
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import cc.ctkplayground.steamtracker.R
+import cc.ctkplayground.steamtracker.SteamTrackerApp
 import cc.ctkplayground.steamtracker.data.TrackerRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +27,9 @@ data class SettingsUiState(
 )
 
 class SettingsViewModel(
+    application: Application,
     private val repository: TrackerRepository,
-) : ViewModel() {
+) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
@@ -44,10 +51,13 @@ class SettingsViewModel(
                     it.copy(
                         saving = false,
                         locale = config.locale,
-                        theme = config.theme,
+                        // Keep local theme selection — locale API must not reset theme toggle.
                         saved = true,
                     )
                 }
+                toastSaved()
+                // Apply after toast so Activity recreate does not swallow feedback.
+                repository.applyLocale(config.locale)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 val previous = repository.currentLocale()
@@ -56,6 +66,7 @@ class SettingsViewModel(
                         saving = false,
                         locale = previous,
                         error = e.message ?: "Failed to update language",
+                        saved = false,
                     )
                 }
             }
@@ -71,11 +82,11 @@ class SettingsViewModel(
                 _state.update {
                     it.copy(
                         saving = false,
-                        locale = config.locale,
                         theme = config.theme,
                         saved = true,
                     )
                 }
+                toastSaved()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // Keep local theme selection; ThemeStore already applied it.
@@ -83,18 +94,28 @@ class SettingsViewModel(
                     it.copy(
                         saving = false,
                         error = e.message ?: "Failed to update theme",
+                        saved = false,
                     )
                 }
             }
         }
     }
 
+    private fun toastSaved() {
+        Toast.makeText(
+            getApplication(),
+            getApplication<Application>().getString(R.string.settings_prefs_saved),
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
     companion object {
-        fun factory(repository: TrackerRepository) =
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return SettingsViewModel(repository) as T
+        fun factory(repository: TrackerRepository): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer {
+                    val app = (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                        as SteamTrackerApp)
+                    SettingsViewModel(app, repository)
                 }
             }
     }

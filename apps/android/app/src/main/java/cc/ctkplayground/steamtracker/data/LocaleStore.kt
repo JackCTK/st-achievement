@@ -17,14 +17,25 @@ class LocaleStore(private val context: Context) {
     suspend fun getLocale(): String =
         context.localeDataStore.data.map { it[localeKey] ?: "en" }.first()
 
-    suspend fun setLocale(locale: String) {
-        val normalized = if (locale == "th") "th" else "en"
+    /** Persist locale preference without recreating activities. */
+    suspend fun persistLocale(locale: String) {
+        val normalized = normalize(locale)
         context.localeDataStore.edit { it[localeKey] = normalized }
+    }
+
+    /** Persist and apply. Prefer [persistLocale] + [applyAppLocale] when you need to toast first. */
+    suspend fun setLocale(locale: String) {
+        val normalized = normalize(locale)
+        persistLocale(normalized)
         applyAppLocale(normalized)
     }
 
     fun applyAppLocale(locale: String) {
-        val tag = if (locale == "th") "th" else "en"
+        val tag = normalize(locale)
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+    }
+
+    companion object {
+        fun normalize(locale: String): String = if (locale == "th") "th" else "en"
     }
 }
