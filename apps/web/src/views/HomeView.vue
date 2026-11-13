@@ -38,6 +38,7 @@ onMounted(async () => {
         :title="t('home.gamesTitle')"
         :body="t('home.gamesBody')"
         :cta="t('home.gamesCta')"
+        image="/landing/steam.png"
         tone="games"
       />
       <DestinationCard
