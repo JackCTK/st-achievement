@@ -8,6 +8,7 @@ withDefaults(
     title: string;
     body: string;
     cta: string;
+    image?: string;
     tone?: "dark" | "light" | "ember" | "games" | "ebooks" | "watchlist" | "supplies" | "pdf" | "bill";
     surface?: "cream" | "panel";
     span?: boolean;
@@ -38,7 +39,7 @@ const accent: Record<string, { soft: string; solid: string }> = {
 
 <template>
   <div
-    class="group relative"
+    class="group relative h-full"
     :class="[
       span ? 'sm:col-span-2' : '',
       tilt === 'a' ? 'rotate-[-1.1deg]' : tilt === 'b' ? 'rotate-[0.8deg]' : '',
@@ -53,13 +54,19 @@ const accent: Record<string, { soft: string; solid: string }> = {
     />
     <RouterLink
       :to="to"
-      class="relative z-[1] flex flex-col gap-3 rounded-[6px] border-[3.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-5 transition group-hover:-translate-x-[5px] group-hover:-translate-y-[7px] sm:p-7"
+      class="relative z-[1] flex h-full flex-col gap-3 rounded-[6px] border-[3.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-5 transition group-hover:-translate-x-[5px] group-hover:-translate-y-[7px] sm:p-7"
     >
       <div
-        class="flex h-[130px] items-center justify-center overflow-hidden rounded border-[2.5px] border-[color:var(--color-panel-ink)]"
-        :style="{ background: accent[tone]?.soft }"
+        class="flex aspect-[3/2] shrink-0 items-center justify-center overflow-hidden rounded border-[2.5px] border-[color:var(--color-panel-ink)] bg-white"
+        :style="image ? undefined : { background: accent[tone]?.soft }"
       >
-        <slot name="mascot" />
+        <img
+          v-if="image"
+          :src="image"
+          :alt="title"
+          class="h-full w-full object-cover"
+        />
+        <slot v-else name="mascot" />
       </div>
       <p
         class="text-xs font-bold uppercase tracking-[0.22em]"
@@ -67,14 +74,14 @@ const accent: Record<string, { soft: string; solid: string }> = {
       >
         {{ eyebrow }}
       </p>
-      <h2 class="m-0 font-[family-name:var(--font-display)] text-[1.3rem] font-black text-[color:var(--color-ink)]">
+      <h2 class="m-0 line-clamp-2 min-h-[2.5em] font-[family-name:var(--font-display)] text-[1.3rem] font-black leading-tight text-[color:var(--color-ink)]">
         {{ title }}
       </h2>
-      <p class="m-0 text-[0.84rem] leading-relaxed text-[color:var(--color-ink-soft)]">
+      <p class="m-0 line-clamp-4 min-h-[6.5em] flex-1 text-[0.84rem] leading-relaxed text-[color:var(--color-ink-soft)]">
         {{ body }}
       </p>
       <span
-        class="mt-1 inline-flex items-center gap-1.5 self-start rounded-full border-[2.5px] border-[color:var(--color-panel-ink)] px-3 py-1.5 text-[0.74rem] font-bold uppercase tracking-[0.04em] text-white"
+        class="mt-auto inline-flex items-center gap-1.5 self-start rounded-full border-[2.5px] border-[color:var(--color-panel-ink)] px-3 py-1.5 text-[0.74rem] font-bold uppercase tracking-[0.04em] text-white"
         :style="{ background: accent[tone]?.solid }"
       >
         {{ cta }}
