@@ -169,6 +169,13 @@
       "when": 1795100000000,
       "tag": "0023_gunpla_runner_plate_count",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795200000000,
+      "tag": "0024_gunpla_section_parts",
+      "breakpoints": true
     }
   ]
 }

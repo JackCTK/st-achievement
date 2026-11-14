@@ -29,7 +29,7 @@ export function withPatchedParts(
 ): GunplaKitDetail {
   const parts = kit.parts.map(patchPart);
   const sections: GunplaSection[] = kit.sections.map((section) => {
-    const sectionParts = parts.filter((part) => part.sectionId === section.id);
+    const sectionParts = parts.filter((part) => part.sectionIds.includes(section.id));
     const summary = summarizeSectionParts(sectionParts);
     return {
       ...section,
@@ -42,7 +42,7 @@ export function withPatchedParts(
     return {
       ...runner,
       partCount: runnerParts.length,
-      linkedCount: runnerParts.filter((part) => part.sectionId != null).length,
+      linkedCount: runnerParts.filter((part) => part.sectionIds.length > 0).length,
     };
   });
   const cutCount = parts.filter((part) => part.isCut).length;
@@ -54,5 +54,34 @@ export function withPatchedParts(
     partCount: parts.length,
     cutCount,
     completeSectionCount: sections.filter((section) => section.isComplete).length,
+  };
+}
+
+/** Add or remove one section membership on a part (optimistic). */
+export function withSectionMembership(
+  part: GunplaPart,
+  sectionId: number,
+  sectionName: string | null,
+  linked: boolean,
+): GunplaPart {
+  const index = part.sectionIds.indexOf(sectionId);
+  if (linked) {
+    if (index >= 0) return part;
+    return {
+      ...part,
+      sectionIds: [...part.sectionIds, sectionId],
+      sectionNames: sectionName ? [...part.sectionNames, sectionName] : part.sectionNames,
+    };
+  }
+  if (index < 0) return part;
+  return {
+    ...part,
+    sectionIds: part.sectionIds.filter((id) => id !== sectionId),
+    sectionNames:
+      part.sectionIds.length === part.sectionNames.length
+        ? part.sectionNames.filter((_, i) => i !== index)
+        : sectionName
+          ? part.sectionNames.filter((name) => name !== sectionName)
+          : part.sectionNames,
   };
 }

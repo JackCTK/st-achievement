@@ -401,10 +401,6 @@ export const gunplaParts = pgTable(
     runnerId: integer("runner_id")
       .notNull()
       .references(() => gunplaRunners.id, { onDelete: "cascade" }),
-    /** Null until linked to a body section; exclusive membership. */
-    sectionId: integer("section_id").references(() => gunplaSections.id, {
-      onDelete: "set null",
-    }),
     /** Number/code on the runner for this piece, e.g. "1" or "A12". */
     partNumber: varchar("part_number", { length: 32 }).notNull(),
     isCut: boolean("is_cut").notNull().default(false),
@@ -418,8 +414,26 @@ export const gunplaParts = pgTable(
       table.partNumber,
     ),
     index("gunpla_parts_kit_idx").on(table.kitId),
-    index("gunpla_parts_section_idx").on(table.sectionId),
     index("gunpla_parts_runner_idx").on(table.runnerId),
+  ],
+);
+
+/** Many-to-many: the same runner part can belong to multiple body sections (e.g. L/R arm). */
+export const gunplaSectionParts = pgTable(
+  "gunpla_section_parts",
+  {
+    sectionId: integer("section_id")
+      .notNull()
+      .references(() => gunplaSections.id, { onDelete: "cascade" }),
+    partId: integer("part_id")
+      .notNull()
+      .references(() => gunplaParts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("gunpla_section_parts_unique").on(table.sectionId, table.partId),
+    index("gunpla_section_parts_section_idx").on(table.sectionId),
+    index("gunpla_section_parts_part_idx").on(table.partId),
   ],
 );
 
@@ -440,3 +454,4 @@ export type GunplaKit = typeof gunplaKits.$inferSelect;
 export type GunplaRunner = typeof gunplaRunners.$inferSelect;
 export type GunplaSection = typeof gunplaSections.$inferSelect;
 export type GunplaPart = typeof gunplaParts.$inferSelect;
+export type GunplaSectionPart = typeof gunplaSectionParts.$inferSelect;

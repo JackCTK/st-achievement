@@ -13,7 +13,7 @@ import { getToken } from "../auth/token";
 import { AppShell, PageHeader, RunnerColorDots, RunnerColorPicker } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
-import { withPatchedParts } from "../lib/gunpla-kit";
+import { withPatchedParts, withSectionMembership } from "../lib/gunpla-kit";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
 
 type KitTab = "overview" | "runners" | "sections" | "summary";
@@ -47,13 +47,6 @@ const sectionName = ref("");
 const deleteKitOpen = ref(false);
 const deleteSectionTarget = ref<GunplaSection | null>(null);
 const deleteRunnerId = ref<number | null>(null);
-
-const undoMove = ref<{
-  partId: number;
-  previousSectionId: number | null;
-  label: string;
-  fromName: string;
-} | null>(null);
 
 const kitId = computed(() => Number(route.params.id));
 
@@ -99,7 +92,7 @@ const linkParts = computed(() => {
       return (
         part.partNumber.toUpperCase().includes(q) ||
         part.label.toUpperCase().includes(q) ||
-        (part.sectionName?.toUpperCase().includes(q) ?? false)
+        part.sectionNames.some((name) => name.toUpperCase().includes(q))
       );
     })
     .slice()
@@ -111,10 +104,13 @@ const linkParts = computed(() => {
     });
 });
 
+/** Parts on this runner not yet linked to the active section. */
 const emptyOnLinkRunnerCount = computed(() => {
-  if (!kit.value || linkRunnerId.value == null) return 0;
+  if (!kit.value || linkRunnerId.value == null || activeSectionId.value == null) return 0;
+  const sectionId = activeSectionId.value;
   return kit.value.parts.filter(
-    (part) => part.runnerId === linkRunnerId.value && part.sectionId == null,
+    (part) =>
+      part.runnerId === linkRunnerId.value && !part.sectionIds.includes(sectionId),
   ).length;
 });
 
@@ -183,7 +179,6 @@ function openSection(sectionId: number) {
   sectionStep.value = "pick-runner";
   linkRunnerId.value = null;
   partSearch.value = "";
-  undoMove.value = null;
   activeTab.value = "sections";
 }
 
@@ -192,7 +187,13 @@ function backToSectionList() {
   activeSectionId.value = null;
   linkRunnerId.value = null;
   partSearch.value = "";
-  undoMove.value = null;
+}
+
+function otherSectionNames(part: GunplaPart, currentSectionId: number): string[] {
+  return part.sectionIds
+    .map((id, index) => ({ id, name: part.sectionNames[index] ?? null }))
+    .filter((row) => row.id !== currentSectionId && row.name)
+    .map((row) => row.name as string);
 }
 
 function pickRunnerForLink(runnerId: number) {
@@ -370,22 +371,15 @@ async function setCut(part: GunplaPart, isCut: boolean) {
 
 async function setPartLinked(part: GunplaPart, linked: boolean) {
   if (!activeSectionId.value || !kit.value) return;
-  const targetSectionId = linked ? activeSectionId.value : null;
-  const already =
-    linked ? part.sectionId === activeSectionId.value : part.sectionId == null;
-  if (already) return;
+  const sectionId = activeSectionId.value;
+  const already = part.sectionIds.includes(sectionId);
+  if (linked === already) return;
 
   const partId = part.id;
-  const previousSectionId = part.sectionId;
-  const previousSectionName = part.sectionName;
-  const targetSectionName = linked
-    ? (kit.value.sections.find((section) => section.id === targetSectionId)?.name ?? null)
-    : null;
-  const fromName =
-    previousSectionId != null && previousSectionId !== activeSectionId.value
-      ? (previousSectionName ?? t("gunpla.otherSection"))
-      : "";
-  const previousUndo = undoMove.value;
+  const membershipName =
+    kit.value.sections.find((section) => section.id === sectionId)?.name ?? null;
+  const previousIds = part.sectionIds.slice();
+  const previousNames = part.sectionNames.slice();
 
   try {
     await runOptimistic({
@@ -393,98 +387,24 @@ async function setPartLinked(part: GunplaPart, linked: boolean) {
         if (!kit.value) return;
         kit.value = withPatchedParts(kit.value, (row) =>
           row.id === partId
-            ? {
-                ...row,
-                sectionId: targetSectionId,
-                sectionName: targetSectionName,
-              }
+            ? withSectionMembership(row, sectionId, membershipName, linked)
             : row,
         );
-        if (linked && previousSectionId != null && previousSectionId !== targetSectionId) {
-          undoMove.value = {
-            partId,
-            previousSectionId,
-            label: part.label,
-            fromName,
-          };
-        } else {
-          undoMove.value = null;
-        }
       },
       rollback: () => {
         if (!kit.value) return;
         kit.value = withPatchedParts(kit.value, (row) =>
           row.id === partId
-            ? {
-                ...row,
-                sectionId: previousSectionId,
-                sectionName: previousSectionName,
-              }
+            ? { ...row, sectionIds: previousIds, sectionNames: previousNames }
             : row,
         );
-        undoMove.value = previousUndo;
       },
       request: () =>
-        api.updateGunplaPart(partId, {
-          sectionId: targetSectionId,
-        }),
+        api.updateGunplaPart(
+          partId,
+          linked ? { linkSectionId: sectionId } : { unlinkSectionId: sectionId },
+        ),
       onSuccess: ({ kit: next }) => applyKit(next),
-    });
-  } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
-  }
-}
-
-async function undoLastMove() {
-  const pending = undoMove.value;
-  if (!pending || !kit.value) return;
-  const part = kit.value.parts.find((row) => row.id === pending.partId);
-  if (!part) return;
-
-  const previousSectionId = part.sectionId;
-  const previousSectionName = part.sectionName;
-  const restoreName =
-    pending.previousSectionId != null
-      ? (kit.value.sections.find((section) => section.id === pending.previousSectionId)?.name ??
-        null)
-      : null;
-
-  try {
-    await runOptimistic({
-      apply: () => {
-        if (!kit.value) return;
-        kit.value = withPatchedParts(kit.value, (row) =>
-          row.id === pending.partId
-            ? {
-                ...row,
-                sectionId: pending.previousSectionId,
-                sectionName: restoreName,
-              }
-            : row,
-        );
-        undoMove.value = null;
-      },
-      rollback: () => {
-        if (!kit.value) return;
-        kit.value = withPatchedParts(kit.value, (row) =>
-          row.id === pending.partId
-            ? {
-                ...row,
-                sectionId: previousSectionId,
-                sectionName: previousSectionName,
-              }
-            : row,
-        );
-        undoMove.value = pending;
-      },
-      request: () =>
-        api.updateGunplaPart(pending.partId, {
-          sectionId: pending.previousSectionId,
-        }),
-      onSuccess: ({ kit: next }) => {
-        applyKit(next);
-        showSuccess(t("gunpla.undoDone"));
-      },
     });
   } catch (e) {
     showError(errorMessage(e, t("gunpla.saveFailed")));
@@ -500,8 +420,21 @@ async function linkAllEmpty() {
       linkRunnerId.value,
     );
     applyKit(next);
-    undoMove.value = null;
     showSuccess(t("gunpla.linkedEmpty"));
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function duplicateSection(section: GunplaSection) {
+  busy.value = true;
+  try {
+    const { kit: next, sectionId } = await api.duplicateGunplaSection(section.id);
+    applyKit(next);
+    openSection(sectionId);
+    showSuccess(t("gunpla.sectionDuplicated"));
   } catch (e) {
     showError(errorMessage(e, t("gunpla.saveFailed")));
   } finally {
@@ -842,10 +775,10 @@ onMounted(async () => {
                     >
                       {{ part.label }}
                       <span
-                        v-if="part.sectionName"
+                        v-if="part.sectionNames.length"
                         class="ml-1 text-xs font-normal text-[color:var(--color-mist)]"
                       >
-                        · {{ part.sectionName }}
+                        · {{ part.sectionNames.join(", ") }}
                       </span>
                     </button>
                   </template>
@@ -915,10 +848,14 @@ onMounted(async () => {
           <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.sectionsHint") }}</p>
 
           <ul class="mt-4 space-y-2">
-            <li v-for="section in kit.sections" :key="section.id">
+            <li
+              v-for="section in kit.sections"
+              :key="section.id"
+              class="flex items-stretch gap-1 rounded-[6px] border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)]"
+            >
               <button
                 type="button"
-                class="flex w-full items-start justify-between gap-3 rounded-[6px] border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] px-3 py-3 text-left"
+                class="flex min-w-0 flex-1 items-start justify-between gap-3 px-3 py-3 text-left"
                 @click="openSection(section.id)"
               >
                 <span class="min-w-0">
@@ -931,6 +868,17 @@ onMounted(async () => {
                   {{ section.cutCount }}/{{ section.partCount }}
                 </span>
               </button>
+              <Button
+                type="button"
+                icon="pi pi-copy"
+                severity="secondary"
+                text
+                rounded
+                class="shrink-0 self-center"
+                :aria-label="t('gunpla.duplicateSection')"
+                :disabled="busy"
+                @click.stop="duplicateSection(section)"
+              />
             </li>
             <li v-if="!kit.sections.length" class="text-sm text-[color:var(--color-mist)]">
               {{ t("gunpla.overviewNoSections") }}
@@ -970,15 +918,27 @@ onMounted(async () => {
                 {{ t("gunpla.chooseRunnerHint") }}
               </p>
             </div>
-            <Button
-              type="button"
-              icon="pi pi-trash"
-              severity="danger"
-              text
-              rounded
-              :disabled="busy"
-              @click="deleteSectionTarget = activeSection"
-            />
+            <div class="flex shrink-0 items-center gap-1">
+              <Button
+                type="button"
+                icon="pi pi-copy"
+                severity="secondary"
+                text
+                rounded
+                :aria-label="t('gunpla.duplicateSection')"
+                :disabled="busy"
+                @click="duplicateSection(activeSection)"
+              />
+              <Button
+                type="button"
+                icon="pi pi-trash"
+                severity="danger"
+                text
+                rounded
+                :disabled="busy"
+                @click="deleteSectionTarget = activeSection"
+              />
+            </div>
           </div>
           <p v-if="!kit.runners.length" class="mt-4 text-sm text-[color:var(--color-mist)]">
             {{ t("gunpla.needRunnersFirst") }}
@@ -1028,24 +988,6 @@ onMounted(async () => {
             <RunnerColorDots :colors="linkRunner.colors" />
           </p>
 
-          <div
-            v-if="undoMove"
-            class="mt-3 flex items-center justify-between gap-2 rounded border border-[color:var(--color-gunpla)] bg-[color:var(--color-gunpla-soft)] px-3 py-2 text-sm"
-          >
-            <span class="min-w-0 text-[color:var(--color-ink)]">
-              {{ t("gunpla.movedFrom", { label: undoMove.label, from: undoMove.fromName }) }}
-            </span>
-            <Button
-              type="button"
-              size="small"
-              severity="secondary"
-              outlined
-              :label="t('gunpla.undo')"
-              :loading="busy"
-              @click="undoLastMove"
-            />
-          </div>
-
           <label class="mt-3 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
             {{ t("gunpla.searchPartsLabel") }}
             <InputText
@@ -1074,7 +1016,7 @@ onMounted(async () => {
             >
               <Checkbox
                 binary
-                :model-value="part.sectionId === activeSection.id"
+                :model-value="part.sectionIds.includes(activeSection.id)"
                 @update:model-value="(value: boolean) => setPartLinked(part, value)"
               />
               <div class="min-w-0 flex-1">
@@ -1107,10 +1049,10 @@ onMounted(async () => {
                   {{ part.label }}
                 </button>
                 <p
-                  v-if="part.sectionId != null && part.sectionId !== activeSection.id"
+                  v-if="otherSectionNames(part, activeSection.id).length"
                   class="m-0 text-xs text-[color:var(--color-mist)]"
                 >
-                  {{ part.sectionName }}
+                  {{ otherSectionNames(part, activeSection.id).join(", ") }}
                 </p>
               </div>
             </li>

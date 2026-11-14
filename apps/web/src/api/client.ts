@@ -295,8 +295,9 @@ export type GunplaPart = {
   id: number;
   kitId: number;
   runnerId: number;
-  sectionId: number | null;
-  sectionName: string | null;
+  /** A part may belong to multiple body sections (e.g. L/R arm). */
+  sectionIds: number[];
+  sectionNames: string[];
   partNumber: string;
   runnerCode: string;
   runnerColors: string;
@@ -876,6 +877,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ name }),
     }),
+  duplicateGunplaSection: (id: number, name?: string) =>
+    request<{ kit: GunplaKitDetail; sectionId: number }>(`/gunpla/sections/${id}/duplicate`, {
+      method: "POST",
+      body: JSON.stringify(name ? { name } : {}),
+    }),
   updateGunplaSection: (id: number, name: string) =>
     request<{ kit: GunplaKitDetail }>(`/gunpla/sections/${id}`, {
       method: "PATCH",
@@ -890,22 +896,21 @@ export const api = {
     }),
   updateGunplaPart: (
     id: number,
-    patch: { partNumber?: string; sectionId?: number | null },
+    patch: {
+      partNumber?: string;
+      linkSectionId?: number;
+      unlinkSectionId?: number;
+    },
   ) =>
-    request<{ kit: GunplaKitDetail; previousSectionId: number | null }>(
-      `/gunpla/parts/${id}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(patch),
-      },
-    ),
+    request<{ kit: GunplaKitDetail }>(`/gunpla/parts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
   setGunplaPartCut: (id: number, isCut: boolean) =>
     request<{ kit: GunplaKitDetail }>(`/gunpla/parts/${id}/cut`, {
       method: "PATCH",
       body: JSON.stringify({ isCut }),
     }),
-  unlinkGunplaPart: (id: number) =>
-    request<void>(`/gunpla/parts/${id}`, { method: "DELETE" }),
 
   /** Chunked PDF split — no client-side size cap (supports ~1GB+). */
   splitPdf: async (

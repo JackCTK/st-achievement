@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { GunplaKitDetail, GunplaPart } from "../api/client";
-import { withPatchedParts } from "./gunpla-kit";
+import { withPatchedParts, withSectionMembership } from "./gunpla-kit";
 
 function part(overrides: Partial<GunplaPart> & Pick<GunplaPart, "id">): GunplaPart {
   return {
     kitId: 1,
     runnerId: 10,
-    sectionId: 100,
-    sectionName: "Head",
+    sectionIds: [100],
+    sectionNames: ["Head"],
     partNumber: String(overrides.id),
     runnerCode: "A",
     runnerColors: "white",
@@ -40,7 +40,7 @@ function baseKit(parts: GunplaPart[]): GunplaKitDetail {
         plateCount: 1,
         pieceCountEstimate: parts.length,
         partCount: parts.length,
-        linkedCount: parts.filter((row) => row.sectionId != null).length,
+        linkedCount: parts.filter((row) => row.sectionIds.length > 0).length,
         sortOrder: 0,
         createdAt: "2026-01-01T00:00:00.000Z",
       },
@@ -52,11 +52,11 @@ function baseKit(parts: GunplaPart[]): GunplaKitDetail {
         name: "Head",
         sortOrder: 0,
         createdAt: "2026-01-01T00:00:00.000Z",
-        partCount: parts.filter((row) => row.sectionId === 100).length,
-        cutCount: parts.filter((row) => row.sectionId === 100 && row.isCut).length,
+        partCount: parts.filter((row) => row.sectionIds.includes(100)).length,
+        cutCount: parts.filter((row) => row.sectionIds.includes(100) && row.isCut).length,
         isComplete: false,
         runnerCodes: ["A"],
-        parts: parts.filter((row) => row.sectionId === 100),
+        parts: parts.filter((row) => row.sectionIds.includes(100)),
       },
     ],
     parts,
@@ -77,10 +77,19 @@ describe("withPatchedParts", () => {
   test("optimistically unlinks a part from its section", () => {
     const kit = baseKit([part({ id: 1 }), part({ id: 2 })]);
     const next = withPatchedParts(kit, (row) =>
-      row.id === 1 ? { ...row, sectionId: null, sectionName: null } : row,
+      row.id === 1 ? withSectionMembership(row, 100, "Head", false) : row,
     );
     expect(next.sections[0]?.partCount).toBe(1);
     expect(next.runners[0]?.linkedCount).toBe(1);
-    expect(next.parts.find((row) => row.id === 1)?.sectionId).toBeNull();
+    expect(next.parts.find((row) => row.id === 1)?.sectionIds).toEqual([]);
+  });
+
+  test("optimistically adds a second section membership", () => {
+    const kit = baseKit([part({ id: 1 })]);
+    const next = withPatchedParts(kit, (row) =>
+      row.id === 1 ? withSectionMembership(row, 200, "Right arm", true) : row,
+    );
+    expect(next.parts.find((row) => row.id === 1)?.sectionIds).toEqual([100, 200]);
+    expect(next.parts.find((row) => row.id === 1)?.sectionNames).toEqual(["Head", "Right arm"]);
   });
 });
