@@ -47,6 +47,8 @@ const sectionName = ref("");
 const deleteKitOpen = ref(false);
 const deleteSectionTarget = ref<GunplaSection | null>(null);
 const deleteRunnerId = ref<number | null>(null);
+const duplicateSectionTarget = ref<GunplaSection | null>(null);
+const duplicateSectionName = ref("");
 
 const kitId = computed(() => Number(route.params.id));
 
@@ -428,10 +430,28 @@ async function linkAllEmpty() {
   }
 }
 
-async function duplicateSection(section: GunplaSection) {
+function openDuplicateSection(section: GunplaSection) {
+  duplicateSectionTarget.value = section;
+  duplicateSectionName.value = section.name;
+}
+
+function closeDuplicateSection() {
+  duplicateSectionTarget.value = null;
+  duplicateSectionName.value = "";
+}
+
+async function confirmDuplicateSection() {
+  const source = duplicateSectionTarget.value;
+  if (!source) return;
+  const name = duplicateSectionName.value.trim();
+  if (!name) {
+    showError(t("gunpla.enterSectionName"));
+    return;
+  }
   busy.value = true;
   try {
-    const { kit: next, sectionId } = await api.duplicateGunplaSection(section.id);
+    const { kit: next, sectionId } = await api.duplicateGunplaSection(source.id, name);
+    closeDuplicateSection();
     applyKit(next);
     openSection(sectionId);
     showSuccess(t("gunpla.sectionDuplicated"));
@@ -877,7 +897,7 @@ onMounted(async () => {
                 class="shrink-0 self-center"
                 :aria-label="t('gunpla.duplicateSection')"
                 :disabled="busy"
-                @click.stop="duplicateSection(section)"
+                @click.stop="openDuplicateSection(section)"
               />
             </li>
             <li v-if="!kit.sections.length" class="text-sm text-[color:var(--color-mist)]">
@@ -927,7 +947,7 @@ onMounted(async () => {
                 rounded
                 :aria-label="t('gunpla.duplicateSection')"
                 :disabled="busy"
-                @click="duplicateSection(activeSection)"
+                @click="openDuplicateSection(activeSection)"
               />
               <Button
                 type="button"
@@ -1149,6 +1169,41 @@ onMounted(async () => {
       <template #footer>
         <Button :label="t('common.cancel')" severity="secondary" outlined @click="deleteRunnerId = null" />
         <Button :label="t('common.delete')" severity="danger" :loading="busy" @click="confirmDeleteRunner" />
+      </template>
+    </Dialog>
+
+    <Dialog
+      :visible="Boolean(duplicateSectionTarget)"
+      modal
+      :header="t('gunpla.duplicateSectionHeader')"
+      @update:visible="(value: boolean) => { if (!value) closeDuplicateSection() }"
+    >
+      <p class="m-0 text-sm text-[color:var(--color-mist)]">
+        {{ t("gunpla.duplicateSectionBody", { name: duplicateSectionTarget?.name }) }}
+      </p>
+      <label class="mt-3 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+        {{ t("gunpla.sectionName") }}
+        <InputText
+          v-model="duplicateSectionName"
+          class="mt-1 w-full"
+          maxlength="80"
+          :placeholder="t('gunpla.sectionNamePlaceholder')"
+          @keyup.enter="confirmDuplicateSection"
+        />
+      </label>
+      <template #footer>
+        <Button
+          :label="t('common.cancel')"
+          severity="secondary"
+          outlined
+          :disabled="busy"
+          @click="closeDuplicateSection"
+        />
+        <Button
+          :label="t('gunpla.duplicateSection')"
+          :loading="busy"
+          @click="confirmDuplicateSection"
+        />
       </template>
     </Dialog>
   </AppShell>

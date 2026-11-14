@@ -175,6 +175,8 @@
     "donePickAnother": "Done — pick another runner",
     "noMatchingParts": "No parts match this search.",
     "duplicateSection": "Duplicate section",
+    "duplicateSectionHeader": "Duplicate section",
+    "duplicateSectionBody": "Copy memberships from “{name}”. Rename the new section (e.g. Left arm → Right arm).",
     "sectionDuplicated": "Section duplicated — shared parts stay linked to both",
     "otherSection": "another section",
     "summaryTitle": "Build summary",

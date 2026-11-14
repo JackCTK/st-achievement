@@ -175,6 +175,8 @@
     "donePickAnother": "เสร็จ — เลือกแผงอื่น",
     "noMatchingParts": "ไม่พบชิ้นที่ตรงคำค้น",
     "duplicateSection": "ทำสำเนาส่วน",
+    "duplicateSectionHeader": "ทำสำเนาส่วน",
+    "duplicateSectionBody": "คัดลอกการผูกชิ้นจาก “{name}” — แก้ชื่อส่วนใหม่ได้ (เช่น แขนซ้าย → แขนขวา)",
     "sectionDuplicated": "ทำสำเนาแล้ว — ชิ้นเดิมยังผูกกับทั้งสองส่วน",
     "otherSection": "ส่วนอื่น",
     "summaryTitle": "สรุปการประกอบ",
