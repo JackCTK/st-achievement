@@ -132,27 +132,45 @@ const summaryBySection = computed(() => {
   return kit.value.sections.map((section) => {
     const byRunner = new Map<
       number,
-      { code: string; colors: string; plateCount: number; numbers: string[] }
+      {
+        runnerId: number;
+        code: string;
+        colors: string;
+        plateCount: number;
+        partIds: number[];
+        numbers: string[];
+        cutCount: number;
+      }
     >();
     for (const part of section.parts) {
       const runner = kit.value?.runners.find((item) => item.id === part.runnerId);
       const entry = byRunner.get(part.runnerId) ?? {
+        runnerId: part.runnerId,
         code: part.runnerCode,
         colors: part.runnerColors,
         plateCount: runner?.plateCount ?? 1,
+        partIds: [],
         numbers: [],
+        cutCount: 0,
       };
+      entry.partIds.push(part.id);
       entry.numbers.push(part.partNumber);
+      if (part.isCut) entry.cutCount += 1;
       byRunner.set(part.runnerId, entry);
     }
     return {
       section,
       runners: [...byRunner.values()]
         .sort((a, b) => a.code.localeCompare(b.code, undefined, { sensitivity: "base" }))
-        .map((entry) => ({
-          ...entry,
-          numbers: entry.numbers.join(", "),
-        })),
+        .map((entry) => {
+          const partCount = entry.partIds.length;
+          return {
+            ...entry,
+            numbers: entry.numbers.join(", "),
+            allCut: partCount > 0 && entry.cutCount === partCount,
+            someCut: entry.cutCount > 0 && entry.cutCount < partCount,
+          };
+        }),
     };
   });
 });
@@ -364,6 +382,50 @@ async function setCut(part: GunplaPart, isCut: boolean) {
         );
       },
       request: () => api.setGunplaPartCut(partId, isCut),
+      onSuccess: ({ kit: next }) => applyKit(next),
+    });
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  }
+}
+
+async function setSectionRunnerCut(
+  sectionId: number,
+  runnerId: number,
+  partIds: number[],
+  isCut: boolean,
+) {
+  if (!kit.value || !partIds.length) return;
+  const idSet = new Set(partIds);
+  const previous = kit.value.parts
+    .filter((part) => idSet.has(part.id))
+    .map((part) => ({ id: part.id, isCut: part.isCut, cutAt: part.cutAt }));
+  const already =
+    isCut
+      ? previous.every((part) => part.isCut)
+      : previous.every((part) => !part.isCut);
+  if (already) return;
+
+  const cutAt = isCut ? new Date().toISOString() : null;
+  try {
+    await runOptimistic({
+      apply: () => {
+        if (!kit.value) return;
+        kit.value = withPatchedParts(kit.value, (row) =>
+          idSet.has(row.id) ? { ...row, isCut, cutAt } : row,
+        );
+      },
+      rollback: () => {
+        if (!kit.value) return;
+        const byId = new Map(previous.map((row) => [row.id, row]));
+        kit.value = withPatchedParts(kit.value, (row) => {
+          const prior = byId.get(row.id);
+          return prior
+            ? { ...row, isCut: prior.isCut, cutAt: prior.cutAt }
+            : row;
+        });
+      },
+      request: () => api.setGunplaSectionRunnerCut(sectionId, runnerId, isCut),
       onSuccess: ({ kit: next }) => applyKit(next),
     });
   } catch (e) {
@@ -1116,16 +1178,34 @@ onMounted(async () => {
             <ul v-else class="mt-3 space-y-2">
               <li
                 v-for="runner in block.runners"
-                :key="`${block.section.id}-${runner.code}`"
-                class="text-sm"
+                :key="`${block.section.id}-${runner.runnerId}`"
+                class="flex items-start gap-3 text-sm"
               >
-                <p class="m-0 font-semibold text-[color:var(--color-ink)]">
-                  {{ runnerTitle(runner) }}
-                </p>
-                <p class="m-0 mt-0.5 text-sm">
-                  <RunnerColorDots :colors="runner.colors" />
-                </p>
-                <p class="m-0 text-[color:var(--color-mist)]">{{ runner.numbers }}</p>
+                <Checkbox
+                  binary
+                  class="mt-0.5"
+                  :model-value="runner.allCut"
+                  :indeterminate="runner.someCut"
+                  :aria-label="t('gunpla.summaryRunnerCut', { code: runnerTitle(runner) })"
+                  @update:model-value="
+                    (value: boolean) =>
+                      setSectionRunnerCut(
+                        block.section.id,
+                        runner.runnerId,
+                        runner.partIds,
+                        value,
+                      )
+                  "
+                />
+                <div class="min-w-0 flex-1">
+                  <p class="m-0 font-semibold text-[color:var(--color-ink)]">
+                    {{ runnerTitle(runner) }}
+                  </p>
+                  <p class="m-0 mt-0.5 text-sm">
+                    <RunnerColorDots :colors="runner.colors" />
+                  </p>
+                  <p class="m-0 text-[color:var(--color-mist)]">{{ runner.numbers }}</p>
+                </div>
               </li>
             </ul>
           </article>

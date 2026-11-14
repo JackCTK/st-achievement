@@ -911,6 +911,14 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ isCut }),
     }),
+  setGunplaSectionRunnerCut: (sectionId: number, runnerId: number, isCut: boolean) =>
+    request<{ kit: GunplaKitDetail }>(
+      `/gunpla/sections/${sectionId}/runners/${runnerId}/cut`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ isCut }),
+      },
+    ),
 
   /** Chunked PDF split — no client-side size cap (supports ~1GB+). */
   splitPdf: async (

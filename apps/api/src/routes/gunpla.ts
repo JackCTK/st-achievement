@@ -987,6 +987,79 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
     },
   )
   .patch(
+    "/sections/:id/runners/:runnerId/cut",
+    async ({ user, params, body }) => {
+      const current = requireUser(user);
+      const sectionId = Number(params.id);
+      const runnerId = Number(params.runnerId);
+      if (
+        !Number.isFinite(sectionId) ||
+        sectionId <= 0 ||
+        !Number.isFinite(runnerId) ||
+        runnerId <= 0
+      ) {
+        throw new Error("NOT_FOUND");
+      }
+      const [section] = await db
+        .select()
+        .from(gunplaSections)
+        .where(eq(gunplaSections.id, sectionId))
+        .limit(1);
+      if (!section) throw new Error("NOT_FOUND");
+      await requireOwnedKit(current.id, section.kitId);
+
+      const [runner] = await db
+        .select()
+        .from(gunplaRunners)
+        .where(
+          and(eq(gunplaRunners.id, runnerId), eq(gunplaRunners.kitId, section.kitId)),
+        )
+        .limit(1);
+      if (!runner) throw new Error("NOT_FOUND");
+
+      const linked = await db
+        .select({ partId: gunplaSectionParts.partId })
+        .from(gunplaSectionParts)
+        .innerJoin(gunplaParts, eq(gunplaParts.id, gunplaSectionParts.partId))
+        .where(
+          and(
+            eq(gunplaSectionParts.sectionId, section.id),
+            eq(gunplaParts.runnerId, runner.id),
+          ),
+        );
+      const partIds = linked.map((row) => row.partId);
+      if (partIds.length) {
+        const isCut = Boolean(body.isCut);
+        await db
+          .update(gunplaParts)
+          .set({
+            isCut,
+            cutAt: isCut ? new Date() : null,
+          })
+          .where(inArray(gunplaParts.id, partIds));
+        await touchKit(section.kitId);
+      }
+      return { kit: await loadKitDetail(current.id, section.kitId) };
+    },
+    {
+      detail: {
+        tags: ["Gunpla"],
+        summary: "Mark all parts for a section×runner group cut or uncut",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({
+        id: t.String(),
+        runnerId: t.String(),
+      }),
+      body: t.Object({
+        isCut: t.Boolean(),
+      }),
+      response: {
+        200: t.Object({ kit: kitDetailDto }),
+      },
+    },
+  )
+  .patch(
     "/parts/:id",
     async ({ user, params, body }) => {
       const current = requireUser(user);
