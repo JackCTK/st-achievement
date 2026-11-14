@@ -162,7 +162,7 @@
     "runnerPartStats": "{count} ชิ้น · ผูกแล้ว {linked}",
     "runnerNoParts": "ตั้งจำนวนชิ้นเพื่อสร้างชิ้นบนแผงนี้",
     "sections": "ส่วนตัวโมเดล",
-    "sectionsHint": "เปิดส่วน เลือกแผงทีละแผ่น แล้วติ๊กชิ้นเพื่อผูก",
+    "sectionsHint": "เปิดส่วนเพื่อเลือกแผง แล้วติ๊กชิ้นเพื่อผูก",
     "sectionMeta": "{count} ชิ้น · {runners}",
     "noRunnersLinked": "ยังไม่มีแผง",
     "backToSections": "ทุกส่วน",

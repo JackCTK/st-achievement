@@ -162,7 +162,7 @@
     "runnerPartStats": "{count} pcs · {linked} linked",
     "runnerNoParts": "Set a piece count to create parts on this runner.",
     "sections": "Body sections",
-    "sectionsHint": "Open a section, pick one runner, then tick parts to link.",
+    "sectionsHint": "Open a section to pick a runner and tick parts to link.",
     "sectionMeta": "{count} parts · {runners}",
     "noRunnersLinked": "no runners yet",
     "backToSections": "All sections",

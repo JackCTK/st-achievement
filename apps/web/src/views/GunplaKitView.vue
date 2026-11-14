@@ -17,7 +17,7 @@ import { withPatchedParts } from "../lib/gunpla-kit";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
 
 type KitTab = "overview" | "runners" | "sections" | "summary";
-type SectionStep = "list" | "detail" | "pick-runner" | "link";
+type SectionStep = "list" | "pick-runner" | "link";
 
 const route = useRoute();
 const router = useRouter();
@@ -177,9 +177,11 @@ function applyKit(next: GunplaKitDetail) {
 
 function openSection(sectionId: number) {
   activeSectionId.value = sectionId;
-  sectionStep.value = "detail";
+  // Skip linked-parts detail — go straight into link flow (pick a runner).
+  sectionStep.value = "pick-runner";
   linkRunnerId.value = null;
   partSearch.value = "";
+  undoMove.value = null;
   activeTab.value = "sections";
 }
 
@@ -189,19 +191,6 @@ function backToSectionList() {
   linkRunnerId.value = null;
   partSearch.value = "";
   undoMove.value = null;
-}
-
-function backToSectionDetail() {
-  sectionStep.value = "detail";
-  linkRunnerId.value = null;
-  partSearch.value = "";
-}
-
-function startLinkFlow() {
-  if (!activeSectionId.value) return;
-  sectionStep.value = "pick-runner";
-  linkRunnerId.value = null;
-  partSearch.value = "";
 }
 
 function pickRunnerForLink(runnerId: number) {
@@ -937,8 +926,8 @@ onMounted(async () => {
           </div>
         </template>
 
-        <!-- Section detail -->
-        <template v-else-if="sectionStep === 'detail' && activeSection">
+        <!-- Pick runner (link flow starts here when a section is opened) -->
+        <template v-else-if="sectionStep === 'pick-runner' && activeSection">
           <button
             type="button"
             class="mb-3 text-sm font-medium text-[color:var(--color-gunpla)]"
@@ -946,11 +935,15 @@ onMounted(async () => {
           >
             ← {{ t("gunpla.backToSections") }}
           </button>
-
           <div class="flex items-center justify-between gap-2">
-            <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
-              {{ activeSection.name }}
-            </h2>
+            <div class="min-w-0">
+              <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
+                {{ activeSection.name }}
+              </h2>
+              <p class="mt-1 text-sm text-[color:var(--color-mist)]">
+                {{ t("gunpla.chooseRunnerHint") }}
+              </p>
+            </div>
             <Button
               type="button"
               icon="pi pi-trash"
@@ -961,56 +954,7 @@ onMounted(async () => {
               @click="deleteSectionTarget = activeSection"
             />
           </div>
-          <p class="mt-1 text-sm text-[color:var(--color-ink-soft)]">
-            {{ sectionMeta(activeSection) }}
-          </p>
-          <p
-            v-if="activeSection.isComplete"
-            class="mt-1 text-sm font-medium text-[color:var(--color-gunpla)]"
-          >
-            {{ t("gunpla.sectionComplete") }}
-          </p>
-
-          <ul class="mt-4 space-y-2">
-            <li
-              v-for="part in activeSection.parts"
-              :key="part.id"
-              class="flex items-center gap-3 rounded border border-[color:var(--color-line)] px-3 py-2"
-            >
-              <Checkbox
-                binary
-                :model-value="part.isCut"
-                @update:model-value="(value: boolean) => setCut(part, value)"
-              />
-              <span
-                class="min-w-0 flex-1 font-medium"
-                :class="part.isCut ? 'text-[color:var(--color-mist)] line-through' : 'text-[color:var(--color-ink)]'"
-              >
-                {{ part.label }}
-              </span>
-              <Button
-                type="button"
-                icon="pi pi-times"
-                severity="secondary"
-                text
-                rounded
-                :disabled="busy"
-                @click="setPartLinked(part, false)"
-              />
-            </li>
-            <li v-if="!activeSection.parts.length" class="text-sm text-[color:var(--color-mist)]">
-              {{ t("gunpla.sectionEmpty") }}
-            </li>
-          </ul>
-
-          <Button
-            type="button"
-            class="mt-4 w-full"
-            :label="t('gunpla.linkFromRunner')"
-            :disabled="!kit.runners.length"
-            @click="startLinkFlow"
-          />
-          <p v-if="!kit.runners.length" class="mt-2 text-xs text-[color:var(--color-mist)]">
+          <p v-if="!kit.runners.length" class="mt-4 text-sm text-[color:var(--color-mist)]">
             {{ t("gunpla.needRunnersFirst") }}
             <button
               type="button"
@@ -1020,24 +964,7 @@ onMounted(async () => {
               {{ t("gunpla.tabRunners") }}
             </button>
           </p>
-        </template>
-
-        <!-- Pick runner -->
-        <template v-else-if="sectionStep === 'pick-runner' && activeSection">
-          <button
-            type="button"
-            class="mb-3 text-sm font-medium text-[color:var(--color-gunpla)]"
-            @click="backToSectionDetail"
-          >
-            ← {{ activeSection.name }}
-          </button>
-          <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
-            {{ t("gunpla.chooseRunner") }}
-          </h2>
-          <p class="mt-1 text-sm text-[color:var(--color-mist)]">
-            {{ t("gunpla.chooseRunnerHint") }}
-          </p>
-          <ul class="mt-4 space-y-2">
+          <ul v-else class="mt-4 space-y-2">
             <li v-for="runner in kit.runners" :key="runner.id">
               <button
                 type="button"
