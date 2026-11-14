@@ -17,6 +17,7 @@ import {
   normalizeRunnerCode,
   normalizeSectionName,
   parseNonNegativeInt,
+  parsePlateCount,
   sortPartsForCountSync,
   summarizeParts,
   summarizeSections,
@@ -29,6 +30,7 @@ const runnerDto = t.Object({
   kitId: t.Number(),
   code: t.String(),
   colors: t.String(),
+  plateCount: t.Number(),
   pieceCountEstimate: t.Number(),
   partCount: t.Number(),
   linkedCount: t.Number(),
@@ -266,6 +268,7 @@ async function loadKitDetail(userId: number, kitId: number) {
         kitId: runner.kitId,
         code: runner.code,
         colors: runner.colors,
+        plateCount: runner.plateCount,
         pieceCountEstimate: runner.pieceCountEstimate,
         partCount: runnerParts.length,
         linkedCount: runnerParts.filter((part) => part.sectionId != null).length,
@@ -304,6 +307,10 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
     if (error instanceof Error && error.message === "INVALID_AMOUNT") {
       set.status = 400;
       return { error: "Piece count must be a non-negative integer" };
+    }
+    if (error instanceof Error && error.message === "INVALID_PLATE_COUNT") {
+      set.status = 400;
+      return { error: "Plate count must be an integer of at least 1" };
     }
     if (error instanceof Error && error.message === "DUPLICATE_RUNNER") {
       set.status = 409;
@@ -530,6 +537,8 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
       if (!code) throw new Error("INVALID_RUNNER");
       const pieceCountEstimate = parseNonNegativeInt(body.pieceCountEstimate ?? 0);
       if (pieceCountEstimate === null) throw new Error("INVALID_AMOUNT");
+      const plateCount = parsePlateCount(body.plateCount ?? 1);
+      if (plateCount === null) throw new Error("INVALID_PLATE_COUNT");
 
       const [dup] = await db
         .select({ id: gunplaRunners.id })
@@ -549,6 +558,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
           kitId: kit.id,
           code,
           colors: normalizeColors(body.colors),
+          plateCount,
           pieceCountEstimate,
           sortOrder: Number(maxSort) + 1,
         })
@@ -573,6 +583,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
       body: t.Object({
         code: t.String({ minLength: 1, maxLength: 32 }),
         colors: t.Optional(t.String({ maxLength: 200 })),
+        plateCount: t.Optional(t.Number({ minimum: 1 })),
         pieceCountEstimate: t.Optional(t.Number({ minimum: 0 })),
       }),
       response: {
@@ -613,6 +624,11 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
         updates.code = code;
       }
       if (body.colors !== undefined) updates.colors = normalizeColors(body.colors);
+      if (body.plateCount !== undefined) {
+        const plateCount = parsePlateCount(body.plateCount);
+        if (plateCount === null) throw new Error("INVALID_PLATE_COUNT");
+        updates.plateCount = plateCount;
+      }
       if (body.pieceCountEstimate !== undefined) {
         const pieceCountEstimate = parseNonNegativeInt(body.pieceCountEstimate);
         if (pieceCountEstimate === null) throw new Error("INVALID_AMOUNT");
@@ -635,6 +651,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
       body: t.Object({
         code: t.Optional(t.String({ minLength: 1, maxLength: 32 })),
         colors: t.Optional(t.String({ maxLength: 200 })),
+        plateCount: t.Optional(t.Number({ minimum: 1 })),
         pieceCountEstimate: t.Optional(t.Number({ minimum: 0 })),
       }),
       response: {

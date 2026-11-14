@@ -282,6 +282,8 @@ export type GunplaRunner = {
   kitId: number;
   code: string;
   colors: string;
+  /** How many identical physical sprue plates of this code (e.g. A ×2). */
+  plateCount: number;
   pieceCountEstimate: number;
   partCount: number;
   linkedCount: number;
@@ -843,7 +845,12 @@ export const api = {
     request<void>(`/gunpla/kits/${id}`, { method: "DELETE" }),
   addGunplaRunner: (
     kitId: number,
-    body: { code: string; colors?: string; pieceCountEstimate?: number },
+    body: {
+      code: string;
+      colors?: string;
+      plateCount?: number;
+      pieceCountEstimate?: number;
+    },
   ) =>
     request<{ runner: GunplaRunner; kit: GunplaKitDetail }>(`/gunpla/kits/${kitId}/runners`, {
       method: "POST",
@@ -851,7 +858,12 @@ export const api = {
     }),
   updateGunplaRunner: (
     id: number,
-    patch: { code?: string; colors?: string; pieceCountEstimate?: number },
+    patch: {
+      code?: string;
+      colors?: string;
+      plateCount?: number;
+      pieceCountEstimate?: number;
+    },
   ) =>
     request<{ kit: GunplaKitDetail }>(`/gunpla/runners/${id}`, {
       method: "PATCH",

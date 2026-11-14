@@ -39,6 +39,7 @@ const editingPartNumber = ref("");
 
 const runnerCode = ref("");
 const runnerColors = ref("");
+const runnerPlateCount = ref(1);
 const runnerCount = ref(0);
 const sectionName = ref("");
 
@@ -132,12 +133,14 @@ const summaryBySection = computed(() => {
   return kit.value.sections.map((section) => {
     const byRunner = new Map<
       number,
-      { code: string; colors: string; numbers: string[] }
+      { code: string; colors: string; plateCount: number; numbers: string[] }
     >();
     for (const part of section.parts) {
+      const runner = kit.value?.runners.find((item) => item.id === part.runnerId);
       const entry = byRunner.get(part.runnerId) ?? {
         code: part.runnerCode,
         colors: part.runnerColors,
+        plateCount: runner?.plateCount ?? 1,
         numbers: [],
       };
       entry.numbers.push(part.partNumber);
@@ -253,11 +256,13 @@ async function addRunner() {
     const { kit: next } = await api.addGunplaRunner(kitId.value, {
       code,
       colors: runnerColors.value.trim() || undefined,
+      plateCount: Math.max(1, Number(runnerPlateCount.value) || 1),
       pieceCountEstimate: Math.max(0, Number(runnerCount.value) || 0),
     });
     applyKit(next);
     runnerCode.value = "";
     runnerColors.value = "";
+    runnerPlateCount.value = 1;
     runnerCount.value = 0;
     showSuccess(t("gunpla.runnerAdded"));
   } catch (e) {
@@ -281,6 +286,27 @@ async function updateRunnerCount(runner: GunplaRunner, value: number | null) {
   } finally {
     busy.value = false;
   }
+}
+
+async function updateRunnerPlateCount(runner: GunplaRunner, value: number | null) {
+  const count = Math.max(1, Number(value) || 1);
+  if (count === runner.plateCount) return;
+  busy.value = true;
+  try {
+    const { kit: next } = await api.updateGunplaRunner(runner.id, {
+      plateCount: count,
+    });
+    applyKit(next);
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  } finally {
+    busy.value = false;
+  }
+}
+
+function runnerTitle(runner: Pick<GunplaRunner, "code" | "plateCount">) {
+  if (runner.plateCount <= 1) return runner.code;
+  return t("gunpla.runnerWithPlates", { code: runner.code, count: runner.plateCount });
 }
 
 async function addSection() {
@@ -625,7 +651,7 @@ onMounted(async () => {
                 class="min-w-0 flex-1 text-left"
                 @click="expandedRunnerId = expandedRunnerId === runner.id ? null : runner.id"
               >
-                <p class="m-0 font-bold text-[color:var(--color-ink)]">{{ runner.code }}</p>
+                <p class="m-0 font-bold text-[color:var(--color-ink)]">{{ runnerTitle(runner) }}</p>
                 <p class="m-0 truncate text-xs text-[color:var(--color-ink-soft)]">
                   {{ runner.colors || t("gunpla.noColors") }}
                   · {{ t("gunpla.runnerPartStats", { count: runner.partCount, linked: runner.linkedCount }) }}
@@ -647,6 +673,16 @@ onMounted(async () => {
               v-if="expandedRunnerId === runner.id"
               class="space-y-3 border-t border-[color:var(--color-line)] px-3 py-3"
             >
+              <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+                {{ t("gunpla.plateCount") }}
+                <InputNumber
+                  class="mt-1 w-full"
+                  :model-value="runner.plateCount"
+                  :min="1"
+                  :disabled="busy"
+                  @update:model-value="(value: number | null) => updateRunnerPlateCount(runner, value)"
+                />
+              </label>
               <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
                 {{ t("gunpla.pieceCount") }}
                 <InputNumber
@@ -715,6 +751,12 @@ onMounted(async () => {
           <p class="m-0 text-sm font-semibold text-[color:var(--color-ink)]">{{ t("gunpla.addRunner") }}</p>
           <InputText v-model="runnerCode" class="w-full" :placeholder="t('gunpla.runnerCodePlaceholder')" />
           <InputText v-model="runnerColors" class="w-full" :placeholder="t('gunpla.runnerColorsPlaceholder')" />
+          <InputNumber
+            v-model="runnerPlateCount"
+            :min="1"
+            class="w-full"
+            :placeholder="t('gunpla.plateCountPlaceholder')"
+          />
           <InputNumber
             v-model="runnerCount"
             :min="0"
@@ -882,7 +924,7 @@ onMounted(async () => {
                 @click="pickRunnerForLink(runner.id)"
               >
                 <span>
-                  <span class="block font-bold text-[color:var(--color-ink)]">{{ runner.code }}</span>
+                  <span class="block font-bold text-[color:var(--color-ink)]">{{ runnerTitle(runner) }}</span>
                   <span class="mt-0.5 block text-xs text-[color:var(--color-ink-soft)]">
                     {{ runner.colors || t("gunpla.noColors") }}
                     · {{ t("gunpla.runnerPartStats", { count: runner.partCount, linked: runner.linkedCount }) }}
@@ -904,7 +946,7 @@ onMounted(async () => {
           </button>
 
           <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
-            {{ activeSection.name }} · {{ linkRunner.code }}
+            {{ activeSection.name }} · {{ runnerTitle(linkRunner) }}
           </h2>
           <p class="mt-1 text-sm text-[color:var(--color-mist)]">
             {{ linkRunner.colors || t("gunpla.noColors") }}
@@ -1034,7 +1076,7 @@ onMounted(async () => {
                 class="text-sm"
               >
                 <p class="m-0 font-semibold text-[color:var(--color-ink)]">
-                  {{ runner.code }}
+                  {{ runnerTitle(runner) }}
                   <span class="font-normal text-[color:var(--color-ink-soft)]">
                     · {{ runner.colors || t("gunpla.noColors") }}
                   </span>

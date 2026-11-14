@@ -3,6 +3,7 @@ import {
   nextAppendPartNumbers,
   normalizePartNumber,
   normalizeRunnerCode,
+  parsePlateCount,
   sortPartsForCountSync,
   summarizeParts,
   summarizeSections,
@@ -43,5 +44,11 @@ describe("gunpla-helpers", () => {
       { id: 2, partNumber: "2" },
     ]);
     expect(sorted.map((part) => part.partNumber)).toEqual(["2", "10", "A"]);
+  });
+
+  test("plate count defaults to 1 and rejects below 1", () => {
+    expect(parsePlateCount(undefined)).toBe(1);
+    expect(parsePlateCount(2)).toBe(2);
+    expect(parsePlateCount(0)).toBe(null);
   });
 });

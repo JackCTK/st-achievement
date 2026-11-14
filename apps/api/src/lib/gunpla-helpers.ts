@@ -25,6 +25,14 @@ export function parseNonNegativeInt(value: unknown): number | null {
   return Math.floor(n);
 }
 
+/** Physical sprue copies; at least 1. */
+export function parsePlateCount(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return 1;
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n) || n < 1) return null;
+  return Math.floor(n);
+}
+
 export function iso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null;
 }

@@ -362,6 +362,8 @@ export const gunplaRunners = pgTable(
     code: varchar("code", { length: 32 }).notNull(),
     /** Free-text runner colors, e.g. "white / red". */
     colors: text("colors").notNull().default(""),
+    /** How many identical physical sprue plates of this code are in the kit (e.g. A ×2). */
+    plateCount: integer("plate_count").notNull().default(1),
     /** Rough piece count for the runner; detailed numbers added when linking parts. */
     pieceCountEstimate: integer("piece_count_estimate").notNull().default(0),
     sortOrder: integer("sort_order").notNull().default(0),
