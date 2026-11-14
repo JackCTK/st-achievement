@@ -9,6 +9,8 @@ import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage } from "../lib/optimistic";
 
+type KitTab = "overview" | "runners" | "sections";
+
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
@@ -35,6 +37,27 @@ const deleteSectionTarget = ref<GunplaSection | null>(null);
 const deleteRunnerId = ref<number | null>(null);
 
 const kitId = computed(() => Number(route.params.id));
+
+const tabOptions = computed(() => [
+  { label: t("gunpla.tabOverview"), value: "overview" as const },
+  { label: t("gunpla.tabRunners"), value: "runners" as const },
+  { label: t("gunpla.tabSections"), value: "sections" as const },
+]);
+
+const activeTab = computed<KitTab>({
+  get() {
+    const raw = String(route.query.tab ?? "overview");
+    if (raw === "runners" || raw === "sections" || raw === "overview") return raw;
+    return "overview";
+  },
+  set(tab) {
+    void router.replace({
+      name: "gunpla-detail",
+      params: { id: String(kitId.value) },
+      query: tab === "overview" ? {} : { tab },
+    });
+  },
+});
 
 const activeSection = computed(
   () => kit.value?.sections.find((section) => section.id === activeSectionId.value) ?? null,
@@ -65,6 +88,11 @@ function applyKit(next: GunplaKitDetail) {
   ) {
     partRunnerId.value = next.runners[0]?.id ?? null;
   }
+}
+
+function openSection(sectionId: number) {
+  activeSectionId.value = sectionId;
+  activeTab.value = "sections";
 }
 
 async function load() {
@@ -166,8 +194,7 @@ async function setCut(part: GunplaPart, isCut: boolean) {
 async function confirmDeletePart() {
   const target = deletePartTarget.value;
   if (!target) return;
-  const warn = target.isCut;
-  if (warn && !window.confirm(t("gunpla.deleteCutPartWarn"))) {
+  if (target.isCut && !window.confirm(t("gunpla.deleteCutPartWarn"))) {
     return;
   }
   busy.value = true;
@@ -286,8 +313,19 @@ onMounted(async () => {
     <p v-else-if="error" class="mt-8 text-[color:var(--color-watchlist)]">{{ error }}</p>
 
     <template v-else-if="kit">
+      <SelectButton
+        v-model="activeTab"
+        :options="tabOptions"
+        option-label="label"
+        option-value="value"
+        :allow-empty="false"
+        class="mt-6 w-full"
+      />
+
+      <!-- Overview -->
       <section
-        class="mt-6 rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4"
+        v-if="activeTab === 'overview'"
+        class="mt-5 rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4"
       >
         <div class="flex items-end justify-between gap-3">
           <div>
@@ -313,7 +351,30 @@ onMounted(async () => {
             }"
           />
         </div>
-        <ul class="mt-4 space-y-2">
+
+        <div class="mt-5 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="small"
+            severity="secondary"
+            outlined
+            :label="`${t('gunpla.tabRunners')} (${kit.runners.length})`"
+            @click="activeTab = 'runners'"
+          />
+          <Button
+            type="button"
+            size="small"
+            severity="secondary"
+            outlined
+            :label="`${t('gunpla.tabSections')} (${kit.sections.length})`"
+            @click="activeTab = 'sections'"
+          />
+        </div>
+
+        <h3 class="mb-0 mt-6 text-sm font-bold uppercase tracking-wide text-[color:var(--color-mist)]">
+          {{ t("gunpla.sections") }}
+        </h3>
+        <ul class="mt-3 space-y-2">
           <li
             v-for="section in kit.sections"
             :key="section.id"
@@ -327,7 +388,7 @@ onMounted(async () => {
                   ? 'text-[color:var(--color-gunpla)]'
                   : 'text-[color:var(--color-ink)]'
               "
-              @click="activeSectionId = section.id"
+              @click="openSection(section.id)"
             >
               {{ section.name }}
             </button>
@@ -335,14 +396,20 @@ onMounted(async () => {
               {{ section.cutCount }}/{{ section.partCount }}
             </span>
           </li>
+          <li v-if="!kit.sections.length" class="text-sm text-[color:var(--color-mist)]">
+            {{ t("gunpla.overviewNoSections") }}
+          </li>
         </ul>
       </section>
 
-      <section class="mt-6">
+      <!-- Runners -->
+      <section v-else-if="activeTab === 'runners'" class="mt-5">
         <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
           {{ t("gunpla.runners") }}
         </h2>
-        <ul class="mt-3 space-y-2">
+        <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.runnersHint") }}</p>
+
+        <ul class="mt-4 space-y-2">
           <li
             v-for="runner in kit.runners"
             :key="runner.id"
@@ -365,20 +432,39 @@ onMounted(async () => {
               @click="deleteRunnerId = runner.id"
             />
           </li>
+          <li v-if="!kit.runners.length" class="text-sm text-[color:var(--color-mist)]">
+            {{ t("gunpla.runnersEmpty") }}
+          </li>
         </ul>
-        <div class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_5rem_auto]">
-          <InputText v-model="runnerCode" :placeholder="t('gunpla.runnerCodePlaceholder')" />
-          <InputText v-model="runnerColors" :placeholder="t('gunpla.runnerColorsPlaceholder')" />
-          <InputNumber v-model="runnerCount" :min="0" :placeholder="t('gunpla.runnerCountPlaceholder')" class="w-full" />
-          <Button type="button" :label="t('common.add')" :loading="busy" @click="addRunner" />
+
+        <div class="mt-4 space-y-2 rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4">
+          <p class="m-0 text-sm font-semibold text-[color:var(--color-ink)]">{{ t("gunpla.addRunner") }}</p>
+          <InputText v-model="runnerCode" class="w-full" :placeholder="t('gunpla.runnerCodePlaceholder')" />
+          <InputText v-model="runnerColors" class="w-full" :placeholder="t('gunpla.runnerColorsPlaceholder')" />
+          <InputNumber
+            v-model="runnerCount"
+            :min="0"
+            class="w-full"
+            :placeholder="t('gunpla.runnerCountPlaceholder')"
+          />
+          <Button
+            type="button"
+            class="w-full"
+            :label="t('common.add')"
+            :loading="busy"
+            @click="addRunner"
+          />
         </div>
       </section>
 
-      <section class="mt-8">
+      <!-- Body sections -->
+      <section v-else class="mt-5">
         <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
           {{ t("gunpla.sections") }}
         </h2>
-        <div class="mt-3 flex flex-wrap gap-2">
+        <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.sectionsHint") }}</p>
+
+        <div class="mt-4 flex flex-wrap gap-2">
           <button
             v-for="section in kit.sections"
             :key="section.id"
@@ -395,6 +481,7 @@ onMounted(async () => {
             <span class="opacity-80"> {{ section.cutCount }}/{{ section.partCount }}</span>
           </button>
         </div>
+
         <div class="mt-3 flex gap-2">
           <InputText
             v-model="sectionName"
@@ -462,7 +549,7 @@ onMounted(async () => {
             </li>
           </ul>
 
-          <div class="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <div class="mt-4 space-y-2">
             <Select
               v-model="partRunnerId"
               :options="kit.runners"
@@ -472,14 +559,30 @@ onMounted(async () => {
               class="w-full"
               :disabled="!kit.runners.length"
             />
-            <InputText v-model="partNumber" :placeholder="t('gunpla.partNumberPlaceholder')" />
-            <Button
-              type="button"
-              :label="t('gunpla.linkPart')"
-              :loading="busy"
-              :disabled="!kit.runners.length"
-              @click="addPart"
-            />
+            <div class="flex gap-2">
+              <InputText
+                v-model="partNumber"
+                class="min-w-0 flex-1"
+                :placeholder="t('gunpla.partNumberPlaceholder')"
+              />
+              <Button
+                type="button"
+                :label="t('gunpla.linkPart')"
+                :loading="busy"
+                :disabled="!kit.runners.length"
+                @click="addPart"
+              />
+            </div>
+            <p v-if="!kit.runners.length" class="m-0 text-xs text-[color:var(--color-mist)]">
+              {{ t("gunpla.needRunnersFirst") }}
+              <button
+                type="button"
+                class="font-semibold text-[color:var(--color-gunpla)]"
+                @click="activeTab = 'runners'"
+              >
+                {{ t("gunpla.tabRunners") }}
+              </button>
+            </p>
           </div>
         </div>
       </section>

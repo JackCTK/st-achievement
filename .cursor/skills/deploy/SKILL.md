@@ -1,10 +1,11 @@
 ---
 name: deploy
 description: >-
-  Commit pending work, push the branch to origin, and when Android app changes
-  are included also cut and push the next android-vX.Y.Z release tag. Use when
-  the user says /deploy, deploy, "commit and push", or asks to ship/release
-  current changes (Thai: ดีพลอย, อัปเดตขึ้นโปรด).
+  Commit pending work, push the branch to origin, rebuild the API with docker
+  compose when apps/api changed, and when Android app changes are included also
+  cut and push the next android-vX.Y.Z release tag. Use when the user says
+  /deploy, deploy, "commit and push", or asks to ship/release current changes
+  (Thai: ดีพลอย, อัปเดตขึ้นโปรด).
 ---
 
 # Deploy
@@ -24,6 +25,12 @@ Detect **Android changes** if any staged/unstaged/untracked path matches:
 
 - `apps/android/**`
 - `.github/workflows/android-release.yml`
+
+Detect **API changes** if any staged/unstaged/untracked path matches:
+
+- `apps/api/**`
+- `docker-compose.yml`
+- `docker-compose.*.yml`
 
 Do not commit secrets (`.env`, credentials, keystores, `local.properties`).
 
@@ -52,7 +59,25 @@ git push -u origin HEAD
 
 No force-push. No `--no-verify`. No amend unless normal amend rules apply.
 
-## 4. Android release (conditional)
+## 4. API docker compose (conditional)
+
+**Only if this deploy included API changes** (from step 1), also rebuild and restart the API container from the repo root:
+
+```powershell
+docker compose up -d --build api
+```
+
+If the diff also includes new or changed files under `apps/api/drizzle/**`, run migrations after the container is up (prefer the repo script when available):
+
+```powershell
+bun run db:migrate
+```
+
+If `bun` is unavailable locally, use the equivalent migrate command the repo already documents for Docker/API, or report that migrate still needs to be run.
+
+If there were **no** API path changes, skip docker compose and say so briefly.
+
+## 5. Android release (conditional)
 
 **Only if this deploy included Android changes** (from step 1), also:
 
@@ -71,10 +96,11 @@ If there were **no** Android path changes, skip tagging and say so briefly.
 
 If the user said **deploy android** only, follow `.cursor/rules/android-deploy.mdc` instead (tag even when the tree is clean).
 
-## 5. Report
+## 6. Report
 
 Return briefly:
 
 - Commit hash / message (or “nothing to commit”)
 - Branch push result
+- Whether `docker compose up -d --build api` ran (and migrate, if applicable)
 - Whether an `android-v*` tag was created and pushed
