@@ -42,21 +42,67 @@ export function summarizeParts(parts: { isCut: boolean }[]) {
 export function summarizeSections(
   sections: { id: number; parts: { isCut: boolean }[] }[],
 ) {
-  let partCount = 0;
-  let cutCount = 0;
+  let linkedPartCount = 0;
+  let linkedCutCount = 0;
   let completeSectionCount = 0;
   for (const section of sections) {
     const summary = summarizeParts(section.parts);
-    partCount += summary.partCount;
-    cutCount += summary.cutCount;
+    linkedPartCount += summary.partCount;
+    linkedCutCount += summary.cutCount;
     if (summary.isComplete) completeSectionCount += 1;
   }
   return {
-    partCount,
-    cutCount,
+    linkedPartCount,
+    linkedCutCount,
     sectionCount: sections.length,
     completeSectionCount,
   };
+}
+
+/** Sort parts for trim/keep when syncing runner piece count. */
+export function sortPartsForCountSync<T extends { id: number; partNumber: string }>(
+  parts: T[],
+): T[] {
+  return [...parts].sort((a, b) => {
+    const aNum = /^\d+$/.test(a.partNumber) ? Number(a.partNumber) : null;
+    const bNum = /^\d+$/.test(b.partNumber) ? Number(b.partNumber) : null;
+    if (aNum != null && bNum != null && aNum !== bNum) return aNum - bNum;
+    if (aNum != null && bNum == null) return -1;
+    if (aNum == null && bNum != null) return 1;
+    return a.id - b.id;
+  });
+}
+
+/** Allocate new part numbers by appending after the highest numeric code in use. */
+export function nextAppendPartNumbers(existing: string[], addCount: number): string[] {
+  if (addCount <= 0) return [];
+  const used = new Set(existing.map((value) => value.toUpperCase()));
+  let cursor = 0;
+  for (const value of existing) {
+    if (/^\d+$/.test(value)) cursor = Math.max(cursor, Number(value));
+  }
+  const out: string[] = [];
+  while (out.length < addCount) {
+    cursor += 1;
+    const next = String(cursor);
+    if (used.has(next)) continue;
+    used.add(next);
+    out.push(next);
+  }
+  return out;
+}
+
+export function uniqueRunnerCodes(
+  parts: { runnerCode: string }[],
+): string[] {
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  for (const part of parts) {
+    if (!part.runnerCode || seen.has(part.runnerCode)) continue;
+    seen.add(part.runnerCode);
+    codes.push(part.runnerCode);
+  }
+  return codes;
 }
 
 export const DEFAULT_SECTION_NAMES = [

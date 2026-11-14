@@ -109,7 +109,7 @@ onMounted(async () => {
       </template>
     </PageHeader>
 
-    <p v-if="loading" class="mt-8 text-[color:var(--color-mist)]">{{ t("common.loading") }}</p>
+    <LoadingBlock v-if="loading" class="mt-8" :label="t('common.loading')" />
     <p v-else-if="error" class="mt-8 text-[color:var(--color-watchlist)]">{{ error }}</p>
 
     <EmptyState v-else-if="!kits.length" class="mt-10" :title="t('gunpla.emptyTitle')">

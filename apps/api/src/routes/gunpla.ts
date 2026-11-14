@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../db";
 import {
@@ -10,14 +10,17 @@ import {
 import {
   DEFAULT_SECTION_NAMES,
   iso,
+  nextAppendPartNumbers,
   normalizeColors,
   normalizeKitName,
   normalizePartNumber,
   normalizeRunnerCode,
   normalizeSectionName,
   parseNonNegativeInt,
+  sortPartsForCountSync,
   summarizeParts,
   summarizeSections,
+  uniqueRunnerCodes,
 } from "../lib/gunpla-helpers";
 import { authPlugin, requireUser } from "../plugins/auth";
 
@@ -27,6 +30,8 @@ const runnerDto = t.Object({
   code: t.String(),
   colors: t.String(),
   pieceCountEstimate: t.Number(),
+  partCount: t.Number(),
+  linkedCount: t.Number(),
   sortOrder: t.Number(),
   createdAt: t.String(),
 });
@@ -35,9 +40,11 @@ const partDto = t.Object({
   id: t.Number(),
   kitId: t.Number(),
   runnerId: t.Number(),
-  sectionId: t.Number(),
+  sectionId: t.Union([t.Number(), t.Null()]),
+  sectionName: t.Union([t.String(), t.Null()]),
   partNumber: t.String(),
   runnerCode: t.String(),
+  runnerColors: t.String(),
   label: t.String(),
   isCut: t.Boolean(),
   cutAt: t.Union([t.String(), t.Null()]),
@@ -53,6 +60,7 @@ const sectionDto = t.Object({
   partCount: t.Number(),
   cutCount: t.Number(),
   isComplete: t.Boolean(),
+  runnerCodes: t.Array(t.String()),
   parts: t.Array(partDto),
 });
 
@@ -82,32 +90,24 @@ const kitDetailDto = t.Object({
   completeSectionCount: t.Number(),
   runners: t.Array(runnerDto),
   sections: t.Array(sectionDto),
+  parts: t.Array(partDto),
 });
-
-function toRunnerDto(row: typeof gunplaRunners.$inferSelect) {
-  return {
-    id: row.id,
-    kitId: row.kitId,
-    code: row.code,
-    colors: row.colors,
-    pieceCountEstimate: row.pieceCountEstimate,
-    sortOrder: row.sortOrder,
-    createdAt: row.createdAt.toISOString(),
-  };
-}
 
 function toPartDto(
   row: typeof gunplaParts.$inferSelect,
-  runnerCode: string,
+  runner: { code: string; colors: string },
+  sectionName: string | null,
 ) {
   return {
     id: row.id,
     kitId: row.kitId,
     runnerId: row.runnerId,
     sectionId: row.sectionId,
+    sectionName,
     partNumber: row.partNumber,
-    runnerCode,
-    label: `${runnerCode}-${row.partNumber}`,
+    runnerCode: runner.code,
+    runnerColors: runner.colors,
+    label: `${runner.code}-${row.partNumber}`,
     isCut: row.isCut,
     cutAt: iso(row.cutAt),
     createdAt: row.createdAt.toISOString(),
@@ -132,6 +132,53 @@ async function touchKit(kitId: number) {
     .where(eq(gunplaKits.id, kitId));
 }
 
+async function syncRunnerParts(
+  kitId: number,
+  runnerId: number,
+  targetCount: number,
+) {
+  const existing = await db
+    .select()
+    .from(gunplaParts)
+    .where(and(eq(gunplaParts.kitId, kitId), eq(gunplaParts.runnerId, runnerId)));
+
+  const sorted = sortPartsForCountSync(existing);
+  if (targetCount < sorted.length) {
+    const keep = sorted.slice(0, targetCount);
+    const remove = sorted.slice(targetCount);
+    if (remove.some((part) => part.sectionId != null)) {
+      throw new Error("PARTS_LINKED");
+    }
+    if (remove.length) {
+      await db.delete(gunplaParts).where(
+        inArray(
+          gunplaParts.id,
+          remove.map((part) => part.id),
+        ),
+      );
+    }
+    return keep.length;
+  }
+
+  if (targetCount > sorted.length) {
+    const numbers = nextAppendPartNumbers(
+      sorted.map((part) => part.partNumber),
+      targetCount - sorted.length,
+    );
+    if (numbers.length) {
+      await db.insert(gunplaParts).values(
+        numbers.map((partNumber) => ({
+          kitId,
+          runnerId,
+          sectionId: null,
+          partNumber,
+        })),
+      );
+    }
+  }
+  return targetCount;
+}
+
 async function loadKitDetail(userId: number, kitId: number) {
   const kit = await requireOwnedKit(userId, kitId);
   const runners = await db
@@ -150,13 +197,33 @@ async function loadKitDetail(userId: number, kitId: number) {
     .where(eq(gunplaParts.kitId, kit.id))
     .orderBy(asc(gunplaParts.id));
 
-  const runnerCodeById = new Map(runners.map((runner) => [runner.id, runner.code]));
-  const partsBySection = new Map<number, ReturnType<typeof toPartDto>[]>();
+  const runnerById = new Map(runners.map((runner) => [runner.id, runner]));
+  const sectionNameById = new Map(sections.map((section) => [section.id, section.name]));
+
+  const partDtos = parts.map((part) => {
+    const runner = runnerById.get(part.runnerId);
+    return toPartDto(
+      part,
+      { code: runner?.code ?? "?", colors: runner?.colors ?? "" },
+      part.sectionId != null ? (sectionNameById.get(part.sectionId) ?? null) : null,
+    );
+  });
+
+  const partsBySection = new Map<number, typeof partDtos>();
   for (const section of sections) partsBySection.set(section.id, []);
-  for (const part of parts) {
+  for (const part of partDtos) {
+    if (part.sectionId == null) continue;
     const list = partsBySection.get(part.sectionId) ?? [];
-    list.push(toPartDto(part, runnerCodeById.get(part.runnerId) ?? "?"));
+    list.push(part);
     partsBySection.set(part.sectionId, list);
+  }
+
+  const partsByRunner = new Map<number, typeof partDtos>();
+  for (const runner of runners) partsByRunner.set(runner.id, []);
+  for (const part of partDtos) {
+    const list = partsByRunner.get(part.runnerId) ?? [];
+    list.push(part);
+    partsByRunner.set(part.runnerId, list);
   }
 
   const sectionDtos = sections.map((section) => {
@@ -171,12 +238,15 @@ async function loadKitDetail(userId: number, kitId: number) {
       partCount: summary.partCount,
       cutCount: summary.cutCount,
       isComplete: summary.isComplete,
+      runnerCodes: uniqueRunnerCodes(sectionParts),
       parts: sectionParts,
     };
   });
-  const totals = summarizeSections(
+
+  const sectionTotals = summarizeSections(
     sectionDtos.map((section) => ({ id: section.id, parts: section.parts })),
   );
+  const kitPartsSummary = summarizeParts(partDtos);
 
   return {
     id: kit.id,
@@ -185,12 +255,26 @@ async function loadKitDetail(userId: number, kitId: number) {
     notes: kit.notes,
     createdAt: kit.createdAt.toISOString(),
     updatedAt: kit.updatedAt.toISOString(),
-    partCount: totals.partCount,
-    cutCount: totals.cutCount,
-    sectionCount: totals.sectionCount,
-    completeSectionCount: totals.completeSectionCount,
-    runners: runners.map(toRunnerDto),
+    partCount: kitPartsSummary.partCount,
+    cutCount: kitPartsSummary.cutCount,
+    sectionCount: sectionTotals.sectionCount,
+    completeSectionCount: sectionTotals.completeSectionCount,
+    runners: runners.map((runner) => {
+      const runnerParts = partsByRunner.get(runner.id) ?? [];
+      return {
+        id: runner.id,
+        kitId: runner.kitId,
+        code: runner.code,
+        colors: runner.colors,
+        pieceCountEstimate: runner.pieceCountEstimate,
+        partCount: runnerParts.length,
+        linkedCount: runnerParts.filter((part) => part.sectionId != null).length,
+        sortOrder: runner.sortOrder,
+        createdAt: runner.createdAt.toISOString(),
+      };
+    }),
     sections: sectionDtos,
+    parts: partDtos,
   };
 }
 
@@ -227,7 +311,15 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
     }
     if (error instanceof Error && error.message === "DUPLICATE_PART") {
       set.status = 409;
-      return { error: "That runner part is already linked on this kit" };
+      return { error: "That runner part number is already used" };
+    }
+    if (error instanceof Error && error.message === "PARTS_LINKED") {
+      set.status = 409;
+      return { error: "Unlink parts from sections before reducing the piece count" };
+    }
+    if (error instanceof Error && error.message === "RUNNER_HAS_LINKS") {
+      set.status = 409;
+      return { error: "Unlink all parts from sections before deleting this runner" };
     }
   })
   .get(
@@ -260,8 +352,13 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
         list.push(section);
         sectionsByKit.set(section.kitId, list);
       }
+      const partsByKit = new Map<number, typeof parts>();
       const partsBySection = new Map<number, { isCut: boolean }[]>();
       for (const part of parts) {
+        const kitList = partsByKit.get(part.kitId) ?? [];
+        kitList.push(part);
+        partsByKit.set(part.kitId, kitList);
+        if (part.sectionId == null) continue;
         const list = partsBySection.get(part.sectionId) ?? [];
         list.push({ isCut: part.isCut });
         partsBySection.set(part.sectionId, list);
@@ -273,7 +370,8 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
             id: section.id,
             parts: partsBySection.get(section.id) ?? [],
           }));
-          const totals = summarizeSections(kitSections);
+          const sectionTotals = summarizeSections(kitSections);
+          const kitParts = summarizeParts(partsByKit.get(kit.id) ?? []);
           return {
             id: kit.id,
             userId: kit.userId,
@@ -281,10 +379,10 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
             notes: kit.notes,
             createdAt: kit.createdAt.toISOString(),
             updatedAt: kit.updatedAt.toISOString(),
-            partCount: totals.partCount,
-            cutCount: totals.cutCount,
-            sectionCount: totals.sectionCount,
-            completeSectionCount: totals.completeSectionCount,
+            partCount: kitParts.partCount,
+            cutCount: kitParts.cutCount,
+            sectionCount: sectionTotals.sectionCount,
+            completeSectionCount: sectionTotals.completeSectionCount,
           };
         }),
       };
@@ -323,9 +421,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
           : (body.sectionNames?.length
               ? body.sectionNames
               : [...DEFAULT_SECTION_NAMES]);
-      const names = seed
-        .map(normalizeSectionName)
-        .filter(Boolean);
+      const names = seed.map(normalizeSectionName).filter(Boolean);
       if (names.length) {
         await db.insert(gunplaSections).values(
           names.map((sectionName, index) => ({
@@ -457,14 +553,20 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
           sortOrder: Number(maxSort) + 1,
         })
         .returning();
+
+      await syncRunnerParts(kit.id, runner.id, pieceCountEstimate);
       await touchKit(kit.id);
       set.status = 201;
-      return { runner: toRunnerDto(runner), kit: await loadKitDetail(current.id, kit.id) };
+      const detail = await loadKitDetail(current.id, kit.id);
+      return {
+        runner: detail.runners.find((item) => item.id === runner.id)!,
+        kit: detail,
+      };
     },
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Add a runner to a kit",
+        summary: "Add a runner and materialize 1…N parts from piece count",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
@@ -515,6 +617,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
         const pieceCountEstimate = parseNonNegativeInt(body.pieceCountEstimate);
         if (pieceCountEstimate === null) throw new Error("INVALID_AMOUNT");
         updates.pieceCountEstimate = pieceCountEstimate;
+        await syncRunnerParts(runner.kitId, runner.id, pieceCountEstimate);
       }
       if (Object.keys(updates).length) {
         await db.update(gunplaRunners).set(updates).where(eq(gunplaRunners.id, runner.id));
@@ -525,7 +628,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Update runner code, colors, or estimate",
+        summary: "Update runner; piece count syncs part rows (append / guarded trim)",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
@@ -552,6 +655,19 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
         .limit(1);
       if (!runner) throw new Error("NOT_FOUND");
       await requireOwnedKit(current.id, runner.kitId);
+
+      const [linked] = await db
+        .select({ id: gunplaParts.id })
+        .from(gunplaParts)
+        .where(
+          and(
+            eq(gunplaParts.runnerId, runner.id),
+            isNotNull(gunplaParts.sectionId),
+          ),
+        )
+        .limit(1);
+      if (linked) throw new Error("RUNNER_HAS_LINKS");
+
       await db.delete(gunplaRunners).where(eq(gunplaRunners.id, runner.id));
       await touchKit(runner.kitId);
       set.status = 204;
@@ -559,7 +675,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Delete a runner (cascades linked parts)",
+        summary: "Delete a runner when no parts are section-linked",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
@@ -655,6 +771,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
         .limit(1);
       if (!section) throw new Error("NOT_FOUND");
       await requireOwnedKit(current.id, section.kitId);
+      // FK onDelete set null unlinks parts; then remove the section row.
       await db.delete(gunplaSections).where(eq(gunplaSections.id, section.id));
       await touchKit(section.kitId);
       set.status = 204;
@@ -662,15 +779,15 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Delete a body section (cascades its parts)",
+        summary: "Delete a body section (unlinks parts, keeps them on runners)",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
     },
   )
   .post(
-    "/sections/:id/parts",
-    async ({ user, params, body, set }) => {
+    "/sections/:id/link-empty",
+    async ({ user, params, body }) => {
       const current = requireUser(user);
       const sectionId = Number(params.id);
       if (!Number.isFinite(sectionId) || sectionId <= 0) throw new Error("NOT_FOUND");
@@ -683,10 +800,7 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
       await requireOwnedKit(current.id, section.kitId);
 
       const runnerId = Number(body.runnerId);
-      const partNumber = normalizePartNumber(body.partNumber ?? "");
-      if (!partNumber) throw new Error("INVALID_PART");
       if (!Number.isFinite(runnerId) || runnerId <= 0) throw new Error("NOT_FOUND");
-
       const [runner] = await db
         .select()
         .from(gunplaRunners)
@@ -696,42 +810,115 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
         .limit(1);
       if (!runner) throw new Error("NOT_FOUND");
 
-      const [dup] = await db
-        .select({ id: gunplaParts.id })
-        .from(gunplaParts)
+      await db
+        .update(gunplaParts)
+        .set({ sectionId: section.id })
         .where(
           and(
             eq(gunplaParts.kitId, section.kitId),
             eq(gunplaParts.runnerId, runner.id),
-            eq(gunplaParts.partNumber, partNumber),
+            sql`${gunplaParts.sectionId} is null`,
           ),
-        )
-        .limit(1);
-      if (dup) throw new Error("DUPLICATE_PART");
-
-      await db.insert(gunplaParts).values({
-        kitId: section.kitId,
-        runnerId: runner.id,
-        sectionId: section.id,
-        partNumber,
-      });
+        );
       await touchKit(section.kitId);
-      set.status = 201;
       return { kit: await loadKitDetail(current.id, section.kitId) };
     },
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Link a runner part number to a body section",
+        summary: "Link every unsectioned part on a runner to this section",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
       body: t.Object({
         runnerId: t.Number(),
-        partNumber: t.String({ minLength: 1, maxLength: 32 }),
       }),
       response: {
-        201: t.Object({ kit: kitDetailDto }),
+        200: t.Object({ kit: kitDetailDto }),
+      },
+    },
+  )
+  .patch(
+    "/parts/:id",
+    async ({ user, params, body }) => {
+      const current = requireUser(user);
+      const id = Number(params.id);
+      if (!Number.isFinite(id) || id <= 0) throw new Error("NOT_FOUND");
+      const [part] = await db
+        .select()
+        .from(gunplaParts)
+        .where(eq(gunplaParts.id, id))
+        .limit(1);
+      if (!part) throw new Error("NOT_FOUND");
+      await requireOwnedKit(current.id, part.kitId);
+
+      const updates: Partial<typeof gunplaParts.$inferInsert> = {};
+
+      if (body.partNumber !== undefined) {
+        const partNumber = normalizePartNumber(body.partNumber);
+        if (!partNumber) throw new Error("INVALID_PART");
+        const [dup] = await db
+          .select({ id: gunplaParts.id })
+          .from(gunplaParts)
+          .where(
+            and(
+              eq(gunplaParts.kitId, part.kitId),
+              eq(gunplaParts.runnerId, part.runnerId),
+              eq(gunplaParts.partNumber, partNumber),
+              sql`${gunplaParts.id} <> ${part.id}`,
+            ),
+          )
+          .limit(1);
+        if (dup) throw new Error("DUPLICATE_PART");
+        updates.partNumber = partNumber;
+      }
+
+      if (body.sectionId !== undefined) {
+        if (body.sectionId === null) {
+          updates.sectionId = null;
+        } else {
+          const sectionId = Number(body.sectionId);
+          if (!Number.isFinite(sectionId) || sectionId <= 0) throw new Error("NOT_FOUND");
+          const [section] = await db
+            .select()
+            .from(gunplaSections)
+            .where(
+              and(
+                eq(gunplaSections.id, sectionId),
+                eq(gunplaSections.kitId, part.kitId),
+              ),
+            )
+            .limit(1);
+          if (!section) throw new Error("NOT_FOUND");
+          updates.sectionId = section.id;
+        }
+      }
+
+      if (Object.keys(updates).length) {
+        await db.update(gunplaParts).set(updates).where(eq(gunplaParts.id, part.id));
+        await touchKit(part.kitId);
+      }
+      return {
+        kit: await loadKitDetail(current.id, part.kitId),
+        previousSectionId: part.sectionId,
+      };
+    },
+    {
+      detail: {
+        tags: ["Gunpla"],
+        summary: "Rename a part and/or link/unlink/move its section",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+      body: t.Object({
+        partNumber: t.Optional(t.String({ minLength: 1, maxLength: 32 })),
+        sectionId: t.Optional(t.Union([t.Number(), t.Null()])),
+      }),
+      response: {
+        200: t.Object({
+          kit: kitDetailDto,
+          previousSectionId: t.Union([t.Number(), t.Null()]),
+        }),
       },
     },
   )
@@ -788,14 +975,17 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
         .limit(1);
       if (!part) throw new Error("NOT_FOUND");
       await requireOwnedKit(current.id, part.kitId);
-      await db.delete(gunplaParts).where(eq(gunplaParts.id, part.id));
+      await db
+        .update(gunplaParts)
+        .set({ sectionId: null })
+        .where(eq(gunplaParts.id, part.id));
       await touchKit(part.kitId);
       set.status = 204;
     },
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Unlink a part from its section",
+        summary: "Unlink a part from its section (keeps the runner part row)",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),

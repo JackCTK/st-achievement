@@ -50,7 +50,7 @@ const classes = computed(() => [
     v-bind="{ ...attrs, to: to as string | object }"
     :class="[classes, attrs.class]"
   >
-    <i v-if="loading" class="pi pi-spin pi-spinner" aria-hidden="true" />
+    <ctk-spinner v-if="loading" size="sm" label="Loading" />
     <i v-else-if="icon" :class="icon" aria-hidden="true" />
     <span v-if="label">{{ label }}</span>
     <slot />
@@ -63,7 +63,7 @@ const classes = computed(() => [
     :disabled="disabled || loading"
     :aria-busy="loading || undefined"
   >
-    <i v-if="loading" class="pi pi-spin pi-spinner" aria-hidden="true" />
+    <ctk-spinner v-if="loading" size="sm" label="Loading" />
     <i v-else-if="icon" :class="icon" aria-hidden="true" />
     <span v-if="label">{{ label }}</span>
     <slot />

@@ -74,6 +74,7 @@ onMounted(async () => {
         :title="t('home.gunplaTitle')"
         :body="t('home.gunplaBody')"
         :cta="t('home.gunplaCta')"
+        image="/landing/kit.png"
         tone="gunpla"
       />
       <DestinationCard

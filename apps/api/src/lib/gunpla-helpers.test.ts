@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  nextAppendPartNumbers,
   normalizePartNumber,
   normalizeRunnerCode,
+  sortPartsForCountSync,
   summarizeParts,
   summarizeSections,
 } from "./gunpla-helpers";
@@ -23,9 +25,23 @@ describe("gunpla-helpers", () => {
       { id: 1, parts: [{ isCut: true }, { isCut: true }] },
       { id: 2, parts: [{ isCut: false }] },
     ]);
-    expect(summary.partCount).toBe(3);
-    expect(summary.cutCount).toBe(2);
+    expect(summary.linkedPartCount).toBe(3);
+    expect(summary.linkedCutCount).toBe(2);
     expect(summary.sectionCount).toBe(2);
     expect(summary.completeSectionCount).toBe(1);
+  });
+
+  test("appends part numbers after highest numeric", () => {
+    expect(nextAppendPartNumbers(["1", "2", "12"], 2)).toEqual(["13", "14"]);
+    expect(nextAppendPartNumbers([], 3)).toEqual(["1", "2", "3"]);
+  });
+
+  test("sorts parts for count sync with numeric priority", () => {
+    const sorted = sortPartsForCountSync([
+      { id: 3, partNumber: "A" },
+      { id: 1, partNumber: "10" },
+      { id: 2, partNumber: "2" },
+    ]);
+    expect(sorted.map((part) => part.partNumber)).toEqual(["2", "10", "A"]);
   });
 });

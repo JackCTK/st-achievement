@@ -948,12 +948,16 @@ onUnmounted(() => {
       />
     </header>
 
-    <p v-if="loading" class="px-4 text-[color:var(--color-mist)]" :class="immersive ? 'pt-16' : ''">
-      <span v-if="isAlbum">{{ t("ebookReader.loading") }}</span>
-      <span v-else-if="loadFromCache">{{ t("ebookReader.loading") }}</span>
-      <span v-else-if="loadPercent != null">{{ t("ebookReader.loading") }} {{ loadPercent }}%</span>
-      <span v-else>{{ t("ebookReader.loading") }}</span>
-    </p>
+    <LoadingBlock
+      v-if="loading"
+      class="px-4"
+      :class="immersive ? 'pt-16' : ''"
+      :label="
+        loadPercent != null && !isAlbum && !loadFromCache
+          ? `${t('ebookReader.loading')} ${loadPercent}%`
+          : t('ebookReader.loading')
+      "
+    />
     <p v-else-if="error" class="px-4 text-[color:var(--color-supplies)]" :class="immersive ? 'pt-16' : ''">{{ error }}</p>
 
     <div
@@ -985,8 +989,8 @@ onUnmounted(() => {
             class="pointer-events-none block h-auto w-full max-w-none select-none"
             draggable="false"
           />
-          <div v-else class="flex min-h-[40vh] items-center justify-center text-sm text-[color:var(--color-paper-subtle)]">
-            Loading image {{ index + 1 }}…
+          <div v-else class="flex min-h-[40vh] items-center justify-center">
+            <ctk-spinner size="md" :label="`Loading image ${index + 1}`" />
           </div>
         </div>
       </template>
@@ -995,12 +999,12 @@ onUnmounted(() => {
         ref="canvasRef"
         class="pointer-events-none block h-auto w-full max-w-none select-none"
       />
-      <p
+      <div
         v-if="rendering"
-        class="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-xs text-[color:var(--color-paper-subtle)]"
+        class="pointer-events-none absolute inset-0 flex items-center justify-center"
       >
-        Rendering…
-      </p>
+        <ctk-spinner size="sm" label="Rendering" />
+      </div>
     </div>
   </div>
 </template>

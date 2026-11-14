@@ -132,7 +132,7 @@ onMounted(async () => {
       </RouterLink>
     </div>
 
-    <Message v-if="loading" severity="info" size="small">{{ t("gameDetail.loading") }}</Message>
+    <LoadingBlock v-if="loading" :label="t('gameDetail.loading')" />
     <Message v-else-if="error && !game" severity="error">{{ error }}</Message>
 
     <template v-else-if="game">

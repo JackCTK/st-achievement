@@ -326,9 +326,7 @@ onMounted(async () => {
     </div>
 
     <Message v-if="error" class="mt-4" severity="error" size="small">{{ error }}</Message>
-    <Message v-else-if="authLoading || loading" class="mt-6" severity="info" size="small">
-      Loading…
-    </Message>
+    <LoadingBlock v-else-if="authLoading || loading" class="mt-6" :label="t('common.loading')" />
 
     <EmptyState v-else-if="!items.length" class="mt-10">
       {{ emptyHint }}

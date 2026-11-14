@@ -336,9 +336,7 @@ onMounted(async () => {
     </div>
 
     <Message v-if="error" severity="error" size="small">{{ error }}</Message>
-    <Message v-else-if="authLoading || loading" severity="info" size="small">
-      {{ t("watchlist.loading") }}
-    </Message>
+    <LoadingBlock v-else-if="authLoading || loading" :label="t('watchlist.loading')" />
 
     <template v-else-if="item">
       <div

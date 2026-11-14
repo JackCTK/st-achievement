@@ -765,9 +765,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <Message v-if="authLoading || loading" class="mt-10" severity="info" size="small">
-      {{ t("ebooks.loading") }}
-    </Message>
+    <LoadingBlock v-if="authLoading || loading" class="mt-10" :label="t('ebooks.loading')" />
     <Message v-else-if="error" class="mt-10" severity="error">{{ error }}</Message>
     <p v-else-if="!ebooks.length" class="mt-10 text-[color:var(--color-mist)]">
       {{ t("ebooks.empty") }}

@@ -399,10 +399,11 @@ export const gunplaParts = pgTable(
     runnerId: integer("runner_id")
       .notNull()
       .references(() => gunplaRunners.id, { onDelete: "cascade" }),
-    sectionId: integer("section_id")
-      .notNull()
-      .references(() => gunplaSections.id, { onDelete: "cascade" }),
-    /** Number printed on the runner for this piece, e.g. "1" or "12". */
+    /** Null until linked to a body section; exclusive membership. */
+    sectionId: integer("section_id").references(() => gunplaSections.id, {
+      onDelete: "set null",
+    }),
+    /** Number/code on the runner for this piece, e.g. "1" or "A12". */
     partNumber: varchar("part_number", { length: 32 }).notNull(),
     isCut: boolean("is_cut").notNull().default(false),
     cutAt: timestamp("cut_at", { withTimezone: true }),

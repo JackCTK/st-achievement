@@ -347,9 +347,7 @@ onMounted(async () => {
       </div>
     </AppCard>
 
-    <Message v-if="authLoading || listLoading" class="mt-10 sm:mt-12" severity="info" size="small">
-      {{ t("games.loading") }}
-    </Message>
+    <LoadingBlock v-if="authLoading || listLoading" class="mt-10 sm:mt-12" :label="t('games.loading')" />
     <Message v-else-if="error || listError" class="mt-10 sm:mt-12" severity="error">
       {{ error || listError }}
     </Message>

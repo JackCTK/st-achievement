@@ -2,14 +2,21 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { api, type GunplaKitDetail, type GunplaPart, type GunplaSection } from "../api/client";
+import {
+  api,
+  type GunplaKitDetail,
+  type GunplaPart,
+  type GunplaRunner,
+  type GunplaSection,
+} from "../api/client";
 import { getToken } from "../auth/token";
 import { AppShell, PageHeader } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage } from "../lib/optimistic";
 
-type KitTab = "overview" | "runners" | "sections";
+type KitTab = "overview" | "runners" | "sections" | "summary";
+type SectionStep = "list" | "detail" | "pick-runner" | "link";
 
 const route = useRoute();
 const router = useRouter();
@@ -21,20 +28,30 @@ const kit = ref<GunplaKitDetail | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const busy = ref(false);
+
 const activeSectionId = ref<number | null>(null);
+const sectionStep = ref<SectionStep>("list");
+const linkRunnerId = ref<number | null>(null);
+const partSearch = ref("");
+const expandedRunnerId = ref<number | null>(null);
+const editingPartId = ref<number | null>(null);
+const editingPartNumber = ref("");
 
 const runnerCode = ref("");
 const runnerColors = ref("");
 const runnerCount = ref(0);
-
 const sectionName = ref("");
-const partRunnerId = ref<number | null>(null);
-const partNumber = ref("");
 
 const deleteKitOpen = ref(false);
-const deletePartTarget = ref<GunplaPart | null>(null);
 const deleteSectionTarget = ref<GunplaSection | null>(null);
 const deleteRunnerId = ref<number | null>(null);
+
+const undoMove = ref<{
+  partId: number;
+  previousSectionId: number | null;
+  label: string;
+  fromName: string;
+} | null>(null);
 
 const kitId = computed(() => Number(route.params.id));
 
@@ -42,12 +59,15 @@ const tabOptions = computed(() => [
   { label: t("gunpla.tabOverview"), value: "overview" as const },
   { label: t("gunpla.tabRunners"), value: "runners" as const },
   { label: t("gunpla.tabSections"), value: "sections" as const },
+  { label: t("gunpla.tabSummary"), value: "summary" as const },
 ]);
 
 const activeTab = computed<KitTab>({
   get() {
     const raw = String(route.query.tab ?? "overview");
-    if (raw === "runners" || raw === "sections" || raw === "overview") return raw;
+    if (raw === "runners" || raw === "sections" || raw === "summary" || raw === "overview") {
+      return raw;
+    }
     return "overview";
   },
   set(tab) {
@@ -63,6 +83,39 @@ const activeSection = computed(
   () => kit.value?.sections.find((section) => section.id === activeSectionId.value) ?? null,
 );
 
+const linkRunner = computed(
+  () => kit.value?.runners.find((runner) => runner.id === linkRunnerId.value) ?? null,
+);
+
+const linkParts = computed(() => {
+  if (!kit.value || linkRunnerId.value == null) return [] as GunplaPart[];
+  const q = partSearch.value.trim().toUpperCase();
+  return kit.value.parts
+    .filter((part) => part.runnerId === linkRunnerId.value)
+    .filter((part) => {
+      if (!q) return true;
+      return (
+        part.partNumber.toUpperCase().includes(q) ||
+        part.label.toUpperCase().includes(q) ||
+        (part.sectionName?.toUpperCase().includes(q) ?? false)
+      );
+    })
+    .slice()
+    .sort((a, b) => {
+      const aNum = /^\d+$/.test(a.partNumber) ? Number(a.partNumber) : null;
+      const bNum = /^\d+$/.test(b.partNumber) ? Number(b.partNumber) : null;
+      if (aNum != null && bNum != null && aNum !== bNum) return aNum - bNum;
+      return a.partNumber.localeCompare(b.partNumber);
+    });
+});
+
+const emptyOnLinkRunnerCount = computed(() => {
+  if (!kit.value || linkRunnerId.value == null) return 0;
+  return kit.value.parts.filter(
+    (part) => part.runnerId === linkRunnerId.value && part.sectionId == null,
+  ).length;
+});
+
 const overviewLabel = computed(() => {
   if (!kit.value) return "";
   if (!kit.value.partCount) return t("gunpla.noPartsYet");
@@ -74,25 +127,105 @@ const overviewLabel = computed(() => {
   });
 });
 
+const summaryBySection = computed(() => {
+  if (!kit.value) return [];
+  return kit.value.sections.map((section) => {
+    const byRunner = new Map<
+      number,
+      { code: string; colors: string; numbers: string[] }
+    >();
+    for (const part of section.parts) {
+      const entry = byRunner.get(part.runnerId) ?? {
+        code: part.runnerCode,
+        colors: part.runnerColors,
+        numbers: [],
+      };
+      entry.numbers.push(part.partNumber);
+      byRunner.set(part.runnerId, entry);
+    }
+    return {
+      section,
+      runners: [...byRunner.values()].map((entry) => ({
+        ...entry,
+        numbers: entry.numbers.join(", "),
+      })),
+    };
+  });
+});
+
 function applyKit(next: GunplaKitDetail) {
   kit.value = next;
   if (
     activeSectionId.value == null ||
     !next.sections.some((section) => section.id === activeSectionId.value)
   ) {
-    activeSectionId.value = next.sections[0]?.id ?? null;
+    activeSectionId.value = null;
+    sectionStep.value = "list";
   }
   if (
-    partRunnerId.value == null ||
-    !next.runners.some((runner) => runner.id === partRunnerId.value)
+    linkRunnerId.value != null &&
+    !next.runners.some((runner) => runner.id === linkRunnerId.value)
   ) {
-    partRunnerId.value = next.runners[0]?.id ?? null;
+    linkRunnerId.value = null;
+    if (sectionStep.value === "link") sectionStep.value = "pick-runner";
   }
 }
 
 function openSection(sectionId: number) {
   activeSectionId.value = sectionId;
+  sectionStep.value = "detail";
+  linkRunnerId.value = null;
+  partSearch.value = "";
   activeTab.value = "sections";
+}
+
+function backToSectionList() {
+  sectionStep.value = "list";
+  activeSectionId.value = null;
+  linkRunnerId.value = null;
+  partSearch.value = "";
+  undoMove.value = null;
+}
+
+function backToSectionDetail() {
+  sectionStep.value = "detail";
+  linkRunnerId.value = null;
+  partSearch.value = "";
+}
+
+function startLinkFlow() {
+  if (!activeSectionId.value) return;
+  sectionStep.value = "pick-runner";
+  linkRunnerId.value = null;
+  partSearch.value = "";
+}
+
+function pickRunnerForLink(runnerId: number) {
+  linkRunnerId.value = runnerId;
+  partSearch.value = "";
+  sectionStep.value = "link";
+}
+
+function runnerParts(runnerId: number) {
+  return (kit.value?.parts ?? [])
+    .filter((part) => part.runnerId === runnerId)
+    .slice()
+    .sort((a, b) => {
+      const aNum = /^\d+$/.test(a.partNumber) ? Number(a.partNumber) : null;
+      const bNum = /^\d+$/.test(b.partNumber) ? Number(b.partNumber) : null;
+      if (aNum != null && bNum != null && aNum !== bNum) return aNum - bNum;
+      return a.partNumber.localeCompare(b.partNumber);
+    });
+}
+
+function sectionMeta(section: GunplaSection) {
+  const runners = section.runnerCodes.length
+    ? section.runnerCodes.join(", ")
+    : t("gunpla.noRunnersLinked");
+  return t("gunpla.sectionMeta", {
+    count: section.partCount,
+    runners,
+  });
 }
 
 async function load() {
@@ -134,6 +267,22 @@ async function addRunner() {
   }
 }
 
+async function updateRunnerCount(runner: GunplaRunner, value: number | null) {
+  const count = Math.max(0, Number(value) || 0);
+  if (count === runner.pieceCountEstimate) return;
+  busy.value = true;
+  try {
+    const { kit: next } = await api.updateGunplaRunner(runner.id, {
+      pieceCountEstimate: count,
+    });
+    applyKit(next);
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function addSection() {
   const name = sectionName.value.trim();
   if (!name) {
@@ -144,33 +293,8 @@ async function addSection() {
   try {
     const { kit: next, sectionId } = await api.addGunplaSection(kitId.value, name);
     applyKit(next);
-    activeSectionId.value = sectionId;
+    openSection(sectionId);
     sectionName.value = "";
-  } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function addPart() {
-  if (!activeSectionId.value || !partRunnerId.value) {
-    showError(t("gunpla.needRunnerAndSection"));
-    return;
-  }
-  const number = partNumber.value.trim();
-  if (!number) {
-    showError(t("gunpla.enterPartNumber"));
-    return;
-  }
-  busy.value = true;
-  try {
-    const { kit: next } = await api.addGunplaPart(activeSectionId.value, {
-      runnerId: Number(partRunnerId.value),
-      partNumber: number,
-    });
-    applyKit(next);
-    partNumber.value = "";
   } catch (e) {
     showError(errorMessage(e, t("gunpla.saveFailed")));
   } finally {
@@ -191,17 +315,98 @@ async function setCut(part: GunplaPart, isCut: boolean) {
   }
 }
 
-async function confirmDeletePart() {
-  const target = deletePartTarget.value;
-  if (!target) return;
-  if (target.isCut && !window.confirm(t("gunpla.deleteCutPartWarn"))) {
+async function setPartLinked(part: GunplaPart, linked: boolean) {
+  if (!activeSectionId.value) return;
+  const targetSectionId = linked ? activeSectionId.value : null;
+  const already =
+    linked ? part.sectionId === activeSectionId.value : part.sectionId == null;
+  if (already) return;
+
+  const previousSectionId = part.sectionId;
+  const fromName =
+    previousSectionId != null && previousSectionId !== activeSectionId.value
+      ? (part.sectionName ?? t("gunpla.otherSection"))
+      : "";
+
+  busy.value = true;
+  try {
+    const { kit: next } = await api.updateGunplaPart(part.id, {
+      sectionId: targetSectionId,
+    });
+    applyKit(next);
+    if (linked && previousSectionId != null && previousSectionId !== activeSectionId.value) {
+      undoMove.value = {
+        partId: part.id,
+        previousSectionId,
+        label: part.label,
+        fromName,
+      };
+    } else {
+      undoMove.value = null;
+    }
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function undoLastMove() {
+  const pending = undoMove.value;
+  if (!pending) return;
+  busy.value = true;
+  try {
+    const { kit: next } = await api.updateGunplaPart(pending.partId, {
+      sectionId: pending.previousSectionId,
+    });
+    applyKit(next);
+    undoMove.value = null;
+    showSuccess(t("gunpla.undoDone"));
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function linkAllEmpty() {
+  if (!activeSectionId.value || linkRunnerId.value == null) return;
+  busy.value = true;
+  try {
+    const { kit: next } = await api.linkGunplaEmptyParts(
+      activeSectionId.value,
+      linkRunnerId.value,
+    );
+    applyKit(next);
+    undoMove.value = null;
+    showSuccess(t("gunpla.linkedEmpty"));
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  } finally {
+    busy.value = false;
+  }
+}
+
+function startEditPart(part: GunplaPart) {
+  editingPartId.value = part.id;
+  editingPartNumber.value = part.partNumber;
+}
+
+async function savePartNumber(part: GunplaPart) {
+  const nextNumber = editingPartNumber.value.trim();
+  if (!nextNumber) {
+    showError(t("gunpla.enterPartNumber"));
+    return;
+  }
+  if (nextNumber === part.partNumber) {
+    editingPartId.value = null;
     return;
   }
   busy.value = true;
   try {
-    await api.deleteGunplaPart(target.id);
-    deletePartTarget.value = null;
-    await load();
+    const { kit: next } = await api.updateGunplaPart(part.id, { partNumber: nextNumber });
+    applyKit(next);
+    editingPartId.value = null;
   } catch (e) {
     showError(errorMessage(e, t("gunpla.saveFailed")));
   } finally {
@@ -212,13 +417,11 @@ async function confirmDeletePart() {
 async function confirmDeleteSection() {
   const target = deleteSectionTarget.value;
   if (!target) return;
-  if (target.cutCount > 0 && !window.confirm(t("gunpla.deleteSectionWarn"))) {
-    return;
-  }
   busy.value = true;
   try {
     await api.deleteGunplaSection(target.id);
     deleteSectionTarget.value = null;
+    if (activeSectionId.value === target.id) backToSectionList();
     await load();
   } catch (e) {
     showError(errorMessage(e, t("gunpla.saveFailed")));
@@ -230,18 +433,11 @@ async function confirmDeleteSection() {
 async function confirmDeleteRunner() {
   const id = deleteRunnerId.value;
   if (id == null) return;
-  const runner = kit.value?.runners.find((item) => item.id === id);
-  const linkedCuts =
-    kit.value?.sections
-      .flatMap((section) => section.parts)
-      .filter((part) => part.runnerId === id && part.isCut).length ?? 0;
-  if (linkedCuts > 0 && !window.confirm(t("gunpla.deleteRunnerWarn", { code: runner?.code ?? "" }))) {
-    return;
-  }
   busy.value = true;
   try {
     await api.deleteGunplaRunner(id);
     deleteRunnerId.value = null;
+    if (expandedRunnerId.value === id) expandedRunnerId.value = null;
     await load();
   } catch (e) {
     showError(errorMessage(e, t("gunpla.saveFailed")));
@@ -309,7 +505,7 @@ onMounted(async () => {
       </template>
     </PageHeader>
 
-    <p v-if="loading" class="mt-8 text-[color:var(--color-mist)]">{{ t("common.loading") }}</p>
+    <LoadingBlock v-if="loading" class="mt-8" :label="t('common.loading')" />
     <p v-else-if="error" class="mt-8 text-[color:var(--color-watchlist)]">{{ error }}</p>
 
     <template v-else-if="kit">
@@ -369,6 +565,14 @@ onMounted(async () => {
             :label="`${t('gunpla.tabSections')} (${kit.sections.length})`"
             @click="activeTab = 'sections'"
           />
+          <Button
+            type="button"
+            size="small"
+            severity="secondary"
+            outlined
+            :label="t('gunpla.tabSummary')"
+            @click="activeTab = 'summary'"
+          />
         </div>
 
         <h3 class="mb-0 mt-6 text-sm font-bold uppercase tracking-wide text-[color:var(--color-mist)]">
@@ -413,24 +617,94 @@ onMounted(async () => {
           <li
             v-for="runner in kit.runners"
             :key="runner.id"
-            class="flex items-center justify-between gap-2 rounded border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] px-3 py-2"
+            class="rounded border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)]"
           >
-            <div class="min-w-0">
-              <p class="m-0 font-bold text-[color:var(--color-ink)]">{{ runner.code }}</p>
-              <p class="m-0 truncate text-xs text-[color:var(--color-ink-soft)]">
-                {{ runner.colors || t("gunpla.noColors") }}
-                <span v-if="runner.pieceCountEstimate"> · ~{{ runner.pieceCountEstimate }}</span>
-              </p>
+            <div class="flex items-center justify-between gap-2 px-3 py-2">
+              <button
+                type="button"
+                class="min-w-0 flex-1 text-left"
+                @click="expandedRunnerId = expandedRunnerId === runner.id ? null : runner.id"
+              >
+                <p class="m-0 font-bold text-[color:var(--color-ink)]">{{ runner.code }}</p>
+                <p class="m-0 truncate text-xs text-[color:var(--color-ink-soft)]">
+                  {{ runner.colors || t("gunpla.noColors") }}
+                  · {{ t("gunpla.runnerPartStats", { count: runner.partCount, linked: runner.linkedCount }) }}
+                </p>
+              </button>
+              <Button
+                type="button"
+                icon="pi pi-trash"
+                severity="danger"
+                text
+                rounded
+                :disabled="busy || runner.linkedCount > 0"
+                :title="runner.linkedCount > 0 ? t('gunpla.deleteRunnerBlocked') : undefined"
+                @click="deleteRunnerId = runner.id"
+              />
             </div>
-            <Button
-              type="button"
-              icon="pi pi-trash"
-              severity="danger"
-              text
-              rounded
-              :disabled="busy"
-              @click="deleteRunnerId = runner.id"
-            />
+
+            <div
+              v-if="expandedRunnerId === runner.id"
+              class="space-y-3 border-t border-[color:var(--color-line)] px-3 py-3"
+            >
+              <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+                {{ t("gunpla.pieceCount") }}
+                <InputNumber
+                  class="mt-1 w-full"
+                  :model-value="runner.pieceCountEstimate"
+                  :min="0"
+                  :disabled="busy"
+                  @update:model-value="(value: number | null) => updateRunnerCount(runner, value)"
+                />
+              </label>
+
+              <ul class="space-y-2">
+                <li
+                  v-for="part in runnerParts(runner.id)"
+                  :key="part.id"
+                  class="flex items-center gap-2 rounded border border-[color:var(--color-line)] px-2 py-2"
+                >
+                  <Checkbox
+                    binary
+                    :model-value="part.isCut"
+                    :disabled="busy"
+                    @update:model-value="(value: boolean) => setCut(part, value)"
+                  />
+                  <template v-if="editingPartId === part.id">
+                    <InputText
+                      v-model="editingPartNumber"
+                      class="min-w-0 flex-1"
+                      @keyup.enter="savePartNumber(part)"
+                    />
+                    <Button
+                      type="button"
+                      size="small"
+                      :label="t('common.save')"
+                      :loading="busy"
+                      @click="savePartNumber(part)"
+                    />
+                  </template>
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="min-w-0 flex-1 text-left text-sm font-medium text-[color:var(--color-ink)]"
+                      @click="startEditPart(part)"
+                    >
+                      {{ part.label }}
+                      <span
+                        v-if="part.sectionName"
+                        class="ml-1 text-xs font-normal text-[color:var(--color-mist)]"
+                      >
+                        · {{ part.sectionName }}
+                      </span>
+                    </button>
+                  </template>
+                </li>
+                <li v-if="!runner.partCount" class="text-sm text-[color:var(--color-mist)]">
+                  {{ t("gunpla.runnerNoParts") }}
+                </li>
+              </ul>
+            </div>
           </li>
           <li v-if="!kit.runners.length" class="text-sm text-[color:var(--color-mist)]">
             {{ t("gunpla.runnersEmpty") }}
@@ -457,48 +731,62 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- Body sections -->
-      <section v-else class="mt-5">
-        <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
-          {{ t("gunpla.sections") }}
-        </h2>
-        <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.sectionsHint") }}</p>
+      <!-- Sections -->
+      <section v-else-if="activeTab === 'sections'" class="mt-5">
+        <!-- List -->
+        <template v-if="sectionStep === 'list'">
+          <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
+            {{ t("gunpla.sections") }}
+          </h2>
+          <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.sectionsHint") }}</p>
 
-        <div class="mt-4 flex flex-wrap gap-2">
+          <ul class="mt-4 space-y-2">
+            <li v-for="section in kit.sections" :key="section.id">
+              <button
+                type="button"
+                class="flex w-full items-start justify-between gap-3 rounded-[6px] border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] px-3 py-3 text-left"
+                @click="openSection(section.id)"
+              >
+                <span class="min-w-0">
+                  <span class="block font-bold text-[color:var(--color-ink)]">{{ section.name }}</span>
+                  <span class="mt-0.5 block text-xs text-[color:var(--color-ink-soft)]">
+                    {{ sectionMeta(section) }}
+                  </span>
+                </span>
+                <span class="shrink-0 text-xs font-semibold text-[color:var(--color-mist)]">
+                  {{ section.cutCount }}/{{ section.partCount }}
+                </span>
+              </button>
+            </li>
+            <li v-if="!kit.sections.length" class="text-sm text-[color:var(--color-mist)]">
+              {{ t("gunpla.overviewNoSections") }}
+            </li>
+          </ul>
+
+          <div class="mt-4 flex gap-2">
+            <InputText
+              v-model="sectionName"
+              class="min-w-0 flex-1"
+              :placeholder="t('gunpla.sectionNamePlaceholder')"
+            />
+            <Button type="button" :label="t('common.add')" :loading="busy" @click="addSection" />
+          </div>
+        </template>
+
+        <!-- Section detail -->
+        <template v-else-if="sectionStep === 'detail' && activeSection">
           <button
-            v-for="section in kit.sections"
-            :key="section.id"
             type="button"
-            class="rounded-full border-[2px] border-[color:var(--color-panel-ink)] px-3 py-1.5 text-xs font-bold uppercase tracking-wide"
-            :class="
-              section.id === activeSectionId
-                ? 'bg-[color:var(--color-gunpla)] text-white'
-                : 'bg-[color:var(--color-bg-soft)] text-[color:var(--color-ink)]'
-            "
-            @click="activeSectionId = section.id"
+            class="mb-3 text-sm font-medium text-[color:var(--color-gunpla)]"
+            @click="backToSectionList"
           >
-            {{ section.name }}
-            <span class="opacity-80"> {{ section.cutCount }}/{{ section.partCount }}</span>
+            ← {{ t("gunpla.backToSections") }}
           </button>
-        </div>
 
-        <div class="mt-3 flex gap-2">
-          <InputText
-            v-model="sectionName"
-            class="min-w-0 flex-1"
-            :placeholder="t('gunpla.sectionNamePlaceholder')"
-          />
-          <Button type="button" :label="t('common.add')" :loading="busy" @click="addSection" />
-        </div>
-
-        <div
-          v-if="activeSection"
-          class="mt-4 rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4"
-        >
           <div class="flex items-center justify-between gap-2">
-            <h3 class="m-0 text-lg font-bold text-[color:var(--color-ink)]">
+            <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
               {{ activeSection.name }}
-            </h3>
+            </h2>
             <Button
               type="button"
               icon="pi pi-trash"
@@ -509,6 +797,9 @@ onMounted(async () => {
               @click="deleteSectionTarget = activeSection"
             />
           </div>
+          <p class="mt-1 text-sm text-[color:var(--color-ink-soft)]">
+            {{ sectionMeta(activeSection) }}
+          </p>
           <p
             v-if="activeSection.isComplete"
             class="mt-1 text-sm font-medium text-[color:var(--color-gunpla)]"
@@ -541,7 +832,7 @@ onMounted(async () => {
                 text
                 rounded
                 :disabled="busy"
-                @click="deletePartTarget = part"
+                @click="setPartLinked(part, false)"
               />
             </li>
             <li v-if="!activeSection.parts.length" class="text-sm text-[color:var(--color-mist)]">
@@ -549,41 +840,212 @@ onMounted(async () => {
             </li>
           </ul>
 
-          <div class="mt-4 space-y-2">
-            <Select
-              v-model="partRunnerId"
-              :options="kit.runners"
-              option-label="code"
-              option-value="id"
-              :placeholder="t('gunpla.pickRunner')"
-              class="w-full"
-              :disabled="!kit.runners.length"
-            />
-            <div class="flex gap-2">
-              <InputText
-                v-model="partNumber"
-                class="min-w-0 flex-1"
-                :placeholder="t('gunpla.partNumberPlaceholder')"
-              />
-              <Button
-                type="button"
-                :label="t('gunpla.linkPart')"
-                :loading="busy"
-                :disabled="!kit.runners.length"
-                @click="addPart"
-              />
-            </div>
-            <p v-if="!kit.runners.length" class="m-0 text-xs text-[color:var(--color-mist)]">
-              {{ t("gunpla.needRunnersFirst") }}
+          <Button
+            type="button"
+            class="mt-4 w-full"
+            :label="t('gunpla.linkFromRunner')"
+            :disabled="!kit.runners.length"
+            @click="startLinkFlow"
+          />
+          <p v-if="!kit.runners.length" class="mt-2 text-xs text-[color:var(--color-mist)]">
+            {{ t("gunpla.needRunnersFirst") }}
+            <button
+              type="button"
+              class="font-semibold text-[color:var(--color-gunpla)]"
+              @click="activeTab = 'runners'"
+            >
+              {{ t("gunpla.tabRunners") }}
+            </button>
+          </p>
+        </template>
+
+        <!-- Pick runner -->
+        <template v-else-if="sectionStep === 'pick-runner' && activeSection">
+          <button
+            type="button"
+            class="mb-3 text-sm font-medium text-[color:var(--color-gunpla)]"
+            @click="backToSectionDetail"
+          >
+            ← {{ activeSection.name }}
+          </button>
+          <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
+            {{ t("gunpla.chooseRunner") }}
+          </h2>
+          <p class="mt-1 text-sm text-[color:var(--color-mist)]">
+            {{ t("gunpla.chooseRunnerHint") }}
+          </p>
+          <ul class="mt-4 space-y-2">
+            <li v-for="runner in kit.runners" :key="runner.id">
               <button
                 type="button"
-                class="font-semibold text-[color:var(--color-gunpla)]"
-                @click="activeTab = 'runners'"
+                class="flex w-full items-center justify-between gap-3 rounded-[6px] border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] px-3 py-3 text-left"
+                @click="pickRunnerForLink(runner.id)"
               >
-                {{ t("gunpla.tabRunners") }}
+                <span>
+                  <span class="block font-bold text-[color:var(--color-ink)]">{{ runner.code }}</span>
+                  <span class="mt-0.5 block text-xs text-[color:var(--color-ink-soft)]">
+                    {{ runner.colors || t("gunpla.noColors") }}
+                    · {{ t("gunpla.runnerPartStats", { count: runner.partCount, linked: runner.linkedCount }) }}
+                  </span>
+                </span>
               </button>
-            </p>
+            </li>
+          </ul>
+        </template>
+
+        <!-- Link checkboxes -->
+        <template v-else-if="sectionStep === 'link' && activeSection && linkRunner">
+          <button
+            type="button"
+            class="mb-3 text-sm font-medium text-[color:var(--color-gunpla)]"
+            @click="sectionStep = 'pick-runner'; linkRunnerId = null; partSearch = ''"
+          >
+            ← {{ t("gunpla.chooseRunner") }}
+          </button>
+
+          <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
+            {{ activeSection.name }} · {{ linkRunner.code }}
+          </h2>
+          <p class="mt-1 text-sm text-[color:var(--color-mist)]">
+            {{ linkRunner.colors || t("gunpla.noColors") }}
+          </p>
+
+          <div
+            v-if="undoMove"
+            class="mt-3 flex items-center justify-between gap-2 rounded border border-[color:var(--color-gunpla)] bg-[color:var(--color-gunpla-soft)] px-3 py-2 text-sm"
+          >
+            <span class="min-w-0 text-[color:var(--color-ink)]">
+              {{ t("gunpla.movedFrom", { label: undoMove.label, from: undoMove.fromName }) }}
+            </span>
+            <Button
+              type="button"
+              size="small"
+              severity="secondary"
+              outlined
+              :label="t('gunpla.undo')"
+              :loading="busy"
+              @click="undoLastMove"
+            />
           </div>
+
+          <InputText
+            v-model="partSearch"
+            class="mt-3 w-full"
+            :placeholder="t('gunpla.searchParts')"
+          />
+
+          <Button
+            type="button"
+            class="mt-3 w-full"
+            severity="secondary"
+            outlined
+            :label="t('gunpla.linkAllEmpty', { count: emptyOnLinkRunnerCount })"
+            :disabled="busy || emptyOnLinkRunnerCount === 0"
+            :loading="busy"
+            @click="linkAllEmpty"
+          />
+
+          <ul class="mt-4 space-y-2">
+            <li
+              v-for="part in linkParts"
+              :key="part.id"
+              class="flex items-center gap-3 rounded border border-[color:var(--color-line)] bg-[color:var(--color-bg-soft)] px-3 py-2"
+            >
+              <Checkbox
+                binary
+                :model-value="part.sectionId === activeSection.id"
+                :disabled="busy"
+                @update:model-value="(value: boolean) => setPartLinked(part, value)"
+              />
+              <div class="min-w-0 flex-1">
+                <template v-if="editingPartId === part.id">
+                  <div class="flex gap-2">
+                    <InputText
+                      v-model="editingPartNumber"
+                      class="min-w-0 flex-1"
+                      @keyup.enter="savePartNumber(part)"
+                    />
+                    <Button
+                      type="button"
+                      size="small"
+                      :label="t('common.save')"
+                      :loading="busy"
+                      @click="savePartNumber(part)"
+                    />
+                  </div>
+                </template>
+                <button
+                  v-else
+                  type="button"
+                  class="block w-full text-left text-sm font-medium text-[color:var(--color-ink)]"
+                  @click="startEditPart(part)"
+                >
+                  {{ part.label }}
+                </button>
+                <p
+                  v-if="part.sectionId != null && part.sectionId !== activeSection.id"
+                  class="m-0 text-xs text-[color:var(--color-mist)]"
+                >
+                  {{ part.sectionName }}
+                </p>
+              </div>
+            </li>
+            <li v-if="!linkParts.length" class="text-sm text-[color:var(--color-mist)]">
+              {{ t("gunpla.noMatchingParts") }}
+            </li>
+          </ul>
+
+          <Button
+            type="button"
+            class="mt-4 w-full"
+            severity="secondary"
+            :label="t('gunpla.donePickAnother')"
+            @click="sectionStep = 'pick-runner'; linkRunnerId = null; partSearch = ''"
+          />
+        </template>
+      </section>
+
+      <!-- Summary -->
+      <section v-else class="mt-5">
+        <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
+          {{ t("gunpla.summaryTitle") }}
+        </h2>
+        <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.summaryHint") }}</p>
+
+        <div class="mt-4 space-y-4">
+          <article
+            v-for="block in summaryBySection"
+            :key="block.section.id"
+            class="rounded-[6px] border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4"
+          >
+            <h3 class="m-0 text-base font-bold text-[color:var(--color-ink)]">
+              {{ block.section.name }}
+            </h3>
+            <p
+              v-if="!block.runners.length"
+              class="mt-2 text-sm text-[color:var(--color-mist)]"
+            >
+              {{ t("gunpla.summaryEmptySection") }}
+            </p>
+            <ul v-else class="mt-3 space-y-2">
+              <li
+                v-for="runner in block.runners"
+                :key="`${block.section.id}-${runner.code}`"
+                class="text-sm"
+              >
+                <p class="m-0 font-semibold text-[color:var(--color-ink)]">
+                  {{ runner.code }}
+                  <span class="font-normal text-[color:var(--color-ink-soft)]">
+                    · {{ runner.colors || t("gunpla.noColors") }}
+                  </span>
+                </p>
+                <p class="m-0 text-[color:var(--color-mist)]">{{ runner.numbers }}</p>
+              </li>
+            </ul>
+          </article>
+          <p v-if="!summaryBySection.length" class="text-sm text-[color:var(--color-mist)]">
+            {{ t("gunpla.overviewNoSections") }}
+          </p>
         </div>
       </section>
     </template>
@@ -593,21 +1055,6 @@ onMounted(async () => {
       <template #footer>
         <Button :label="t('common.cancel')" severity="secondary" outlined @click="deleteKitOpen = false" />
         <Button :label="t('common.delete')" severity="danger" :loading="busy" @click="confirmDeleteKit" />
-      </template>
-    </Dialog>
-
-    <Dialog
-      :visible="Boolean(deletePartTarget)"
-      modal
-      :header="t('gunpla.deletePartHeader')"
-      @update:visible="(value: boolean) => { if (!value) deletePartTarget = null }"
-    >
-      <p class="m-0 text-sm">
-        {{ t("gunpla.deletePartBody", { label: deletePartTarget?.label }) }}
-      </p>
-      <template #footer>
-        <Button :label="t('common.cancel')" severity="secondary" outlined @click="deletePartTarget = null" />
-        <Button :label="t('common.delete')" severity="danger" :loading="busy" @click="confirmDeletePart" />
       </template>
     </Dialog>
 

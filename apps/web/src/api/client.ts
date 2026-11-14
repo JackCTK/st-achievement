@@ -283,6 +283,8 @@ export type GunplaRunner = {
   code: string;
   colors: string;
   pieceCountEstimate: number;
+  partCount: number;
+  linkedCount: number;
   sortOrder: number;
   createdAt: string;
 };
@@ -291,9 +293,11 @@ export type GunplaPart = {
   id: number;
   kitId: number;
   runnerId: number;
-  sectionId: number;
+  sectionId: number | null;
+  sectionName: string | null;
   partNumber: string;
   runnerCode: string;
+  runnerColors: string;
   label: string;
   isCut: boolean;
   cutAt: string | null;
@@ -309,6 +313,7 @@ export type GunplaSection = {
   partCount: number;
   cutCount: number;
   isComplete: boolean;
+  runnerCodes: string[];
   parts: GunplaPart[];
 };
 
@@ -328,6 +333,7 @@ export type GunplaKitSummary = {
 export type GunplaKitDetail = GunplaKitSummary & {
   runners: GunplaRunner[];
   sections: GunplaSection[];
+  parts: GunplaPart[];
 };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -865,17 +871,28 @@ export const api = {
     }),
   deleteGunplaSection: (id: number) =>
     request<void>(`/gunpla/sections/${id}`, { method: "DELETE" }),
-  addGunplaPart: (sectionId: number, body: { runnerId: number; partNumber: string }) =>
-    request<{ kit: GunplaKitDetail }>(`/gunpla/sections/${sectionId}/parts`, {
+  linkGunplaEmptyParts: (sectionId: number, runnerId: number) =>
+    request<{ kit: GunplaKitDetail }>(`/gunpla/sections/${sectionId}/link-empty`, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify({ runnerId }),
     }),
+  updateGunplaPart: (
+    id: number,
+    patch: { partNumber?: string; sectionId?: number | null },
+  ) =>
+    request<{ kit: GunplaKitDetail; previousSectionId: number | null }>(
+      `/gunpla/parts/${id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      },
+    ),
   setGunplaPartCut: (id: number, isCut: boolean) =>
     request<{ kit: GunplaKitDetail }>(`/gunpla/parts/${id}/cut`, {
       method: "PATCH",
       body: JSON.stringify({ isCut }),
     }),
-  deleteGunplaPart: (id: number) =>
+  unlinkGunplaPart: (id: number) =>
     request<void>(`/gunpla/parts/${id}`, { method: "DELETE" }),
 
   /** Chunked PDF split — no client-side size cap (supports ~1GB+). */
