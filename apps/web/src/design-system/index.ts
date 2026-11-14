@@ -4,6 +4,8 @@ export { default as PageHeader } from "./molecules/PageHeader.vue";
 export { default as AppCard } from "./molecules/AppCard.vue";
 export { default as EmptyState } from "./molecules/EmptyState.vue";
 export { default as LoadingBlock } from "./molecules/LoadingBlock.vue";
+export { default as RunnerColorDots } from "./molecules/RunnerColorDots.vue";
+export { default as RunnerColorPicker } from "./molecules/RunnerColorPicker.vue";
 export { default as SectionTitle } from "./molecules/SectionTitle.vue";
 export { default as DestinationCard } from "./molecules/DestinationCard.vue";
 export { default as AppNav } from "./organisms/AppNav.vue";
