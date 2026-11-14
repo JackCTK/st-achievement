@@ -43,6 +43,10 @@ import cc.ctkplayground.steamtracker.ui.games.GameDetailScreen
 import cc.ctkplayground.steamtracker.ui.games.GameDetailViewModel
 import cc.ctkplayground.steamtracker.ui.games.GamesScreen
 import cc.ctkplayground.steamtracker.ui.games.GamesViewModel
+import cc.ctkplayground.steamtracker.ui.gunpla.GunplaKitScreen
+import cc.ctkplayground.steamtracker.ui.gunpla.GunplaKitViewModel
+import cc.ctkplayground.steamtracker.ui.gunpla.GunplaListScreen
+import cc.ctkplayground.steamtracker.ui.gunpla.GunplaListViewModel
 import cc.ctkplayground.steamtracker.ui.settings.SettingsScreen
 import cc.ctkplayground.steamtracker.ui.settings.SettingsViewModel
 import cc.ctkplayground.steamtracker.ui.theme.SteamTrackerTheme
@@ -162,7 +166,7 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
             return@LaunchedEffect
         }
 
-        // Home + Games need Steam. Ebooks / Settings / reader stay available.
+        // Home + Games need Steam. Ebooks / Kits / Settings stay available.
         if (user.steamId.isNullOrBlank() &&
             !Routes.isSteamOptionalTab(current) &&
             current != Routes.LinkSteam
@@ -189,6 +193,10 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    fun openKit(kitId: Int) {
+        navController.navigate(Routes.kitDetail(kitId))
     }
 
     @Composable
@@ -338,6 +346,68 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
                 onGoToPage = readerViewModel::goToPage,
                 imageUrl = readerViewModel::imageUrl,
                 imageLoader = imageLoader,
+            )
+        }
+        composable(Routes.Kits) {
+            val listViewModel: GunplaListViewModel = viewModel(
+                factory = GunplaListViewModel.factory(app, repository),
+            )
+            val listState by listViewModel.state.collectAsStateWithLifecycle()
+            GunplaListScreen(
+                state = listState,
+                onOpen = ::openKit,
+                onRefresh = listViewModel::refresh,
+                onOpenCreate = listViewModel::openCreate,
+                onCloseCreate = listViewModel::closeCreate,
+                onCreateNameChange = listViewModel::onCreateNameChange,
+                onCreate = { listViewModel.createKit(::openKit) },
+                onRequestDelete = listViewModel::requestDelete,
+                onCancelDelete = listViewModel::cancelDelete,
+                onConfirmDelete = listViewModel::confirmDelete,
+                bottomBar = { MainBottomBar() },
+            )
+        }
+        composable(
+            route = Routes.KitDetail,
+            arguments = listOf(navArgument("kitId") { type = NavType.IntType }),
+        ) { entry ->
+            val kitId = entry.arguments?.getInt("kitId") ?: return@composable
+            val kitViewModel: GunplaKitViewModel = viewModel(
+                factory = GunplaKitViewModel.factory(app, kitId, repository),
+            )
+            val kitState by kitViewModel.state.collectAsStateWithLifecycle()
+            val summaryBlocks = kitState.kit?.let { kitViewModel.summaryBlocks(it) }.orEmpty()
+            GunplaKitScreen(
+                state = kitState,
+                summaryBlocks = summaryBlocks,
+                onBack = { navController.popBackStack() },
+                onTab = kitViewModel::setTab,
+                onToggleRunner = kitViewModel::toggleRunnerExpanded,
+                onRunnerCode = kitViewModel::onRunnerCode,
+                onRunnerColors = kitViewModel::onRunnerColors,
+                onRunnerPlateCount = kitViewModel::onRunnerPlateCount,
+                onRunnerPieceCount = kitViewModel::onRunnerPieceCount,
+                onAddRunner = kitViewModel::addRunner,
+                onUpdateRunnerPieces = kitViewModel::updateRunnerPieceCount,
+                onUpdateRunnerColors = kitViewModel::updateRunnerColors,
+                onDeleteRunner = kitViewModel::deleteRunner,
+                onSectionName = kitViewModel::onSectionName,
+                onAddSection = kitViewModel::addSection,
+                onOpenSection = kitViewModel::openSection,
+                onBackToSections = kitViewModel::backToSectionList,
+                onPickRunner = kitViewModel::pickRunnerForLink,
+                onBackToPickRunner = kitViewModel::backToPickRunner,
+                onSetPartLinked = kitViewModel::setPartLinked,
+                onLinkAllEmpty = kitViewModel::linkAllEmpty,
+                onSetPartCut = kitViewModel::setPartCut,
+                onSetSectionRunnerCut = kitViewModel::setSectionRunnerCut,
+                onOpenDuplicate = kitViewModel::openDuplicate,
+                onCloseDuplicate = kitViewModel::closeDuplicate,
+                onDuplicateName = kitViewModel::onDuplicateName,
+                onConfirmDuplicate = kitViewModel::confirmDuplicate,
+                onRequestDeleteSection = kitViewModel::requestDeleteSection,
+                onCancelDeleteSection = kitViewModel::cancelDeleteSection,
+                onConfirmDeleteSection = kitViewModel::confirmDeleteSection,
             )
         }
     }

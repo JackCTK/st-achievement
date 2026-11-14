@@ -7,18 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
@@ -45,10 +43,11 @@ import cc.ctkplayground.steamtracker.ui.theme.CtkTypography
 enum class MainTab(val route: String) {
     Games(Routes.Games),
     Ebooks(Routes.Ebooks),
+    Kits(Routes.Kits),
     Settings(Routes.Settings),
 }
 
-/** Comic-ink bottom bar: Games | Ebook (large center) | Settings. */
+/** Equal-width bottom bar: Games | Ebooks | Kits | Settings. */
 @Composable
 fun CtkBottomBar(
     currentRoute: String?,
@@ -56,10 +55,11 @@ fun CtkBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = CtkTheme.colors
-    val selected = when (currentRoute) {
-        Routes.Ebooks -> MainTab.Ebooks
-        Routes.Games -> MainTab.Games
-        Routes.Settings -> MainTab.Settings
+    val selected = when {
+        Routes.isKitRoute(currentRoute) -> MainTab.Kits
+        Routes.isEbookRoute(currentRoute) -> MainTab.Ebooks
+        currentRoute == Routes.Games -> MainTab.Games
+        currentRoute == Routes.Settings -> MainTab.Settings
         else -> null
     }
     val barShape = RoundedCornerShape(topStart = CtkRadii.panel, topEnd = CtkRadii.panel)
@@ -68,7 +68,7 @@ fun CtkBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(top = 28.dp),
+            .padding(top = 8.dp),
     ) {
         HalftoneRect(
             color = colors.dot,
@@ -94,18 +94,31 @@ fun CtkBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SideTab(
+                EqualTab(
                     label = stringResource(R.string.nav_games),
                     icon = Icons.Default.SportsEsports,
                     selected = selected == MainTab.Games,
                     onClick = { onSelect(MainTab.Games) },
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(72.dp))
-                SideTab(
+                EqualTab(
+                    label = stringResource(R.string.nav_ebooks),
+                    icon = Icons.AutoMirrored.Filled.MenuBook,
+                    selected = selected == MainTab.Ebooks,
+                    onClick = { onSelect(MainTab.Ebooks) },
+                    modifier = Modifier.weight(1f),
+                )
+                EqualTab(
+                    label = stringResource(R.string.nav_kits),
+                    icon = Icons.Default.Extension,
+                    selected = selected == MainTab.Kits,
+                    onClick = { onSelect(MainTab.Kits) },
+                    modifier = Modifier.weight(1f),
+                )
+                EqualTab(
                     label = stringResource(R.string.nav_settings),
                     icon = Icons.Default.Settings,
                     selected = selected == MainTab.Settings,
@@ -114,21 +127,11 @@ fun CtkBottomBar(
                 )
             }
         }
-
-        CenterTabButton(
-            label = stringResource(R.string.nav_ebooks),
-            icon = Icons.AutoMirrored.Filled.MenuBook,
-            selected = selected == MainTab.Ebooks,
-            onClick = { onSelect(MainTab.Ebooks) },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .offset(y = (-22).dp),
-        )
     }
 }
 
 @Composable
-private fun SideTab(
+private fun EqualTab(
     label: String,
     icon: ImageVector,
     selected: Boolean,
@@ -139,7 +142,7 @@ private fun SideTab(
     Column(
         modifier = modifier
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -155,55 +158,6 @@ private fun SideTab(
             color = if (selected) colors.ink else colors.inkSoft,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun CenterTabButton(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = CtkTheme.colors
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            HalftoneRect(
-                color = colors.dot,
-                modifier = Modifier
-                    .size(72.dp)
-                    .offset(x = 4.dp, y = 4.dp)
-                    .clip(CircleShape),
-            )
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .border(CtkControlSize.panelBorder, colors.panelInk, CircleShape)
-                    .background(if (selected) colors.games else colors.bgSoft, CircleShape)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Tab, onClick = onClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = if (selected) colors.bgSoft else colors.ink,
-                    modifier = Modifier.size(32.dp),
-                )
-            }
-        }
-        Text(
-            text = label.uppercase(),
-            style = CtkTypography.labelSmall,
-            color = if (selected) colors.ink else colors.inkSoft,
-            maxLines = 1,
-            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }

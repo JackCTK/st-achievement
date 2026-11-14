@@ -84,4 +84,77 @@ interface ApiService {
 
     @DELETE("ebooks/{id}")
     suspend fun deleteEbook(@Path("id") id: Int): Response<Unit>
+
+    @GET("gunpla/kits")
+    suspend fun listGunplaKits(): GunplaKitsResponse
+
+    @GET("gunpla/kits/{id}")
+    suspend fun getGunplaKit(@Path("id") id: Int): GunplaKitResponse
+
+    @POST("gunpla/kits")
+    suspend fun createGunplaKit(@Body body: GunplaKitCreateBody): GunplaKitResponse
+
+    @DELETE("gunpla/kits/{id}")
+    suspend fun deleteGunplaKit(@Path("id") id: Int): Response<Unit>
+
+    @POST("gunpla/kits/{id}/runners")
+    suspend fun addGunplaRunner(
+        @Path("id") kitId: Int,
+        @Body body: GunplaRunnerCreateBody,
+    ): GunplaRunnerCreateResponse
+
+    @PATCH("gunpla/runners/{id}")
+    suspend fun updateGunplaRunner(
+        @Path("id") id: Int,
+        @Body body: GunplaRunnerPatchBody,
+    ): GunplaKitResponse
+
+    @DELETE("gunpla/runners/{id}")
+    suspend fun deleteGunplaRunner(@Path("id") id: Int): Response<Unit>
+
+    @POST("gunpla/kits/{id}/sections")
+    suspend fun addGunplaSection(
+        @Path("id") kitId: Int,
+        @Body body: GunplaSectionCreateBody,
+    ): GunplaSectionMutationResponse
+
+    @POST("gunpla/sections/{id}/duplicate")
+    suspend fun duplicateGunplaSection(
+        @Path("id") id: Int,
+        @Body body: GunplaSectionDuplicateBody,
+    ): GunplaSectionMutationResponse
+
+    @PATCH("gunpla/sections/{id}")
+    suspend fun updateGunplaSection(
+        @Path("id") id: Int,
+        @Body body: GunplaSectionCreateBody,
+    ): GunplaKitResponse
+
+    @DELETE("gunpla/sections/{id}")
+    suspend fun deleteGunplaSection(@Path("id") id: Int): Response<Unit>
+
+    @POST("gunpla/sections/{id}/link-empty")
+    suspend fun linkGunplaEmptyParts(
+        @Path("id") sectionId: Int,
+        @Body body: GunplaLinkEmptyBody,
+    ): GunplaKitResponse
+
+    @PATCH("gunpla/parts/{id}")
+    suspend fun updateGunplaPart(
+        @Path("id") id: Int,
+        @Body body: GunplaPartPatchBody,
+    ): GunplaKitResponse
+
+    @PATCH("gunpla/parts/{id}/cut")
+    suspend fun setGunplaPartCut(
+        @Path("id") id: Int,
+        @Body body: GunplaCutBody,
+    ): GunplaKitResponse
+
+    @PATCH("gunpla/sections/{id}/runners/{runnerId}/cut")
+    suspend fun setGunplaSectionRunnerCut(
+        @Path("id") sectionId: Int,
+        @Path("runnerId") runnerId: Int,
+        @Body body: GunplaCutBody,
+    ): GunplaKitResponse
 }

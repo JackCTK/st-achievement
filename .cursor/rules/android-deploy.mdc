@@ -1,5 +1,5 @@
 ---
-description: When user says deploy Android, run commit → push → tag → push tag
+description: When user says deploy Android, run commit → bump version → push → tag → push tag
 alwaysApply: true
 ---
 
@@ -7,11 +7,18 @@ alwaysApply: true
 
 When the user says **deploy android** (or Thai equivalents like "deploy android", "deploy Android"), run this sequence end-to-end without asking for confirmation of each step:
 
-1. **Commit** all relevant pending Android (and related) changes on the current branch, following the repo git commit protocol (status/diff/log, HEREDOC/PowerShell-safe message, no secrets).
-2. **Push** the branch to `origin` (typically `main`).
-3. **Create** the next annotated semver tag: `android-vX.Y.Z` (bump patch from the latest existing `android-v*` tag, e.g. after `android-v1.0.8` → `android-v1.0.9`).
-4. **Push** that tag to GitHub: `git push origin android-vX.Y.Z` so GitHub Actions release workflow runs.
+1. **Bump version** shown in Settings before committing:
+   - Read latest tag: `git tag -l "android-v*" --sort=-v:refname`
+   - Next patch (`android-v1.0.8` → `1.0.9`; if none, `1.0.0`)
+   - `versionCode = major*10000 + minor*100 + patch` (same as `.github/workflows/android-release.yml`)
+   - Update defaults in `apps/android/app/build.gradle.kts`:
+     - `versionName` fallback → `X.Y.Z`
+     - `versionCode` fallback → computed code
+2. **Commit** all relevant pending Android (and related) changes **including** the bumped `build.gradle.kts` on the current branch, following the repo git commit protocol (status/diff/log, HEREDOC/PowerShell-safe message, no secrets). If the only change is the version bump, still commit it.
+3. **Push** the branch to `origin` (typically `main`).
+4. **Create** the annotated semver tag matching the bumped version: `android-vX.Y.Z`
+5. **Push** that tag to GitHub: `git push origin android-vX.Y.Z` so GitHub Actions release workflow runs.
 
-If the working tree is clean, skip commit and still create/push the next tag from current `HEAD` unless the user only wanted a redeploy of an already-tagged commit (then say so and stop).
+If the working tree is clean aside from the version bump you just made, commit the bump and still create/push the tag from that commit. If the user only wanted a redeploy of an already-tagged commit (no new version), say so and stop.
 
 Do not force-push. Do not skip hooks. Do not amend unless the normal amend rules apply.

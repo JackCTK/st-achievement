@@ -158,5 +158,115 @@ class TrackerRepository(
     fun ebookImageUrl(ebookId: Int, imageId: Int): String =
         client.ebookImageUrl(ebookId, imageId)
 
+    suspend fun listGunplaKits(): List<GunplaKitSummary> =
+        client.call { listGunplaKits().kits }
+
+    suspend fun getGunplaKit(id: Int): GunplaKitDetail =
+        client.call { getGunplaKit(id).kit }
+
+    suspend fun createGunplaKit(
+        name: String,
+        sectionNames: List<String>? = null,
+    ): GunplaKitDetail =
+        client.call {
+            createGunplaKit(
+                GunplaKitCreateBody(
+                    name = name,
+                    seedDefaultSections = true,
+                    sectionNames = sectionNames,
+                ),
+            ).kit
+        }
+
+    suspend fun deleteGunplaKit(id: Int) {
+        client.call { deleteGunplaKit(id) }
+    }
+
+    suspend fun addGunplaRunner(
+        kitId: Int,
+        code: String,
+        colors: String = "",
+        plateCount: Int = 1,
+        pieceCountEstimate: Int = 0,
+    ): GunplaKitDetail =
+        client.call {
+            addGunplaRunner(
+                kitId,
+                GunplaRunnerCreateBody(
+                    code = code,
+                    colors = colors.takeIf { it.isNotBlank() },
+                    plateCount = plateCount,
+                    pieceCountEstimate = pieceCountEstimate,
+                ),
+            ).kit
+        }
+
+    suspend fun updateGunplaRunner(
+        id: Int,
+        code: String? = null,
+        colors: String? = null,
+        plateCount: Int? = null,
+        pieceCountEstimate: Int? = null,
+    ): GunplaKitDetail =
+        client.call {
+            updateGunplaRunner(
+                id,
+                GunplaRunnerPatchBody(
+                    code = code,
+                    colors = colors,
+                    plateCount = plateCount,
+                    pieceCountEstimate = pieceCountEstimate,
+                ),
+            ).kit
+        }
+
+    suspend fun deleteGunplaRunner(id: Int) {
+        client.call { deleteGunplaRunner(id) }
+    }
+
+    suspend fun addGunplaSection(kitId: Int, name: String): GunplaKitDetail =
+        client.call { addGunplaSection(kitId, GunplaSectionCreateBody(name)).kit }
+
+    suspend fun duplicateGunplaSection(id: Int, name: String): GunplaKitDetail =
+        client.call {
+            duplicateGunplaSection(id, GunplaSectionDuplicateBody(name)).kit
+        }
+
+    suspend fun deleteGunplaSection(id: Int) {
+        client.call { deleteGunplaSection(id) }
+    }
+
+    suspend fun linkGunplaEmptyParts(sectionId: Int, runnerId: Int): GunplaKitDetail =
+        client.call {
+            linkGunplaEmptyParts(sectionId, GunplaLinkEmptyBody(runnerId)).kit
+        }
+
+    suspend fun updateGunplaPart(
+        id: Int,
+        linkSectionId: Int? = null,
+        unlinkSectionId: Int? = null,
+    ): GunplaKitDetail =
+        client.call {
+            updateGunplaPart(
+                id,
+                GunplaPartPatchBody(
+                    linkSectionId = linkSectionId,
+                    unlinkSectionId = unlinkSectionId,
+                ),
+            ).kit
+        }
+
+    suspend fun setGunplaPartCut(id: Int, isCut: Boolean): GunplaKitDetail =
+        client.call { setGunplaPartCut(id, GunplaCutBody(isCut)).kit }
+
+    suspend fun setGunplaSectionRunnerCut(
+        sectionId: Int,
+        runnerId: Int,
+        isCut: Boolean,
+    ): GunplaKitDetail =
+        client.call {
+            setGunplaSectionRunnerCut(sectionId, runnerId, GunplaCutBody(isCut)).kit
+        }
+
     fun httpClient() = client.httpClient
 }

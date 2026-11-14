@@ -1,0 +1,339 @@
+package cc.ctkplayground.steamtracker.ui.gunpla
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import cc.ctkplayground.steamtracker.R
+import cc.ctkplayground.steamtracker.data.GunplaKitDetail
+import cc.ctkplayground.steamtracker.data.GunplaPart
+import cc.ctkplayground.steamtracker.data.GunplaSection
+import cc.ctkplayground.steamtracker.data.TrackerRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class KitTab { Runners, Sections, Summary }
+
+enum class SectionStep { List, PickRunner, Link }
+
+data class SummaryRunnerRow(
+    val runnerId: Int,
+    val code: String,
+    val colors: String,
+    val plateCount: Int,
+    val numbers: String,
+    val partIds: List<Int>,
+    val allCut: Boolean,
+    val someCut: Boolean,
+)
+
+data class SummarySectionBlock(
+    val section: GunplaSection,
+    val runners: List<SummaryRunnerRow>,
+)
+
+data class GunplaKitUiState(
+    val loading: Boolean = true,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val kit: GunplaKitDetail? = null,
+    val tab: KitTab = KitTab.Runners,
+    val expandedRunnerId: Int? = null,
+    val sectionStep: SectionStep = SectionStep.List,
+    val activeSectionId: Int? = null,
+    val linkRunnerId: Int? = null,
+    val runnerCode: String = "",
+    val runnerColors: String = "",
+    val runnerPlateCount: String = "1",
+    val runnerPieceCount: String = "0",
+    val sectionName: String = "",
+    val duplicateSection: GunplaSection? = null,
+    val duplicateName: String = "",
+    val deleteSection: GunplaSection? = null,
+)
+
+class GunplaKitViewModel(
+    application: Application,
+    private val kitId: Int,
+    private val repository: TrackerRepository,
+) : AndroidViewModel(application) {
+    private val _state = MutableStateFlow(GunplaKitUiState())
+    val state: StateFlow<GunplaKitUiState> = _state.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = it.kit == null, error = null) }
+            try {
+                val kit = repository.getGunplaKit(kitId)
+                _state.update { it.copy(loading = false, kit = kit) }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        error = e.message ?: getApplication<Application>().getString(R.string.gunpla_load_failed),
+                    )
+                }
+            }
+        }
+    }
+
+    fun setTab(tab: KitTab) {
+        _state.update {
+            it.copy(
+                tab = tab,
+                sectionStep = if (tab != KitTab.Sections) SectionStep.List else it.sectionStep,
+            )
+        }
+    }
+
+    fun toggleRunnerExpanded(runnerId: Int) {
+        _state.update {
+            it.copy(expandedRunnerId = if (it.expandedRunnerId == runnerId) null else runnerId)
+        }
+    }
+
+    fun onRunnerCode(value: String) = _state.update { it.copy(runnerCode = value) }
+    fun onRunnerColors(value: String) = _state.update { it.copy(runnerColors = value) }
+    fun onRunnerPlateCount(value: String) = _state.update { it.copy(runnerPlateCount = value) }
+    fun onRunnerPieceCount(value: String) = _state.update { it.copy(runnerPieceCount = value) }
+    fun onSectionName(value: String) = _state.update { it.copy(sectionName = value) }
+    fun onDuplicateName(value: String) = _state.update { it.copy(duplicateName = value) }
+
+    fun addRunner() {
+        val code = _state.value.runnerCode.trim()
+        if (code.isEmpty()) {
+            _state.update {
+                it.copy(error = getApplication<Application>().getString(R.string.gunpla_enter_runner_code))
+            }
+            return
+        }
+        val plate = _state.value.runnerPlateCount.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        val pieces = _state.value.runnerPieceCount.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        mutate {
+            repository.addGunplaRunner(
+                kitId = kitId,
+                code = code,
+                colors = _state.value.runnerColors.trim(),
+                plateCount = plate,
+                pieceCountEstimate = pieces,
+            )
+        }
+        _state.update {
+            it.copy(runnerCode = "", runnerColors = "", runnerPlateCount = "1", runnerPieceCount = "0")
+        }
+    }
+
+    fun updateRunnerPieceCount(runnerId: Int, value: String) {
+        val n = value.toIntOrNull()?.coerceAtLeast(0) ?: return
+        mutate { repository.updateGunplaRunner(runnerId, pieceCountEstimate = n) }
+    }
+
+    fun updateRunnerColors(runnerId: Int, colors: String) {
+        mutate { repository.updateGunplaRunner(runnerId, colors = colors.trim()) }
+    }
+
+    fun deleteRunner(runnerId: Int) {
+        mutate {
+            repository.deleteGunplaRunner(runnerId)
+            repository.getGunplaKit(kitId)
+        }
+    }
+
+    fun addSection() {
+        val name = _state.value.sectionName.trim()
+        if (name.isEmpty()) {
+            _state.update {
+                it.copy(error = getApplication<Application>().getString(R.string.gunpla_enter_section_name))
+            }
+            return
+        }
+        mutate {
+            val kit = repository.addGunplaSection(kitId, name)
+            val section = kit.sections.maxByOrNull { it.sortOrder }
+            _state.update {
+                it.copy(
+                    sectionName = "",
+                    activeSectionId = section?.id,
+                    sectionStep = SectionStep.PickRunner,
+                    linkRunnerId = null,
+                )
+            }
+            kit
+        }
+    }
+
+    fun openSection(sectionId: Int) {
+        _state.update {
+            it.copy(
+                activeSectionId = sectionId,
+                sectionStep = SectionStep.PickRunner,
+                linkRunnerId = null,
+                tab = KitTab.Sections,
+            )
+        }
+    }
+
+    fun backToSectionList() {
+        _state.update {
+            it.copy(
+                sectionStep = SectionStep.List,
+                activeSectionId = null,
+                linkRunnerId = null,
+            )
+        }
+    }
+
+    fun pickRunnerForLink(runnerId: Int) {
+        _state.update {
+            it.copy(linkRunnerId = runnerId, sectionStep = SectionStep.Link)
+        }
+    }
+
+    fun backToPickRunner() {
+        _state.update {
+            it.copy(sectionStep = SectionStep.PickRunner, linkRunnerId = null)
+        }
+    }
+
+    fun setPartLinked(partId: Int, linked: Boolean) {
+        val sectionId = _state.value.activeSectionId ?: return
+        mutate {
+            repository.updateGunplaPart(
+                partId,
+                linkSectionId = if (linked) sectionId else null,
+                unlinkSectionId = if (!linked) sectionId else null,
+            )
+        }
+    }
+
+    fun linkAllEmpty() {
+        val sectionId = _state.value.activeSectionId ?: return
+        val runnerId = _state.value.linkRunnerId ?: return
+        mutate { repository.linkGunplaEmptyParts(sectionId, runnerId) }
+    }
+
+    fun setPartCut(partId: Int, isCut: Boolean) {
+        mutate { repository.setGunplaPartCut(partId, isCut) }
+    }
+
+    fun setSectionRunnerCut(sectionId: Int, runnerId: Int, isCut: Boolean) {
+        mutate { repository.setGunplaSectionRunnerCut(sectionId, runnerId, isCut) }
+    }
+
+    fun openDuplicate(section: GunplaSection) {
+        _state.update { it.copy(duplicateSection = section, duplicateName = section.name) }
+    }
+
+    fun closeDuplicate() {
+        _state.update { it.copy(duplicateSection = null, duplicateName = "") }
+    }
+
+    fun confirmDuplicate() {
+        val source = _state.value.duplicateSection ?: return
+        val name = _state.value.duplicateName.trim()
+        if (name.isEmpty()) {
+            _state.update {
+                it.copy(error = getApplication<Application>().getString(R.string.gunpla_enter_section_name))
+            }
+            return
+        }
+        mutate {
+            val kit = repository.duplicateGunplaSection(source.id, name)
+            val created = kit.sections.maxByOrNull { it.id }
+            _state.update {
+                it.copy(
+                    duplicateSection = null,
+                    duplicateName = "",
+                    activeSectionId = created?.id,
+                    sectionStep = SectionStep.PickRunner,
+                    linkRunnerId = null,
+                    tab = KitTab.Sections,
+                )
+            }
+            kit
+        }
+    }
+
+    fun requestDeleteSection(section: GunplaSection) {
+        _state.update { it.copy(deleteSection = section) }
+    }
+
+    fun cancelDeleteSection() {
+        _state.update { it.copy(deleteSection = null) }
+    }
+
+    fun confirmDeleteSection() {
+        val section = _state.value.deleteSection ?: return
+        mutate {
+            repository.deleteGunplaSection(section.id)
+            _state.update {
+                it.copy(
+                    deleteSection = null,
+                    activeSectionId = if (it.activeSectionId == section.id) null else it.activeSectionId,
+                    sectionStep = if (it.activeSectionId == section.id) SectionStep.List else it.sectionStep,
+                )
+            }
+            repository.getGunplaKit(kitId)
+        }
+    }
+
+    fun summaryBlocks(kit: GunplaKitDetail): List<SummarySectionBlock> =
+        kit.sections.map { section ->
+            val byRunner = linkedMapOf<Int, MutableList<GunplaPart>>()
+            for (part in section.parts) {
+                byRunner.getOrPut(part.runnerId) { mutableListOf() }.add(part)
+            }
+            val runners = byRunner.entries
+                .map { (runnerId, parts) ->
+                    val first = parts.first()
+                    val runner = kit.runners.find { it.id == runnerId }
+                    val cutCount = parts.count { it.isCut }
+                    SummaryRunnerRow(
+                        runnerId = runnerId,
+                        code = first.runnerCode,
+                        colors = first.runnerColors,
+                        plateCount = runner?.plateCount ?: 1,
+                        numbers = parts.joinToString(", ") { it.partNumber },
+                        partIds = parts.map { it.id },
+                        allCut = parts.isNotEmpty() && cutCount == parts.size,
+                        someCut = cutCount > 0 && cutCount < parts.size,
+                    )
+                }
+                .sortedBy { it.code.lowercase() }
+            SummarySectionBlock(section = section, runners = runners)
+        }
+
+    private fun mutate(block: suspend () -> GunplaKitDetail?) {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null) }
+            try {
+                val kit = block() ?: repository.getGunplaKit(kitId)
+                _state.update { it.copy(busy = false, kit = kit) }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        error = e.message ?: getApplication<Application>().getString(R.string.gunpla_save_failed),
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+        fun factory(app: Application, kitId: Int, repository: TrackerRepository) =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    GunplaKitViewModel(app, kitId, repository) as T
+            }
+    }
+}

@@ -228,3 +228,151 @@ data class EbookProgressBody(
     val currentPage: Int,
     val pageCount: Int? = null,
 )
+
+@Serializable
+data class GunplaRunner(
+    val id: Int,
+    val kitId: Int,
+    val code: String,
+    val colors: String = "",
+    val plateCount: Int = 1,
+    val pieceCountEstimate: Int = 0,
+    val partCount: Int = 0,
+    val linkedCount: Int = 0,
+    val sortOrder: Int = 0,
+    val createdAt: String? = null,
+)
+
+@Serializable
+data class GunplaPart(
+    val id: Int,
+    val kitId: Int,
+    val runnerId: Int,
+    val sectionIds: List<Int> = emptyList(),
+    val sectionNames: List<String> = emptyList(),
+    val partNumber: String,
+    val runnerCode: String = "",
+    val runnerColors: String = "",
+    val label: String = "",
+    val isCut: Boolean = false,
+    val cutAt: String? = null,
+    val createdAt: String? = null,
+)
+
+@Serializable
+data class GunplaSection(
+    val id: Int,
+    val kitId: Int,
+    val name: String,
+    val sortOrder: Int = 0,
+    val createdAt: String? = null,
+    val partCount: Int = 0,
+    val cutCount: Int = 0,
+    val isComplete: Boolean = false,
+    val runnerCodes: List<String> = emptyList(),
+    val parts: List<GunplaPart> = emptyList(),
+)
+
+@Serializable
+data class GunplaKitSummary(
+    val id: Int,
+    val userId: Int,
+    val name: String,
+    val notes: String = "",
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+    val partCount: Int = 0,
+    val cutCount: Int = 0,
+    val sectionCount: Int = 0,
+    val completeSectionCount: Int = 0,
+)
+
+@Serializable
+data class GunplaKitDetail(
+    val id: Int,
+    val userId: Int,
+    val name: String,
+    val notes: String = "",
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+    val partCount: Int = 0,
+    val cutCount: Int = 0,
+    val sectionCount: Int = 0,
+    val completeSectionCount: Int = 0,
+    val runners: List<GunplaRunner> = emptyList(),
+    val sections: List<GunplaSection> = emptyList(),
+    val parts: List<GunplaPart> = emptyList(),
+)
+
+@Serializable
+data class GunplaKitsResponse(
+    val kits: List<GunplaKitSummary> = emptyList(),
+)
+
+@Serializable
+data class GunplaKitResponse(
+    val kit: GunplaKitDetail,
+)
+
+@Serializable
+data class GunplaKitCreateBody(
+    val name: String,
+    val notes: String? = null,
+    val seedDefaultSections: Boolean = true,
+    val sectionNames: List<String>? = null,
+)
+
+@Serializable
+data class GunplaRunnerCreateBody(
+    val code: String,
+    val colors: String? = null,
+    val plateCount: Int? = null,
+    val pieceCountEstimate: Int? = null,
+)
+
+@Serializable
+data class GunplaRunnerPatchBody(
+    val code: String? = null,
+    val colors: String? = null,
+    val plateCount: Int? = null,
+    val pieceCountEstimate: Int? = null,
+)
+
+@Serializable
+data class GunplaRunnerCreateResponse(
+    val runner: GunplaRunner,
+    val kit: GunplaKitDetail,
+)
+
+@Serializable
+data class GunplaSectionCreateBody(
+    val name: String,
+)
+
+@Serializable
+data class GunplaSectionDuplicateBody(
+    val name: String? = null,
+)
+
+@Serializable
+data class GunplaSectionMutationResponse(
+    val kit: GunplaKitDetail,
+    val sectionId: Int? = null,
+)
+
+@Serializable
+data class GunplaLinkEmptyBody(
+    val runnerId: Int,
+)
+
+@Serializable
+data class GunplaPartPatchBody(
+    val partNumber: String? = null,
+    val linkSectionId: Int? = null,
+    val unlinkSectionId: Int? = null,
+)
+
+@Serializable
+data class GunplaCutBody(
+    val isCut: Boolean,
+)

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import cc.ctkplayground.steamtracker.BuildConfig
 import cc.ctkplayground.steamtracker.R
 import cc.ctkplayground.steamtracker.ui.components.CtkMessage
 import cc.ctkplayground.steamtracker.ui.components.CtkMessageSeverity
@@ -128,6 +129,19 @@ fun SettingsScreen(
                 CtkMessage(
                     text = stringResource(R.string.settings_prefs_saved),
                     severity = CtkMessageSeverity.Success,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+                    style = CtkTypography.bodyMedium,
+                    color = colors.mist,
+                )
+                Text(
+                    stringResource(R.string.settings_version_code, BuildConfig.VERSION_CODE),
+                    style = CtkTypography.bodySmall,
+                    color = colors.mist,
                 )
             }
         }
