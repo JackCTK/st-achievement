@@ -8,7 +8,7 @@ function uniqueRunnerCodes(parts: GunplaPart[]): string[] {
     seen.add(part.runnerCode);
     codes.push(part.runnerCode);
   }
-  return codes;
+  return codes.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }
 
 function summarizeSectionParts(parts: GunplaPart[]) {

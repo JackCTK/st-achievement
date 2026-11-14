@@ -110,7 +110,7 @@ export function uniqueRunnerCodes(
     seen.add(part.runnerCode);
     codes.push(part.runnerCode);
   }
-  return codes;
+  return codes.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }
 
 export const DEFAULT_SECTION_NAMES = [

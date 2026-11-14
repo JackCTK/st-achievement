@@ -102,13 +102,16 @@ function presetLabel(id: string) {
         {{ presetLabel(preset.id) }}
       </button>
     </div>
-    <InputText
-      v-model="customText"
-      class="w-full"
-      :disabled="disabled"
-      :placeholder="t('gunpla.runnerColorsCustomPlaceholder')"
-      @blur="onCustomBlur"
-      @keyup.enter="onCustomBlur"
-    />
+    <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+      {{ t("gunpla.runnerColorsOther") }}
+      <InputText
+        v-model="customText"
+        class="mt-1 w-full"
+        :disabled="disabled"
+        :placeholder="t('gunpla.runnerColorsCustomPlaceholder')"
+        @blur="onCustomBlur"
+        @keyup.enter="onCustomBlur"
+      />
+    </label>
   </div>
 </template>

@@ -149,10 +149,12 @@ const summaryBySection = computed(() => {
     }
     return {
       section,
-      runners: [...byRunner.values()].map((entry) => ({
-        ...entry,
-        numbers: entry.numbers.join(", "),
-      })),
+      runners: [...byRunner.values()]
+        .sort((a, b) => a.code.localeCompare(b.code, undefined, { sensitivity: "base" }))
+        .map((entry) => ({
+          ...entry,
+          numbers: entry.numbers.join(", "),
+        })),
     };
   });
 });
@@ -813,18 +815,24 @@ onMounted(async () => {
                     @update:model-value="(value: boolean) => setCut(part, value)"
                   />
                   <template v-if="editingPartId === part.id">
-                    <InputText
-                      v-model="editingPartNumber"
-                      class="min-w-0 flex-1"
-                      @keyup.enter="savePartNumber(part)"
-                    />
-                    <Button
-                      type="button"
-                      size="small"
-                      :label="t('common.save')"
-                      :loading="busy"
-                      @click="savePartNumber(part)"
-                    />
+                    <label class="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+                      {{ t("gunpla.partNumber") }}
+                      <span class="flex gap-2">
+                        <InputText
+                          v-model="editingPartNumber"
+                          class="min-w-0 flex-1"
+                          :placeholder="t('gunpla.partNumberPlaceholder')"
+                          @keyup.enter="savePartNumber(part)"
+                        />
+                        <Button
+                          type="button"
+                          size="small"
+                          :label="t('common.save')"
+                          :loading="busy"
+                          @click="savePartNumber(part)"
+                        />
+                      </span>
+                    </label>
                   </template>
                   <template v-else>
                     <button
@@ -853,27 +861,40 @@ onMounted(async () => {
           </li>
         </ul>
 
-        <div class="mt-4 space-y-2 rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4">
+        <div class="mt-4 space-y-3 rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4">
           <p class="m-0 text-sm font-semibold text-[color:var(--color-ink)]">{{ t("gunpla.addRunner") }}</p>
-          <InputText v-model="runnerCode" class="w-full" :placeholder="t('gunpla.runnerCodePlaceholder')" />
+          <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+            {{ t("gunpla.runnerCode") }}
+            <InputText
+              v-model="runnerCode"
+              class="mt-1 w-full"
+              :placeholder="t('gunpla.runnerCodePlaceholder')"
+            />
+          </label>
           <div>
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+            <p class="m-0 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
               {{ t("gunpla.runnerColors") }}
             </p>
-            <RunnerColorPicker v-model="runnerColors" :disabled="busy" />
+            <RunnerColorPicker v-model="runnerColors" class="mt-1" :disabled="busy" />
           </div>
-          <InputNumber
-            v-model="runnerPlateCount"
-            :min="1"
-            class="w-full"
-            :placeholder="t('gunpla.plateCountPlaceholder')"
-          />
-          <InputNumber
-            v-model="runnerCount"
-            :min="0"
-            class="w-full"
-            :placeholder="t('gunpla.runnerCountPlaceholder')"
-          />
+          <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+            {{ t("gunpla.plateCount") }}
+            <InputNumber
+              v-model="runnerPlateCount"
+              :min="1"
+              class="mt-1 w-full"
+              :placeholder="t('gunpla.plateCountPlaceholder')"
+            />
+          </label>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+            {{ t("gunpla.pieceCount") }}
+            <InputNumber
+              v-model="runnerCount"
+              :min="0"
+              class="mt-1 w-full"
+              :placeholder="t('gunpla.runnerCountPlaceholder')"
+            />
+          </label>
           <Button
             type="button"
             class="w-full"
@@ -916,13 +937,18 @@ onMounted(async () => {
             </li>
           </ul>
 
-          <div class="mt-4 flex gap-2">
-            <InputText
-              v-model="sectionName"
-              class="min-w-0 flex-1"
-              :placeholder="t('gunpla.sectionNamePlaceholder')"
-            />
-            <Button type="button" :label="t('common.add')" :loading="busy" @click="addSection" />
+          <div class="mt-4 space-y-2">
+            <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+              {{ t("gunpla.sectionName") }}
+              <span class="mt-1 flex gap-2">
+                <InputText
+                  v-model="sectionName"
+                  class="min-w-0 flex-1"
+                  :placeholder="t('gunpla.sectionNamePlaceholder')"
+                />
+                <Button type="button" :label="t('common.add')" :loading="busy" @click="addSection" />
+              </span>
+            </label>
           </div>
         </template>
 
@@ -1020,11 +1046,14 @@ onMounted(async () => {
             />
           </div>
 
-          <InputText
-            v-model="partSearch"
-            class="mt-3 w-full"
-            :placeholder="t('gunpla.searchParts')"
-          />
+          <label class="mt-3 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+            {{ t("gunpla.searchPartsLabel") }}
+            <InputText
+              v-model="partSearch"
+              class="mt-1 w-full"
+              :placeholder="t('gunpla.searchParts')"
+            />
+          </label>
 
           <Button
             type="button"
@@ -1050,20 +1079,24 @@ onMounted(async () => {
               />
               <div class="min-w-0 flex-1">
                 <template v-if="editingPartId === part.id">
-                  <div class="flex gap-2">
-                    <InputText
-                      v-model="editingPartNumber"
-                      class="min-w-0 flex-1"
-                      @keyup.enter="savePartNumber(part)"
-                    />
-                    <Button
-                      type="button"
-                      size="small"
-                      :label="t('common.save')"
-                      :loading="busy"
-                      @click="savePartNumber(part)"
-                    />
-                  </div>
+                  <label class="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+                    {{ t("gunpla.partNumber") }}
+                    <span class="flex gap-2">
+                      <InputText
+                        v-model="editingPartNumber"
+                        class="min-w-0 flex-1"
+                        :placeholder="t('gunpla.partNumberPlaceholder')"
+                        @keyup.enter="savePartNumber(part)"
+                      />
+                      <Button
+                        type="button"
+                        size="small"
+                        :label="t('common.save')"
+                        :loading="busy"
+                        @click="savePartNumber(part)"
+                      />
+                    </span>
+                  </label>
                 </template>
                 <button
                   v-else

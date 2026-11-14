@@ -159,9 +159,13 @@ onMounted(async () => {
       :header="t('gunpla.newKitHeader')"
       class="w-full max-w-md"
     >
-      <label class="mb-1 block text-sm" for="gunpla-kit-name">{{ t("gunpla.kitName") }}</label>
+      <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]" for="gunpla-kit-name">
+        {{ t("gunpla.kitName") }}
+      </label>
       <InputText id="gunpla-kit-name" v-model="formName" class="w-full" :placeholder="t('gunpla.kitNamePlaceholder')" />
-      <label class="mb-1 mt-4 block text-sm" for="gunpla-kit-notes">{{ t("gunpla.notes") }}</label>
+      <label class="mb-1 mt-4 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]" for="gunpla-kit-notes">
+        {{ t("gunpla.notes") }}
+      </label>
       <Textarea id="gunpla-kit-notes" v-model="formNotes" class="w-full" rows="3" auto-resize />
       <p class="mt-3 text-xs text-[color:var(--color-mist)]">{{ t("gunpla.seedHint") }}</p>
       <template #footer>

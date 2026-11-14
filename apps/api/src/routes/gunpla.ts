@@ -187,7 +187,7 @@ async function loadKitDetail(userId: number, kitId: number) {
     .select()
     .from(gunplaRunners)
     .where(eq(gunplaRunners.kitId, kit.id))
-    .orderBy(asc(gunplaRunners.sortOrder), asc(gunplaRunners.id));
+    .orderBy(asc(gunplaRunners.code), asc(gunplaRunners.id));
   const sections = await db
     .select()
     .from(gunplaSections)
