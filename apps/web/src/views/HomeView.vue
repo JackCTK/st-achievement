@@ -69,6 +69,14 @@ onMounted(async () => {
         tone="supplies"
       />
       <DestinationCard
+        :to="{ name: 'gunpla' }"
+        :eyebrow="t('home.gunplaEyebrow')"
+        :title="t('home.gunplaTitle')"
+        :body="t('home.gunplaBody')"
+        :cta="t('home.gunplaCta')"
+        tone="gunpla"
+      />
+      <DestinationCard
         :to="{ name: 'pdf-split' }"
         :eyebrow="t('home.toolsEyebrow')"
         :title="t('home.pdfTitle')"

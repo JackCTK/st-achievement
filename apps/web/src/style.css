@@ -24,6 +24,8 @@
   --color-watchlist-soft: var(--ctk-danger-soft, #ffe7ec);
   --color-supplies: #ff9f45;
   --color-supplies-soft: #fff1e2;
+  --color-gunpla: #6b5b95;
+  --color-gunpla-soft: #efeaf8;
   --color-pdf: #3d8bff;
   --color-pdf-soft: #e7f0ff;
   --color-bill: #37b34a;
@@ -72,6 +74,7 @@ html.theme-dark {
   --color-ebooks-soft: rgba(31, 171, 137, 0.18);
   --color-watchlist-soft: rgba(255, 90, 122, 0.18);
   --color-supplies-soft: rgba(255, 159, 69, 0.18);
+  --color-gunpla-soft: rgba(107, 91, 149, 0.22);
   --color-pdf-soft: rgba(61, 139, 255, 0.18);
   --color-bill-soft: rgba(55, 179, 74, 0.18);
   --color-line: color-mix(in srgb, var(--color-panel-ink) 28%, transparent);

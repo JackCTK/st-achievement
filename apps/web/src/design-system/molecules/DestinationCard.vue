@@ -9,7 +9,7 @@ withDefaults(
     body: string;
     cta: string;
     image?: string;
-    tone?: "dark" | "light" | "ember" | "games" | "ebooks" | "watchlist" | "supplies" | "pdf" | "bill";
+    tone?: "dark" | "light" | "ember" | "games" | "ebooks" | "watchlist" | "supplies" | "gunpla" | "pdf" | "bill";
     surface?: "cream" | "panel";
     span?: boolean;
     glow?: "signal" | "ember" | "mint" | "none";
@@ -32,6 +32,7 @@ const accent: Record<string, { soft: string; solid: string }> = {
   ebooks: { soft: "var(--color-ebooks-soft)", solid: "var(--color-ebooks)" },
   watchlist: { soft: "var(--color-watchlist-soft)", solid: "var(--color-watchlist)" },
   supplies: { soft: "var(--color-supplies-soft)", solid: "var(--color-supplies)" },
+  gunpla: { soft: "var(--color-gunpla-soft)", solid: "var(--color-gunpla)" },
   pdf: { soft: "var(--color-pdf-soft)", solid: "var(--color-pdf)" },
   bill: { soft: "var(--color-bill-soft)", solid: "var(--color-bill)" },
 };

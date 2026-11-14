@@ -1,5 +1,7 @@
 package cc.ctkplayground.steamtracker.ui.ebooks
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -28,6 +30,8 @@ data class EbookLibraryUiState(
     val totalCount: Int = 0,
     val unfiledCount: Int = 0,
     val filter: FolderFilter = FolderFilter.All,
+    val deleteTarget: Ebook? = null,
+    val deleting: Boolean = false,
 )
 
 private fun FolderFilter.toQuery(): String? = when (this) {
@@ -37,8 +41,9 @@ private fun FolderFilter.toQuery(): String? = when (this) {
 }
 
 class EbookLibraryViewModel(
+    application: Application,
     private val repository: TrackerRepository,
-) : ViewModel() {
+) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(EbookLibraryUiState())
     val state: StateFlow<EbookLibraryUiState> = _state.asStateFlow()
 
@@ -104,11 +109,81 @@ class EbookLibraryViewModel(
         refresh()
     }
 
+    fun requestDelete(ebook: Ebook) {
+        if (_state.value.deleting) return
+        _state.update { it.copy(deleteTarget = ebook, error = null) }
+    }
+
+    fun cancelDelete() {
+        if (_state.value.deleting) return
+        _state.update { it.copy(deleteTarget = null) }
+    }
+
+    fun confirmDelete() {
+        val target = _state.value.deleteTarget ?: return
+        if (_state.value.deleting) return
+        viewModelScope.launch {
+            val snapshot = _state.value
+            _state.update {
+                it.copy(
+                    deleting = true,
+                    error = null,
+                    ebooks = it.ebooks.filterNot { ebook -> ebook.id == target.id },
+                    totalCount = maxOf(0, it.totalCount - 1),
+                    unfiledCount = if (target.folderId == null) {
+                        maxOf(0, it.unfiledCount - 1)
+                    } else {
+                        it.unfiledCount
+                    },
+                    folders = it.folders.map { folder ->
+                        if (folder.id == target.folderId) {
+                            folder.copy(ebookCount = maxOf(0, folder.ebookCount - 1))
+                        } else {
+                            folder
+                        }
+                    },
+                )
+            }
+            try {
+                repository.deleteEbook(target.id)
+                repository.clearEbookPdfCache(getApplication<Application>().cacheDir, target.id)
+                _state.update { it.copy(deleting = false, deleteTarget = null) }
+            } catch (e: ApiException) {
+                _state.update {
+                    it.copy(
+                        deleting = false,
+                        deleteTarget = target,
+                        ebooks = snapshot.ebooks,
+                        folders = snapshot.folders,
+                        totalCount = snapshot.totalCount,
+                        unfiledCount = snapshot.unfiledCount,
+                        error = e.message,
+                    )
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        deleting = false,
+                        deleteTarget = target,
+                        ebooks = snapshot.ebooks,
+                        folders = snapshot.folders,
+                        totalCount = snapshot.totalCount,
+                        unfiledCount = snapshot.unfiledCount,
+                        error = e.message ?: "Failed to delete ebook",
+                    )
+                }
+            }
+        }
+    }
+
     companion object {
-        fun factory(repository: TrackerRepository) = object : ViewModelProvider.Factory {
+        fun factory(
+            application: Application,
+            repository: TrackerRepository,
+        ) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return EbookLibraryViewModel(repository) as T
+                return EbookLibraryViewModel(application, repository) as T
             }
         }
     }

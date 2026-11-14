@@ -277,6 +277,59 @@ export type SuppliesListResponse = {
   okCount: number;
 };
 
+export type GunplaRunner = {
+  id: number;
+  kitId: number;
+  code: string;
+  colors: string;
+  pieceCountEstimate: number;
+  sortOrder: number;
+  createdAt: string;
+};
+
+export type GunplaPart = {
+  id: number;
+  kitId: number;
+  runnerId: number;
+  sectionId: number;
+  partNumber: string;
+  runnerCode: string;
+  label: string;
+  isCut: boolean;
+  cutAt: string | null;
+  createdAt: string;
+};
+
+export type GunplaSection = {
+  id: number;
+  kitId: number;
+  name: string;
+  sortOrder: number;
+  createdAt: string;
+  partCount: number;
+  cutCount: number;
+  isComplete: boolean;
+  parts: GunplaPart[];
+};
+
+export type GunplaKitSummary = {
+  id: number;
+  userId: number;
+  name: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+  partCount: number;
+  cutCount: number;
+  sectionCount: number;
+  completeSectionCount: number;
+};
+
+export type GunplaKitDetail = GunplaKitSummary & {
+  runners: GunplaRunner[];
+  sections: GunplaSection[];
+};
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = getToken();
@@ -762,6 +815,69 @@ export const api = {
     }),
   deleteSupply: (id: number) =>
     request<void>(`/supplies/${id}`, { method: "DELETE" }),
+
+  listGunplaKits: () => request<{ kits: GunplaKitSummary[] }>("/gunpla/kits"),
+  getGunplaKit: (id: number) => request<{ kit: GunplaKitDetail }>(`/gunpla/kits/${id}`),
+  createGunplaKit: (body: {
+    name: string;
+    notes?: string;
+    seedDefaultSections?: boolean;
+    sectionNames?: string[];
+  }) =>
+    request<{ kit: GunplaKitDetail }>("/gunpla/kits", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateGunplaKit: (id: number, patch: { name?: string; notes?: string }) =>
+    request<{ kit: GunplaKitDetail }>(`/gunpla/kits/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteGunplaKit: (id: number) =>
+    request<void>(`/gunpla/kits/${id}`, { method: "DELETE" }),
+  addGunplaRunner: (
+    kitId: number,
+    body: { code: string; colors?: string; pieceCountEstimate?: number },
+  ) =>
+    request<{ runner: GunplaRunner; kit: GunplaKitDetail }>(`/gunpla/kits/${kitId}/runners`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateGunplaRunner: (
+    id: number,
+    patch: { code?: string; colors?: string; pieceCountEstimate?: number },
+  ) =>
+    request<{ kit: GunplaKitDetail }>(`/gunpla/runners/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteGunplaRunner: (id: number) =>
+    request<void>(`/gunpla/runners/${id}`, { method: "DELETE" }),
+  addGunplaSection: (kitId: number, name: string) =>
+    request<{ kit: GunplaKitDetail; sectionId: number }>(`/gunpla/kits/${kitId}/sections`, {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  updateGunplaSection: (id: number, name: string) =>
+    request<{ kit: GunplaKitDetail }>(`/gunpla/sections/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }),
+  deleteGunplaSection: (id: number) =>
+    request<void>(`/gunpla/sections/${id}`, { method: "DELETE" }),
+  addGunplaPart: (sectionId: number, body: { runnerId: number; partNumber: string }) =>
+    request<{ kit: GunplaKitDetail }>(`/gunpla/sections/${sectionId}/parts`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  setGunplaPartCut: (id: number, isCut: boolean) =>
+    request<{ kit: GunplaKitDetail }>(`/gunpla/parts/${id}/cut`, {
+      method: "PATCH",
+      body: JSON.stringify({ isCut }),
+    }),
+  deleteGunplaPart: (id: number) =>
+    request<void>(`/gunpla/parts/${id}`, { method: "DELETE" }),
+
   /** Chunked PDF split — no client-side size cap (supports ~1GB+). */
   splitPdf: async (
     file: File,

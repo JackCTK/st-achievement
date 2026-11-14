@@ -28,6 +28,7 @@ const menuItems = computed(() => [
   { label: t("nav.ebooks"), icon: "pi pi-book", command: () => void router.push({ name: "ebooks" }) },
   { label: t("nav.watchlist"), icon: "pi pi-video", command: () => void router.push({ name: "watchlist" }) },
   { label: t("nav.supplies"), icon: "pi pi-box", command: () => void router.push({ name: "supplies" }) },
+  { label: t("nav.gunpla"), icon: "pi pi-th-large", command: () => void router.push({ name: "gunpla" }) },
   { label: t("nav.pdfSplit"), icon: "pi pi-clone", command: () => void router.push({ name: "pdf-split" }) },
   { label: t("nav.billSplit"), icon: "pi pi-percentage", command: () => void router.push({ name: "discount" }) },
   { label: t("nav.settings"), icon: "pi pi-cog", command: () => void router.push({ name: "settings" }) },

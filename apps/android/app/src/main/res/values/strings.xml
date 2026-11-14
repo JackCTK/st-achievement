@@ -54,4 +54,9 @@
     <string name="ebooks_filter_label">Folder</string>
     <string name="ebooks_filter_all">All (%1$d)</string>
     <string name="ebooks_filter_unfiled">Unfiled (%1$d)</string>
+    <string name="ebooks_remove">Remove</string>
+    <string name="ebooks_remove_header">Remove book?</string>
+    <string name="ebooks_remove_body">Remove “%1$s” from your library? Offline cache for this book is cleared too.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
 </resources>

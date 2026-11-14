@@ -81,4 +81,7 @@ interface ApiService {
         @Path("id") id: Int,
         @Body body: EbookPatchBody,
     ): EbookResponse
+
+    @DELETE("ebooks/{id}")
+    suspend fun deleteEbook(@Path("id") id: Int): Response<Unit>
 }

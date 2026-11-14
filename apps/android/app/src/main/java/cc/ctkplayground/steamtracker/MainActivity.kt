@@ -307,7 +307,7 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
         }
         composable(Routes.Ebooks) {
             val libraryViewModel: EbookLibraryViewModel = viewModel(
-                factory = EbookLibraryViewModel.factory(repository),
+                factory = EbookLibraryViewModel.factory(app, repository),
             )
             val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
             EbookLibraryScreen(
@@ -315,6 +315,9 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
                 onOpen = { id -> navController.navigate(Routes.ebookReader(id)) },
                 onFilter = libraryViewModel::setFilter,
                 onRefresh = libraryViewModel::refresh,
+                onRequestDelete = libraryViewModel::requestDelete,
+                onCancelDelete = libraryViewModel::cancelDelete,
+                onConfirmDelete = libraryViewModel::confirmDelete,
                 bottomBar = { MainBottomBar() },
             )
         }

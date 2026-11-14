@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DropdownMenuItem
@@ -40,9 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.ctkplayground.steamtracker.R
 import cc.ctkplayground.steamtracker.data.Ebook
+import cc.ctkplayground.steamtracker.ui.components.CtkConfirmDialog
 import cc.ctkplayground.steamtracker.ui.components.ErrorText
 import cc.ctkplayground.steamtracker.ui.components.LoadingBox
 import cc.ctkplayground.steamtracker.ui.components.formatPercent
+import cc.ctkplayground.steamtracker.ui.theme.CtkTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,10 +54,26 @@ fun EbookLibraryScreen(
     onOpen: (Int) -> Unit,
     onFilter: (FolderFilter) -> Unit,
     onRefresh: () -> Unit,
+    onRequestDelete: (Ebook) -> Unit,
+    onCancelDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
     bottomBar: @Composable () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
         onRefresh()
+    }
+
+    state.deleteTarget?.let { target ->
+        val bookTitle = target.title.ifBlank { target.originalFilename }
+        CtkConfirmDialog(
+            title = stringResource(R.string.ebooks_remove_header),
+            body = stringResource(R.string.ebooks_remove_body, bookTitle),
+            confirmLabel = stringResource(R.string.action_delete),
+            cancelLabel = stringResource(R.string.action_cancel),
+            confirming = state.deleting,
+            onConfirm = onConfirmDelete,
+            onDismiss = onCancelDelete,
+        )
     }
 
     Scaffold(
@@ -65,7 +84,7 @@ fun EbookLibraryScreen(
                 actions = {
                     IconButton(
                         onClick = onRefresh,
-                        enabled = !state.loading && !state.refreshing,
+                        enabled = !state.loading && !state.refreshing && !state.deleting,
                     ) {
                         Icon(
                             Icons.Default.Refresh,
@@ -119,7 +138,9 @@ fun EbookLibraryScreen(
                         items(state.ebooks, key = { it.id }) { ebook ->
                             EbookRow(
                                 ebook = ebook,
+                                deleting = state.deleting,
                                 onClick = { onOpen(ebook.id) },
+                                onDelete = { onRequestDelete(ebook) },
                             )
                         }
                         if (state.ebooks.isEmpty()) {
@@ -198,46 +219,66 @@ private fun FolderFilterDropdown(
 @Composable
 private fun EbookRow(
     ebook: Ebook,
+    deleting: Boolean,
     onClick: () -> Unit,
+    onDelete: () -> Unit,
 ) {
+    val colors = CtkTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = if (ebook.isAlbum) {
-                Icons.Default.PhotoLibrary
-            } else {
-                Icons.AutoMirrored.Filled.MenuBook
-            },
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                ebook.title.ifBlank { ebook.originalFilename },
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                buildString {
-                    append(if (ebook.isAlbum) "Album" else "PDF")
-                    if (ebook.pageCount > 0) {
-                        append(" · page ${ebook.currentPage}/${ebook.pageCount}")
-                    }
-                    append(" · ${ebook.percentComplete.formatPercent()}%")
+        Row(
+            Modifier
+                .weight(1f)
+                .clickable(onClick = onClick),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (ebook.isAlbum) {
+                    Icons.Default.PhotoLibrary
+                } else {
+                    Icons.AutoMirrored.Filled.MenuBook
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
             )
-            LinearProgressIndicator(
-                progress = { (ebook.percentComplete / 100.0).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
+            Column(Modifier.weight(1f)) {
+                Text(
+                    ebook.title.ifBlank { ebook.originalFilename },
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    buildString {
+                        append(if (ebook.isAlbum) "Album" else "PDF")
+                        if (ebook.pageCount > 0) {
+                            append(" · page ${ebook.currentPage}/${ebook.pageCount}")
+                        }
+                        append(" · ${ebook.percentComplete.formatPercent()}%")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                )
+                LinearProgressIndicator(
+                    progress = { (ebook.percentComplete / 100.0).toFloat().coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                )
+            }
+        }
+        IconButton(
+            onClick = onDelete,
+            enabled = !deleting,
+        ) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = stringResource(R.string.ebooks_remove),
+                tint = colors.watchlist,
             )
         }
     }

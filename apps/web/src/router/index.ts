@@ -63,6 +63,18 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/gunpla",
+      name: "gunpla",
+      component: () => import("../views/GunplaListView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: "/gunpla/:id",
+      name: "gunpla-detail",
+      component: () => import("../views/GunplaKitView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/pdf-split",
       name: "pdf-split",
       component: () => import("../views/PdfSplitView.vue"),

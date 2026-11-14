@@ -333,6 +333,93 @@ export const pdfSplitJobs = pgTable(
   ],
 );
 
+/** Gunpla / plamo kit — runners + body sections + cut checklist. */
+export const gunplaKits = pgTable(
+  "gunpla_kits",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("gunpla_kits_user_updated_idx").on(table.userId, table.updatedAt.desc()),
+  ],
+);
+
+export const gunplaRunners = pgTable(
+  "gunpla_runners",
+  {
+    id: serial("id").primaryKey(),
+    kitId: integer("kit_id")
+      .notNull()
+      .references(() => gunplaKits.id, { onDelete: "cascade" }),
+    /** Sprue code as on the box, e.g. A / B / A1 — separate from part numbers. */
+    code: varchar("code", { length: 32 }).notNull(),
+    /** Free-text runner colors, e.g. "white / red". */
+    colors: text("colors").notNull().default(""),
+    /** Rough piece count for the runner; detailed numbers added when linking parts. */
+    pieceCountEstimate: integer("piece_count_estimate").notNull().default(0),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("gunpla_runners_kit_code_unique").on(table.kitId, table.code),
+    index("gunpla_runners_kit_idx").on(table.kitId),
+  ],
+);
+
+export const gunplaSections = pgTable(
+  "gunpla_sections",
+  {
+    id: serial("id").primaryKey(),
+    kitId: integer("kit_id")
+      .notNull()
+      .references(() => gunplaKits.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("gunpla_sections_kit_idx").on(table.kitId),
+  ],
+);
+
+export const gunplaParts = pgTable(
+  "gunpla_parts",
+  {
+    id: serial("id").primaryKey(),
+    kitId: integer("kit_id")
+      .notNull()
+      .references(() => gunplaKits.id, { onDelete: "cascade" }),
+    runnerId: integer("runner_id")
+      .notNull()
+      .references(() => gunplaRunners.id, { onDelete: "cascade" }),
+    sectionId: integer("section_id")
+      .notNull()
+      .references(() => gunplaSections.id, { onDelete: "cascade" }),
+    /** Number printed on the runner for this piece, e.g. "1" or "12". */
+    partNumber: varchar("part_number", { length: 32 }).notNull(),
+    isCut: boolean("is_cut").notNull().default(false),
+    cutAt: timestamp("cut_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("gunpla_parts_kit_runner_number_unique").on(
+      table.kitId,
+      table.runnerId,
+      table.partNumber,
+    ),
+    index("gunpla_parts_kit_idx").on(table.kitId),
+    index("gunpla_parts_section_idx").on(table.sectionId),
+    index("gunpla_parts_runner_idx").on(table.runnerId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type UserConfig = typeof userConfigs.$inferSelect;
 export type TrackedGame = typeof trackedGames.$inferSelect;
@@ -346,3 +433,7 @@ export type WatchlistItem = typeof watchlistItems.$inferSelect;
 export type WatchlistSeasonProgress = typeof watchlistSeasonProgress.$inferSelect;
 export type SupplyItem = typeof supplyItems.$inferSelect;
 export type PdfSplitJob = typeof pdfSplitJobs.$inferSelect;
+export type GunplaKit = typeof gunplaKits.$inferSelect;
+export type GunplaRunner = typeof gunplaRunners.$inferSelect;
+export type GunplaSection = typeof gunplaSections.$inferSelect;
+export type GunplaPart = typeof gunplaParts.$inferSelect;

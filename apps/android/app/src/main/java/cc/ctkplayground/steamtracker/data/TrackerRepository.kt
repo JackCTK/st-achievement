@@ -147,6 +147,14 @@ class TrackerRepository(
         client.downloadEbookPdf(id, dest)
     }
 
+    suspend fun deleteEbook(id: Int) {
+        client.call { deleteEbook(id) }
+    }
+
+    fun clearEbookPdfCache(cacheDir: java.io.File, id: Int) {
+        java.io.File(cacheDir, "ebooks/$id.pdf").delete()
+    }
+
     fun ebookImageUrl(ebookId: Int, imageId: Int): String =
         client.ebookImageUrl(ebookId, imageId)
 
