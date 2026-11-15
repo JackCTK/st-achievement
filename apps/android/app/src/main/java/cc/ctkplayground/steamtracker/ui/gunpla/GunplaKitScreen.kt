@@ -326,7 +326,11 @@ private fun RunnersTab(
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(onClick = onAddRunner, enabled = !state.busy) {
+            Button(
+                onClick = onAddRunner,
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.action_add))
             }
         }
@@ -385,9 +389,10 @@ private fun RunnerCard(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(
+                Button(
                     onClick = { onUpdateColors(colorDraft) },
                     enabled = !busy && colorDraft != runner.colors,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.action_save))
                 }
@@ -399,9 +404,10 @@ private fun RunnerCard(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(
+                Button(
                     onClick = { onUpdatePieces(pieceDraft) },
                     enabled = !busy && pieceDraft != runner.pieceCountEstimate.toString(),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.action_save))
                 }
@@ -424,7 +430,11 @@ private fun RunnerCard(
                         }
                     }
                 }
-                TextButton(onClick = onDelete, enabled = !busy) {
+                Button(
+                    onClick = onDelete,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Icon(Icons.Default.Delete, contentDescription = null)
                     Text(stringResource(R.string.action_delete), Modifier.padding(start = 4.dp))
                 }
@@ -493,7 +503,11 @@ private fun SectionsTab(
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(onClick = onAddSection, enabled = !state.busy) {
+            Button(
+                onClick = onAddSection,
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.action_add))
             }
         }
@@ -555,7 +569,11 @@ private fun SectionsTab(
                     ),
                 )
             val remaining = linkParts.count { !it.sectionIds.contains(active.id) }
-            Button(onClick = onLinkAllEmpty, enabled = !state.busy && remaining > 0) {
+            Button(
+                onClick = onLinkAllEmpty,
+                enabled = !state.busy && remaining > 0,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.gunpla_link_all_empty, remaining))
             }
             linkParts.forEach { part ->
@@ -582,7 +600,10 @@ private fun SectionsTab(
                     }
                 }
             }
-            TextButton(onClick = onBackToPickRunner) {
+            Button(
+                onClick = onBackToPickRunner,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.gunpla_done_pick_another))
             }
         }

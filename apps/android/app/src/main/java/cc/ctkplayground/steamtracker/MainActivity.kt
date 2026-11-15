@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,7 +74,9 @@ class MainActivity : AppCompatActivity() {
                 else -> systemDark
             }
             SteamTrackerTheme(darkTheme = darkTheme) {
-                Surface(Modifier.fillMaxSize()) {
+                // Edge-to-edge + adjustResize still needs Compose IME padding so
+                // the keyboard does not cover focused inputs (all screens).
+                Surface(Modifier.fillMaxSize().imePadding()) {
                     SteamTrackerRoot(onReady = { keepSplash.set(false) })
                 }
             }
