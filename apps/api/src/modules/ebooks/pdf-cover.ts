@@ -1,0 +1,91 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import sharp from "sharp";
+import {
+  absolutePathForKey,
+  ensureUploadDir,
+  makePdfCoverStorageKey,
+} from "../../platform/storage/ebook-storage";
+
+const COVER_MAX_WIDTH = 256;
+const COVER_JPEG_QUALITY = 72;
+
+async function runCommand(
+  command: string,
+  args: string[],
+): Promise<{ stdout: string; stderr: string; code: number }> {
+  const proc = Bun.spawn([command, ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { stdout, stderr, code };
+}
+
+/**
+ * Rasterize PDF page 1 to a small JPEG beside the PDF (`*.cover.jpg`).
+ * Uses poppler `pdftoppm` then sharp resize.
+ */
+export async function generatePdfCover(pdfStorageKey: string): Promise<string> {
+  const coverKey = makePdfCoverStorageKey(pdfStorageKey);
+  const pdfAbs = absolutePathForKey(pdfStorageKey);
+  const coverAbs = await ensureUploadDir(coverKey);
+
+  const workDir = await mkdtemp(join(tmpdir(), "pdf-cover-"));
+  const prefix = join(workDir, "page");
+  try {
+    const { stderr, code } = await runCommand("pdftoppm", [
+      "-jpeg",
+      "-f",
+      "1",
+      "-l",
+      "1",
+      "-r",
+      "96",
+      "-singlefile",
+      pdfAbs,
+      prefix,
+    ]);
+    if (code !== 0) {
+      throw new Error(`PDF_COVER:${stderr || String(code)}`);
+    }
+
+    const raw = await readFile(`${prefix}.jpg`);
+    const resized = await sharp(raw)
+      .rotate()
+      .resize({
+        width: COVER_MAX_WIDTH,
+        withoutEnlargement: true,
+      })
+      .jpeg({ quality: COVER_JPEG_QUALITY, mozjpeg: true })
+      .toBuffer();
+
+    await writeFile(coverAbs, resized);
+    return coverKey;
+  } finally {
+    await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Return existing cover key, or generate then return. */
+export async function ensurePdfCover(pdfStorageKey: string): Promise<string> {
+  const coverKey = makePdfCoverStorageKey(pdfStorageKey);
+  if (await Bun.file(absolutePathForKey(coverKey)).exists()) {
+    return coverKey;
+  }
+  return generatePdfCover(pdfStorageKey);
+}
+
+/** Best-effort cover create after upload/import (never fails the parent flow). */
+export async function tryEnsurePdfCover(pdfStorageKey: string): Promise<void> {
+  try {
+    await ensurePdfCover(pdfStorageKey);
+  } catch {
+    // Lazy generate on GET /cover.
+  }
+}

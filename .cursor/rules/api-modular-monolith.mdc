@@ -1,0 +1,25 @@
+---
+description: Keep the API as a modular monolith — one process, domain folders, no cross-module imports
+alwaysApply: true
+---
+
+# API modular monolith
+
+`apps/api` is **one process / one Docker container**. Do not split into microservices unless there is a clear operational need.
+
+## Layout
+
+- `src/platform/` — shared only: auth, storage, push, image
+- `src/modules/<domain>/` — one folder per domain (games, ebooks, watchlist, supplies, gunpla)
+- `src/db/` — shared Postgres schema (ownership still follows the domain)
+- `src/app.ts` — composes module routes; public URLs stay unchanged
+
+## Import rules
+
+1. A domain module must not import another domain’s tables/helpers/routes directly.
+2. Shared code belongs in `platform/` (or thin facades a module exports for intentional use).
+3. Prefer extending an existing module over adding a new top-level bag (`lib/`, `services/`, `routes/`).
+
+## Runtime
+
+Same deploy path: Docker Compose `api` service, Neon DB, optional Cloudflare Tunnel. Modular folders are for boundaries and maintainability, not performance.

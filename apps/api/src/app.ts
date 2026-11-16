@@ -2,16 +2,16 @@ import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { Elysia, t } from "elysia";
 import { env } from "./env";
-import { authRoutes } from "./routes/auth";
-import { dashboardRoutes } from "./routes/dashboard";
-import { ebookLiveRoutes } from "./routes/ebook-live";
-import { ebookRoutes } from "./routes/ebooks";
-import { gamesRoutes } from "./routes/games";
-import { pdfSplitRoutes } from "./routes/pdf-split";
-import { pushRoutes } from "./routes/push";
-import { gunplaRoutes } from "./routes/gunpla";
-import { suppliesRoutes } from "./routes/supplies";
-import { watchlistRoutes } from "./routes/watchlist";
+import { authRoutes } from "./platform/auth/routes";
+import { dashboardRoutes } from "./modules/games/dashboard";
+import { ebookLiveRoutes } from "./modules/ebooks/live-routes";
+import { ebookRoutes } from "./modules/ebooks/routes";
+import { gamesRoutes } from "./modules/games/routes";
+import { pdfSplitRoutes } from "./modules/ebooks/pdf-split-routes";
+import { pushRoutes } from "./platform/push/routes";
+import { gunplaRoutes } from "./modules/gunpla/routes";
+import { suppliesRoutes } from "./modules/supplies/routes";
+import { watchlistRoutes } from "./modules/watchlist/routes";
 
 /** Routes served at `/` (local/dev) and `/api` (Cloudflare Tunnel + Pages `VITE_API_ORIGIN=…/api`). */
 function apiRoutes() {
