@@ -8,6 +8,7 @@ import { ebookLiveRoutes } from "./modules/ebooks/live-routes";
 import { ebookRoutes } from "./modules/ebooks/routes";
 import { gamesRoutes } from "./modules/games/routes";
 import { pdfSplitRoutes } from "./modules/ebooks/pdf-split-routes";
+import { cacheControlPlugin } from "./platform/http/cache-control";
 import { pushRoutes } from "./platform/push/routes";
 import { gunplaRoutes } from "./modules/gunpla/routes";
 import { suppliesRoutes } from "./modules/supplies/routes";
@@ -45,6 +46,7 @@ export function createApp() {
       maxRequestBodySize: env.MAX_UPLOAD_BYTES + 1024 * 1024,
     },
   })
+    .use(cacheControlPlugin)
     .use(
       cors({
         origin: true,
