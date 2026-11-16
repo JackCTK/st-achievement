@@ -37,7 +37,11 @@ import {
   writeUploadFile,
   writeUploadMeta,
 } from "../../platform/storage/ebook-storage";
-import { ensurePdfCover, tryEnsurePdfCover } from "./pdf-cover";
+import {
+  PLACEHOLDER_COVER_JPEG,
+  pdfCoverExists,
+  schedulePdfCover,
+} from "./pdf-cover";
 
 const MAX_ALBUM_IMAGES = 100;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -618,7 +622,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           })
           .returning();
 
-        await tryEnsurePdfCover(storageKey);
+        schedulePdfCover(storageKey);
         set.status = 201;
         return { ebook: toEbookDto(row) };
       } catch (error) {
@@ -773,7 +777,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           .returning();
 
         await deleteTmpUpload(current.id, params.uploadId).catch(() => undefined);
-        await tryEnsurePdfCover(storageKey);
+        schedulePdfCover(storageKey);
         set.status = 201;
         return { ebook: toEbookDto(row) };
       } catch (error) {
@@ -907,20 +911,21 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       if (!row) throw new Error("NOT_FOUND");
       if (row.kind === "album") throw new Error("INVALID_ALBUM");
 
-      let coverKey: string;
-      try {
-        coverKey = await ensurePdfCover(row.storageKey);
-      } catch {
-        set.status = 404;
-        return { error: "Cover unavailable" };
+      const coverKey = makePdfCoverStorageKey(row.storageKey);
+      if (!(await pdfCoverExists(row.storageKey))) {
+        schedulePdfCover(row.storageKey);
+        return new Response(PLACEHOLDER_COVER_JPEG, {
+          headers: {
+            "Content-Type": "image/jpeg",
+            "Content-Disposition": "inline",
+            "Content-Length": String(PLACEHOLDER_COVER_JPEG.byteLength),
+            "Cache-Control": "no-store",
+            "X-Cover-Status": "pending",
+          },
+        });
       }
 
       const file = Bun.file(absolutePathForKey(coverKey));
-      if (!(await file.exists())) {
-        set.status = 404;
-        return { error: "Cover missing on disk" };
-      }
-
       const etag = `"${coverKey}:${file.size}"`;
       const ifNoneMatch = request.headers.get("if-none-match");
       if (ifNoneMatch === etag) {
@@ -937,13 +942,14 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           "Content-Length": String(file.size),
           "Cache-Control": "private, max-age=31536000, immutable",
           ETag: etag,
+          "X-Cover-Status": "ready",
         },
       });
     },
     {
       detail: {
         tags: ["Ebooks"],
-        summary: "PDF cover thumbnail (JPEG); lazy-generates if missing",
+        summary: "PDF cover thumbnail (JPEG); schedules generation if missing",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),

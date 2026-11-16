@@ -92,6 +92,20 @@ data class GamesResponse(
 )
 
 @Serializable
+data class SyncJob(
+    val status: String,
+    val error: String = "",
+    val done: Int = 0,
+    val total: Int = 0,
+    val games: List<TrackedGame>? = null,
+)
+
+@Serializable
+data class SyncJobResponse(
+    val job: SyncJob,
+)
+
+@Serializable
 data class GameResponse(
     val game: TrackedGame,
 )

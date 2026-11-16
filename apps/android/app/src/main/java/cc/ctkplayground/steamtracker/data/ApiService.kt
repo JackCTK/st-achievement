@@ -56,7 +56,10 @@ interface ApiService {
     suspend fun syncGame(@Path("appId") appId: Int): GameResponse
 
     @POST("games/sync")
-    suspend fun syncAll(): GamesResponse
+    suspend fun startSyncAll(): SyncJobResponse
+
+    @GET("games/sync")
+    suspend fun syncAllStatus(): SyncJobResponse
 
     @GET("ebooks")
     suspend fun listEbooks(@Query("folderId") folderId: String? = null): EbooksResponse

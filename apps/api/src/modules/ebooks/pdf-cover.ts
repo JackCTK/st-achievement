@@ -11,6 +11,14 @@ import {
 const COVER_MAX_WIDTH = 256;
 const COVER_JPEG_QUALITY = 72;
 
+/** 1×1 gray JPEG — used while cover generation is in flight. */
+export const PLACEHOLDER_COVER_JPEG = Buffer.from(
+  "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/ALAAD//Z",
+  "base64",
+);
+
+const generatingCovers = new Set<string>();
+
 async function runCommand(
   command: string,
   args: string[],
@@ -88,4 +96,18 @@ export async function tryEnsurePdfCover(pdfStorageKey: string): Promise<void> {
   } catch {
     // Lazy generate on GET /cover.
   }
+}
+
+/** Kick cover generation without blocking the request. Dedupes in-flight work. */
+export function schedulePdfCover(pdfStorageKey: string): void {
+  if (generatingCovers.has(pdfStorageKey)) return;
+  generatingCovers.add(pdfStorageKey);
+  void tryEnsurePdfCover(pdfStorageKey).finally(() => {
+    generatingCovers.delete(pdfStorageKey);
+  });
+}
+
+export async function pdfCoverExists(pdfStorageKey: string): Promise<boolean> {
+  const coverKey = makePdfCoverStorageKey(pdfStorageKey);
+  return Bun.file(absolutePathForKey(coverKey)).exists();
 }

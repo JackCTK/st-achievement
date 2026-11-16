@@ -133,7 +133,34 @@ export async function getPlayerSummary(steamId: string): Promise<SteamPlayer> {
   };
 }
 
-export async function getOwnedGames(steamId: string): Promise<OwnedGame[]> {
+const OWNED_GAMES_TTL_MS = 10 * 60 * 1000;
+
+type OwnedGamesCacheEntry = {
+  at: number;
+  games: OwnedGame[];
+};
+
+const ownedGamesCache = new Map<string, OwnedGamesCacheEntry>();
+
+export function invalidateOwnedGamesCache(steamId?: string) {
+  if (steamId) {
+    ownedGamesCache.delete(steamId);
+    return;
+  }
+  ownedGamesCache.clear();
+}
+
+export async function getOwnedGames(
+  steamId: string,
+  options: { force?: boolean } = {},
+): Promise<OwnedGame[]> {
+  if (!options.force) {
+    const hit = ownedGamesCache.get(steamId);
+    if (hit && Date.now() - hit.at < OWNED_GAMES_TTL_MS) {
+      return hit.games;
+    }
+  }
+
   const data = await steamGet<{
     response: {
       game_count?: number;
@@ -158,7 +185,7 @@ export async function getOwnedGames(steamId: string): Promise<OwnedGame[]> {
     throw new SteamPrivateProfileError();
   }
 
-  return (data.response.games ?? [])
+  const games = (data.response.games ?? [])
     .map((g) => ({
       appId: g.appid,
       name: g.name?.trim() || `App ${g.appid}`,
@@ -169,6 +196,9 @@ export async function getOwnedGames(steamId: string): Promise<OwnedGame[]> {
         : "",
     }))
     .sort((a, b) => b.playtimeMinutes - a.playtimeMinutes);
+
+  ownedGamesCache.set(steamId, { at: Date.now(), games });
+  return games;
 }
 
 export async function getAppDetails(appId: number): Promise<AppDetails | null> {

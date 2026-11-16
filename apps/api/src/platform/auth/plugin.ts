@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { db } from "../../db";
-import { users, type User } from "../../db/schema";
+import { userConfigs, users, type User } from "../../db/schema";
 import { env } from "../../env";
 import {
   getOrCreateUserConfig,
@@ -19,6 +19,23 @@ export type AuthUser = {
   config: UserConfigDto;
 };
 
+const AUTH_USER_TTL_MS = 30_000;
+
+type AuthCacheEntry = {
+  at: number;
+  user: AuthUser;
+};
+
+const authUserCache = new Map<number, AuthCacheEntry>();
+
+export function invalidateAuthUserCache(userId?: number) {
+  if (userId === undefined) {
+    authUserCache.clear();
+    return;
+  }
+  authUserCache.delete(userId);
+}
+
 export async function buildAuthUser(user: User): Promise<AuthUser> {
   const config = await getOrCreateUserConfig(user.id);
   return {
@@ -34,6 +51,39 @@ export async function buildAuthUser(user: User): Promise<AuthUser> {
 /** @deprecated use buildAuthUser — kept name for call-site clarity during migration */
 export async function toAuthUser(user: User): Promise<AuthUser> {
   return buildAuthUser(user);
+}
+
+async function loadAuthUser(userId: number): Promise<AuthUser | null> {
+  const cached = authUserCache.get(userId);
+  if (cached && Date.now() - cached.at < AUTH_USER_TTL_MS) {
+    return cached.user;
+  }
+
+  const [row] = await db
+    .select({
+      user: users,
+      config: userConfigs,
+    })
+    .from(users)
+    .leftJoin(userConfigs, eq(userConfigs.userId, users.id))
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!row?.user) {
+    return null;
+  }
+
+  const config = row.config ?? (await getOrCreateUserConfig(row.user.id));
+  const authUser: AuthUser = {
+    id: row.user.id,
+    username: row.user.username,
+    steamId: row.user.steamId,
+    personaName: row.user.personaName,
+    avatarUrl: row.user.avatarUrl,
+    config: toUserConfigDto(config),
+  };
+  authUserCache.set(userId, { at: Date.now(), user: authUser });
+  return authUser;
 }
 
 export const authPlugin = new Elysia({ name: "auth" })
@@ -61,12 +111,7 @@ export const authPlugin = new Elysia({ name: "auth" })
       return { user: null as AuthUser | null };
     }
 
-    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-    if (!user) {
-      return { user: null as AuthUser | null };
-    }
-
-    return { user: await buildAuthUser(user) };
+    return { user: await loadAuthUser(userId) };
   });
 
 export function requireUser(user: AuthUser | null): AuthUser {

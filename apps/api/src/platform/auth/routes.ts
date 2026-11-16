@@ -2,7 +2,12 @@ import { eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { users } from "../../db/schema";
-import { authPlugin, requireUser, toAuthUser } from "./plugin";
+import {
+  authPlugin,
+  invalidateAuthUserCache,
+  requireUser,
+  toAuthUser,
+} from "./plugin";
 import { isValidUsername, normalizeUsername } from "./helpers";
 import { convertImageToWebp } from "../image/image-webp";
 import { sniffImage } from "../image/image";
@@ -193,6 +198,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
           .where(eq(users.id, current.id))
           .returning();
 
+        invalidateAuthUserCache(current.id);
         return { user: await toAuthUser(updated!) };
       } catch (error) {
         if (error instanceof Error && error.message === "UNAUTHORIZED") {
@@ -356,6 +362,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       }
 
       set.status = 200;
+      invalidateAuthUserCache(current.id);
       return { user: await toAuthUser(updated!) };
     },
     {
@@ -402,6 +409,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         .where(eq(users.id, current.id))
         .returning();
 
+      invalidateAuthUserCache(current.id);
       return { user: await toAuthUser(updated!) };
     },
     {
@@ -459,6 +467,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
           ...(body.locale !== undefined ? { locale: body.locale } : {}),
           ...(body.theme !== undefined ? { theme: body.theme } : {}),
         });
+        invalidateAuthUserCache(current.id);
         return { config: toUserConfigDto(updated) };
       } catch (error) {
         if (error instanceof Error && error.message === "UNAUTHORIZED") {

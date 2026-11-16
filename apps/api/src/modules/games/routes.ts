@@ -20,7 +20,12 @@ import {
   writeUploadFile,
 } from "../../platform/storage/ebook-storage";
 import { searchOwnedGames, SteamPrivateProfileError } from "./steam";
-import { ensureTrackedGame, syncAllGamesForUser, syncGameForUser } from "./sync";
+import {
+  ensureTrackedGame,
+  getSyncJob,
+  startSyncAllJob,
+  syncGameForUser,
+} from "./sync";
 
 const MAX_ACHIEVEMENT_ICON_BYTES = 2 * 1024 * 1024;
 
@@ -215,21 +220,29 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
     "/sync",
     async ({ user, set }) => {
       const current = requireUser(user);
-      try {
-        const games = await syncAllGamesForUser(current.id);
-        return { games };
-      } catch (error) {
-        set.status = 502;
-        return {
-          error: "Sync all failed",
-          detail: error instanceof Error ? error.message : String(error),
-        };
-      }
+      requireSteamId(current);
+      const job = startSyncAllJob(current.id);
+      set.status = 202;
+      return { job };
     },
     {
       detail: {
         tags: ["Games"],
-        summary: "Sync all tracked games",
+        summary: "Start async sync of all tracked games (poll GET /games/sync)",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+  )
+  .get(
+    "/sync",
+    async ({ user }) => {
+      const current = requireUser(user);
+      return { job: getSyncJob(current.id) };
+    },
+    {
+      detail: {
+        tags: ["Games"],
+        summary: "Poll sync-all job status",
         security: [{ bearerAuth: [] }],
       },
     },

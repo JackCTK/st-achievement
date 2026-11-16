@@ -1,5 +1,7 @@
 package cc.ctkplayground.steamtracker.data
 
+import kotlinx.coroutines.delay
+
 class TrackerRepository(
     private val client: ApiClient,
     private val tokenStore: TokenStore,
@@ -118,8 +120,23 @@ class TrackerRepository(
     suspend fun syncGame(appId: Int): TrackedGame =
         client.call { syncGame(appId).game }
 
-    suspend fun syncAll(): List<TrackedGame> =
-        client.call { syncAll().games }
+    suspend fun syncAll(): List<TrackedGame> {
+        client.call { startSyncAll() }
+        repeat(240) {
+            delay(1_500)
+            val job = client.call { syncAllStatus() }.job
+            when (job.status) {
+                "ready" -> return job.games.orEmpty()
+                "failed" -> throw ApiException(
+                    502,
+                    job.error.ifBlank { "Sync failed" },
+                )
+                "idle" -> throw ApiException(502, "Sync job missing")
+                else -> Unit // running
+            }
+        }
+        throw ApiException(504, "Sync timed out")
+    }
 
     suspend fun listEbooks(folderId: String? = null): List<Ebook> =
         client.call { listEbooks(folderId).ebooks }

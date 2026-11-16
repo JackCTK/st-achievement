@@ -21,7 +21,7 @@ import {
   makePdfStorageKey,
   tmpUploadPrefix,
 } from "../../platform/storage/ebook-storage";
-import { tryEnsurePdfCover } from "./pdf-cover";
+import { schedulePdfCover } from "./pdf-cover";
 
 export type PdfSplitUploadMeta = {
   kind: "pdf-split";
@@ -239,7 +239,7 @@ async function importPartsToEbookLibrary(input: {
       pageCount: range.end - range.start + 1,
       currentPage: 1,
     });
-    await tryEnsurePdfCover(storageKey);
+    schedulePdfCover(storageKey);
     saved += 1;
   }
   return saved;
