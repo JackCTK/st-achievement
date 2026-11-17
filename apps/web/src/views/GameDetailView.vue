@@ -13,6 +13,7 @@ import {
   formatLastPlayed,
   formatPlaytime,
 } from "../lib/format";
+import { isLikelyFamilyShared } from "../lib/games";
 
 const route = useRoute();
 const router = useRouter();
@@ -169,6 +170,9 @@ onMounted(async () => {
               })
             }}</span>
             <span>{{ t("gameDetail.lastPlayed", { when: formatLastPlayed(game.lastPlayedAt) }) }}</span>
+            <ctk-badge v-if="isLikelyFamilyShared(game)" variant="muted">
+              {{ t("gameDetail.familyShare") }}
+            </ctk-badge>
           </div>
           <div class="mt-3 max-w-md sm:mt-4">
             <div

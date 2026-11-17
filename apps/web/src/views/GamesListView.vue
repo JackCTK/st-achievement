@@ -12,6 +12,7 @@ import {
   formatLastPlayed,
   formatPlaytime,
 } from "../lib/format";
+import { isLikelyFamilyShared } from "../lib/games";
 import { AppCard, AppShell, EmptyState, PageHeader, RemoveGameModal } from "../design-system";
 
 type SortKey = "progress" | "name" | "playtime" | "lastPlayed";
@@ -402,12 +403,17 @@ onMounted(async () => {
               />
               <div class="flex min-w-0 flex-col justify-center gap-2 px-4 py-4 sm:px-5 sm:py-3">
                 <div class="flex min-w-0 items-start justify-between gap-3">
-                  <h2
-                    class="min-w-0 flex-1 font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)] sm:line-clamp-1 sm:text-2xl"
-                    :title="game.name"
-                  >
-                    {{ game.name }}
-                  </h2>
+                  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <h2
+                      class="min-w-0 font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)] sm:line-clamp-1 sm:text-2xl"
+                      :title="game.name"
+                    >
+                      {{ game.name }}
+                    </h2>
+                    <ctk-badge v-if="isLikelyFamilyShared(game)" variant="muted">
+                      {{ t("games.familyShare") }}
+                    </ctk-badge>
+                  </div>
                   <span
                     class="shrink-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-signal)] sm:text-2xl"
                   >
