@@ -15,11 +15,13 @@ import { resolveApiAssetUrl } from "../../api/base";
 import { useAuth } from "../../composables/useAuth";
 import { useUploadsStore } from "../../stores/uploads";
 
+type CtkHamburgerEl = HTMLElement & { open: boolean };
+
 const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const { user, logout } = useAuth();
-const menu = ref<{ toggle: (e: Event) => void } | null>(null);
+const burger = ref<CtkHamburgerEl | null>(null);
 const uploads = useUploadsStore();
 const { busyCount, activeJob } = storeToRefs(uploads);
 const avatarSrc = computed(() =>
@@ -131,28 +133,20 @@ function updateIndicator() {
   });
 }
 
+function closeDrawer() {
+  if (burger.value) burger.value.open = false;
+}
+
 function onLogout() {
+  closeDrawer();
   logout();
   void router.push({ name: "login" });
 }
 
-const menuItems = computed(() => [
-  { label: t("nav.home"), icon: "pi pi-home", command: () => void router.push({ name: "home" }) },
-  { label: t("nav.games"), icon: "pi pi-trophy", command: () => void router.push({ name: "games" }) },
-  { label: t("nav.ebooks"), icon: "pi pi-book", command: () => void router.push({ name: "ebooks" }) },
-  { label: t("nav.watchlist"), icon: "pi pi-video", command: () => void router.push({ name: "watchlist" }) },
-  { label: t("nav.supplies"), icon: "pi pi-box", command: () => void router.push({ name: "supplies" }) },
-  { label: t("nav.gunpla"), icon: "pi pi-th-large", command: () => void router.push({ name: "gunpla" }) },
-  { label: t("nav.pdfSplit"), icon: "pi pi-clone", command: () => void router.push({ name: "pdf-split" }) },
-  { label: t("nav.billSplit"), icon: "pi pi-percentage", command: () => void router.push({ name: "discount" }) },
-  { label: t("nav.settings"), icon: "pi pi-cog", command: () => void router.push({ name: "settings" }) },
-  { separator: true },
-  { label: t("nav.logout"), icon: "pi pi-sign-out", command: onLogout },
-]);
-
 watch(
   [activeId, locale, () => route.name],
   async () => {
+    closeDrawer();
     await nextTick();
     updateIndicator();
   },
@@ -199,16 +193,24 @@ onUnmounted(() => {
           shape="circle"
           size="normal"
         />
-        <Button
-          type="button"
-          icon="pi pi-bars"
-          severity="secondary"
-          rounded
-          outlined
-          :aria-label="t('nav.openMenu')"
-          @click="menu?.toggle($event)"
-        />
-        <Menu ref="menu" :model="menuItems" popup />
+        <ctk-hamburger ref="burger" :label="t('nav.openMenu')">
+          <div class="app-nav-drawer">
+            <p class="app-nav-drawer__title">{{ t("titles.apps") }}</p>
+            <RouterLink
+              v-for="tab in tabs"
+              :key="tab.id"
+              :to="tab.to"
+              class="app-nav-drawer__link"
+              :class="{ 'is-active': activeId === tab.id }"
+            >
+              {{ tab.label }}
+            </RouterLink>
+            <div class="app-nav-drawer__sep" role="separator" />
+            <button type="button" class="app-nav-drawer__link is-danger" @click="onLogout">
+              {{ t("nav.logout") }}
+            </button>
+          </div>
+        </ctk-hamburger>
       </div>
     </div>
 

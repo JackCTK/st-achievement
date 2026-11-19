@@ -589,6 +589,58 @@ html.theme-dark {
     transform: translateY(-6px);
   }
 
+  /* App nav drawer (ctk-hamburger slot) */
+  .app-nav-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .app-nav-drawer__title {
+    margin: 0 0 0.75rem;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    color: var(--color-ink);
+  }
+
+  .app-nav-drawer__link {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0.45rem 0.75rem;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .app-nav-drawer__link:hover {
+    background: color-mix(in srgb, var(--color-games) 12%, transparent);
+  }
+
+  .app-nav-drawer__link.is-active {
+    border-color: var(--color-panel-ink);
+    background: color-mix(in srgb, var(--color-games) 16%, var(--color-bg-soft));
+  }
+
+  .app-nav-drawer__link.is-danger {
+    color: var(--color-watchlist);
+  }
+
+  .app-nav-drawer__sep {
+    height: 1px;
+    margin: 0.45rem 0.35rem;
+    background: var(--color-line);
+  }
+
   /* App nav sliding pill */
   .app-nav-tabs .relative {
     scrollbar-width: none;
