@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+defineOptions({ inheritAttrs: false });
+
 type Option = Record<string, unknown> | string | number;
 
 const props = withDefaults(
@@ -61,5 +63,7 @@ function onChange(e: Event) {
 </script>
 
 <template>
-  <ctk-tabs :tabs.prop="tabs" :value="stringValue" @ctk-change="onChange" />
+  <div class="ctk-tabs-scroll" v-bind="$attrs">
+    <ctk-tabs :tabs.prop="tabs" :value="stringValue" @ctk-change="onChange" />
+  </div>
 </template>

@@ -269,11 +269,31 @@ html.theme-dark {
     height: var(--ctk-control-height-sm);
   }
 
+  /* Scroll host for <ctk-tabs> (shadow DOM) when labels overflow */
+  .ctk-tabs-scroll {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .ctk-tabs-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .ctk-tabs-scroll ctk-tabs {
+    display: inline-block;
+    max-width: none;
+    vertical-align: top;
+  }
+
   .ctk-segtabs {
     box-sizing: border-box;
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: stretch;
+    max-width: 100%;
     min-height: var(--ctk-control-height);
     height: var(--ctk-control-height);
     padding: 3px;
@@ -281,6 +301,12 @@ html.theme-dark {
     border-radius: 999px;
     background: var(--color-bg-soft);
     gap: 2px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .ctk-segtabs::-webkit-scrollbar {
+    display: none;
   }
   .ctk-segtabs .ctk-segbtn {
     box-sizing: border-box;
