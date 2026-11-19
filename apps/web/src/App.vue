@@ -30,5 +30,9 @@ watch(
 
 <template>
   <Toast position="top-center" />
-  <RouterView />
+  <RouterView v-slot="{ Component, route: viewRoute }">
+    <Transition name="page" mode="out-in">
+      <component :is="Component" :key="String(viewRoute.name || viewRoute.path)" />
+    </Transition>
+  </RouterView>
 </template>

@@ -544,4 +544,87 @@ html.theme-dark {
       opacity: 0.28;
     }
   }
+
+  /* Route page transition */
+  .page-enter-active,
+  .page-leave-active {
+    transition:
+      opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .page-enter-from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  .page-leave-to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  /* App nav sliding pill */
+  .app-nav-tabs .relative {
+    scrollbar-width: none;
+  }
+
+  .app-nav-tabs .relative::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-nav-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 2.1rem;
+    border-radius: 999px;
+    border: 2px solid var(--color-panel-ink);
+    background: color-mix(in srgb, var(--color-games) 16%, var(--color-bg-soft));
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 160ms ease;
+  }
+
+  .app-nav-indicator.is-visible {
+    opacity: 1;
+  }
+
+  .app-nav-tab {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.1rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    color: var(--color-ink-soft);
+    transition: color 180ms ease;
+  }
+
+  .app-nav-tab:hover {
+    color: var(--color-ink);
+  }
+
+  .app-nav-tab.is-active {
+    color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-enter-active,
+    .page-leave-active,
+    .app-nav-indicator {
+      transition: none !important;
+    }
+  }
 }

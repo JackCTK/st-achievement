@@ -1,14 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch,
+  type ComponentPublicInstance,
+} from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import { resolveApiAssetUrl } from "../../api/base";
 import { useAuth } from "../../composables/useAuth";
 import { useUploadsStore } from "../../stores/uploads";
 
+const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { user, logout } = useAuth();
 const menu = ref<{ toggle: (e: Event) => void } | null>(null);
 const uploads = useUploadsStore();
@@ -16,6 +25,111 @@ const { busyCount, activeJob } = storeToRefs(uploads);
 const avatarSrc = computed(() =>
   user.value?.avatarUrl ? resolveApiAssetUrl(user.value.avatarUrl) : "",
 );
+
+const tabsRef = ref<HTMLElement | null>(null);
+const linkEls = ref<Record<string, HTMLElement | null>>({});
+const indicator = ref({ x: 0, w: 0, visible: false });
+
+type NavTab = {
+  id: string;
+  to: { name: string };
+  label: string;
+  match: string[];
+};
+
+const tabs = computed<NavTab[]>(() => [
+  { id: "home", to: { name: "home" }, label: t("nav.home"), match: ["home"] },
+  {
+    id: "games",
+    to: { name: "games" },
+    label: t("nav.games"),
+    match: ["games", "game-detail", "game-achievements-edit", "link-steam"],
+  },
+  {
+    id: "ebooks",
+    to: { name: "ebooks" },
+    label: t("nav.ebooks"),
+    match: ["ebooks", "ebook-reader"],
+  },
+  {
+    id: "watchlist",
+    to: { name: "watchlist" },
+    label: t("nav.watchlist"),
+    match: ["watchlist", "watchlist-detail"],
+  },
+  {
+    id: "supplies",
+    to: { name: "supplies" },
+    label: t("nav.supplies"),
+    match: ["supplies"],
+  },
+  {
+    id: "gunpla",
+    to: { name: "gunpla" },
+    label: t("nav.gunpla"),
+    match: ["gunpla", "gunpla-detail"],
+  },
+  {
+    id: "pdf-split",
+    to: { name: "pdf-split" },
+    label: t("nav.pdfSplit"),
+    match: ["pdf-split"],
+  },
+  {
+    id: "discount",
+    to: { name: "discount" },
+    label: t("nav.billSplit"),
+    match: ["discount"],
+  },
+  {
+    id: "settings",
+    to: { name: "settings" },
+    label: t("nav.settings"),
+    match: ["settings"],
+  },
+]);
+
+const activeId = computed(() => {
+  const name = typeof route.name === "string" ? route.name : "";
+  return tabs.value.find((tab) => tab.match.includes(name))?.id ?? null;
+});
+
+function setLinkRef(id: string, el: Element | ComponentPublicInstance | null) {
+  if (!el) {
+    linkEls.value[id] = null;
+    return;
+  }
+  if (el instanceof HTMLElement) {
+    linkEls.value[id] = el;
+    return;
+  }
+  const root = (el as ComponentPublicInstance).$el;
+  linkEls.value[id] = root instanceof HTMLElement ? root : null;
+}
+
+function updateIndicator() {
+  const id = activeId.value;
+  const track = tabsRef.value;
+  const el = id ? linkEls.value[id] : null;
+  if (!track || !el) {
+    indicator.value = { x: 0, w: 0, visible: false };
+    return;
+  }
+
+  indicator.value = {
+    x: el.offsetLeft,
+    w: el.offsetWidth,
+    visible: true,
+  };
+
+  el.scrollIntoView({
+    inline: "center",
+    block: "nearest",
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth",
+  });
+}
 
 function onLogout() {
   logout();
@@ -35,50 +149,94 @@ const menuItems = computed(() => [
   { separator: true },
   { label: t("nav.logout"), icon: "pi pi-sign-out", command: onLogout },
 ]);
+
+watch(
+  [activeId, locale, () => route.name],
+  async () => {
+    await nextTick();
+    updateIndicator();
+  },
+);
+
+onMounted(() => {
+  void nextTick().then(updateIndicator);
+  window.addEventListener("resize", updateIndicator);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("resize", updateIndicator);
+});
 </script>
 
 <template>
-  <nav
-    class="relative mb-6 flex items-center justify-between gap-3 border-b border-[color:var(--color-line)] pb-4 sm:mb-8 sm:pb-5"
-  >
-    <RouterLink
-      :to="{ name: 'home' }"
-      class="min-w-0 font-[family-name:var(--font-display)] text-base tracking-tight text-[color:var(--color-foam)] transition hover:text-[color:var(--color-signal)] sm:text-lg"
-    >
-      {{ t("titles.apps") }}
-    </RouterLink>
-
-    <div class="relative flex shrink-0 items-center gap-2">
+  <nav class="relative mb-6 sm:mb-8" aria-label="App">
+    <div class="flex items-center justify-between gap-3 pb-3">
       <RouterLink
-        v-if="busyCount > 0"
-        :to="{ name: 'ebooks' }"
-        class="hidden max-w-[11rem] truncate rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 text-xs text-[color:var(--color-foam)] sm:inline-flex"
-        :title="activeJob ? `Uploading ${activeJob.label}` : 'Uploads in progress'"
+        :to="{ name: 'home' }"
+        class="min-w-0 font-[family-name:var(--font-display)] text-base tracking-tight text-[color:var(--color-foam)] transition hover:text-[color:var(--color-signal)] sm:text-lg"
       >
-        Uploading {{ busyCount }}…
+        {{ t("titles.apps") }}
       </RouterLink>
-      <Avatar
-        v-if="avatarSrc"
-        :image="avatarSrc"
-        shape="circle"
-        size="normal"
-      />
-      <Avatar
-        v-else-if="user"
-        :label="(user.personaName || user.username).slice(0, 1).toUpperCase()"
-        shape="circle"
-        size="normal"
-      />
-      <Button
-        type="button"
-        icon="pi pi-bars"
-        severity="secondary"
-        rounded
-        outlined
-        :aria-label="t('nav.openMenu')"
-        @click="menu?.toggle($event)"
-      />
-      <Menu ref="menu" :model="menuItems" popup />
+
+      <div class="relative flex shrink-0 items-center gap-2">
+        <RouterLink
+          v-if="busyCount > 0"
+          :to="{ name: 'ebooks' }"
+          class="hidden max-w-[11rem] truncate rounded-full border border-[color:var(--color-line)] bg-[color:var(--color-panel)] px-2.5 py-1 text-xs text-[color:var(--color-foam)] sm:inline-flex"
+          :title="activeJob ? `Uploading ${activeJob.label}` : 'Uploads in progress'"
+        >
+          Uploading {{ busyCount }}…
+        </RouterLink>
+        <Avatar
+          v-if="avatarSrc"
+          :image="avatarSrc"
+          shape="circle"
+          size="normal"
+        />
+        <Avatar
+          v-else-if="user"
+          :label="(user.personaName || user.username).slice(0, 1).toUpperCase()"
+          shape="circle"
+          size="normal"
+        />
+        <Button
+          type="button"
+          icon="pi pi-bars"
+          severity="secondary"
+          rounded
+          outlined
+          :aria-label="t('nav.openMenu')"
+          @click="menu?.toggle($event)"
+        />
+        <Menu ref="menu" :model="menuItems" popup />
+      </div>
+    </div>
+
+    <div class="app-nav-tabs border-b border-[color:var(--color-line)] pb-3">
+      <div
+        ref="tabsRef"
+        class="relative -mx-1 flex gap-1 overflow-x-auto px-1"
+      >
+        <span
+          class="app-nav-indicator"
+          :class="{ 'is-visible': indicator.visible }"
+          :style="{
+            width: `${indicator.w}px`,
+            transform: `translateX(${indicator.x}px)`,
+          }"
+          aria-hidden="true"
+        />
+        <RouterLink
+          v-for="tab in tabs"
+          :key="tab.id"
+          :ref="(el) => setLinkRef(tab.id, el as Element | ComponentPublicInstance | null)"
+          :to="tab.to"
+          class="app-nav-tab"
+          :class="{ 'is-active': activeId === tab.id }"
+        >
+          {{ tab.label }}
+        </RouterLink>
+      </div>
     </div>
   </nav>
 </template>
