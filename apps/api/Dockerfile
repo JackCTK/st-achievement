@@ -1,12 +1,12 @@
-FROM oven/bun:1.1.26-alpine
+FROM oven/bun:1.3.3-alpine
 
 # sharp needs libstdc++; qpdf/zip for Split PDF; poppler for PDF cover thumbs
 RUN apk add --no-cache libstdc++ qpdf zip poppler-utils
 
 WORKDIR /app
 
-COPY package.json ./
-RUN bun install --production
+COPY package.json bun.lockb ./
+RUN bun install --production --frozen-lockfile
 
 COPY tsconfig.json drizzle.config.ts bunfig.toml ./
 COPY src ./src

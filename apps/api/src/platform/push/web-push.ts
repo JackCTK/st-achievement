@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { db } from "../../db";
 import { pushSubscriptions } from "../../db/schema";
 import { env } from "../../env";
