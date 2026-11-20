@@ -46,6 +46,10 @@ const busyId = ref<number | null>(null);
 
 const searchOpen = ref(false);
 const searchQ = ref("");
+
+function onWatchSearch(event: Event) {
+  searchQ.value = (event as CustomEvent<{ value: string }>).detail?.value ?? "";
+}
 const searchType = ref<MediaFilter>("all");
 const searchLoading = ref(false);
 const searchError = ref<string | null>(null);
@@ -467,9 +471,7 @@ onMounted(async () => {
     <Message v-if="error" class="mt-4" severity="error" size="small">{{ error }}</Message>
     <LoadingBlock v-else-if="authLoading || loading" class="mt-6" :label="t('watchlist.loading')" />
 
-    <EmptyState v-else-if="!items.length" class="mt-10">
-      {{ emptyHint }}
-    </EmptyState>
+    <EmptyState v-else-if="!items.length" class="mt-10" :title="emptyHint" />
 
     <ul v-else class="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-3">
       <li
@@ -507,16 +509,9 @@ onMounted(async () => {
                 <template v-if="item.year"> · {{ item.year }}</template>
               </p>
             </div>
-            <span
-              class="shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide"
-              :class="
-                item.isWatched
-                  ? 'bg-[color:var(--color-signal)]/20 text-[color:var(--color-signal)]'
-                  : 'bg-white/5 text-[color:var(--color-mist)]'
-              "
-            >
+            <ctk-badge :variant="item.isWatched ? 'accent' : 'muted'">
               {{ item.isWatched ? t("watchlist.watched") : t("watchlist.queue") }}
-            </span>
+            </ctk-badge>
           </div>
           <div
             v-if="item.providers?.length"
@@ -651,11 +646,13 @@ onMounted(async () => {
           />
         </div>
         <div class="flex gap-2">
-          <InputText
-            v-model="searchQ"
-            class="flex-1"
+          <ctk-input-search
+            class="min-w-0 flex-1"
+            :value="searchQ"
             :placeholder="t('watchlist.searchPlaceholder')"
-            @keyup.enter="runSearch"
+            :label="t('watchlist.search')"
+            @ctk-input="onWatchSearch"
+            @ctk-search="runSearch"
           />
           <Button
             type="button"

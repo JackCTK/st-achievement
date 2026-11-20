@@ -118,6 +118,10 @@ async function loadGames() {
   }
 }
 
+function onLibrarySearch(event: Event) {
+  searchQuery.value = (event as CustomEvent<{ value: string }>).detail?.value ?? "";
+}
+
 async function runSearch() {
   searching.value = true;
   searchError.value = null;
@@ -254,16 +258,13 @@ onMounted(async () => {
       variant="panel"
       class="mt-6 sm:mt-8"
     >
-      <label class="block font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg">
-        {{ t("games.searchLibrary") }}
-      </label>
-      <InputText
-        v-model="searchQuery"
-        type="search"
+      <ctk-input-search
+        class="mt-1 block"
+        :label="t('games.searchLibrary')"
+        :value="searchQuery"
         :placeholder="t('games.searchPlaceholder')"
-        class="mt-3"
-        fluid
-        @focus="void runSearch()"
+        @ctk-input="onLibrarySearch"
+        @focusin="void runSearch()"
       />
       <Message v-if="searchError" class="mt-3" severity="error" size="small">{{ searchError }}</Message>
       <div
@@ -466,15 +467,16 @@ onMounted(async () => {
       </ul>
     </template>
 
-    <EmptyState v-else class="mt-12 px-5 py-12 sm:mt-16 sm:px-8 sm:py-16" :title="t('games.emptyTitle')">
-      <p class="text-sm text-[color:var(--color-mist)] sm:text-base">{{ t("games.emptyBody") }}</p>
-      <Button
-        type="button"
-        class="mt-8 w-full sm:w-auto"
-        :label="t('games.emptyCta')"
-        icon="pi pi-plus"
-        @click="showAdd = true"
-      />
+    <EmptyState v-else class="mt-12 sm:mt-16" :title="t('games.emptyTitle')">
+      <p>{{ t("games.emptyBody") }}</p>
+      <template #action>
+        <Button
+          type="button"
+          :label="t('games.emptyCta')"
+          icon="pi pi-plus"
+          @click="showAdd = true"
+        />
+      </template>
     </EmptyState>
 
     <RemoveGameModal

@@ -12,6 +12,7 @@ const props = withDefaults(
     fluid?: boolean;
     disabled?: boolean;
     inputClass?: string;
+    placeholder?: string;
   }>(),
   {
     maxFractionDigits: 0,
@@ -25,49 +26,35 @@ const emit = defineEmits<{
 defineOptions({ inheritAttrs: false });
 const attrs = useAttrs();
 
-const display = computed(() => {
-  if (props.modelValue === null || props.modelValue === undefined || Number.isNaN(props.modelValue)) {
-    return "";
-  }
-  return String(props.modelValue);
+const step = computed(() => {
+  const digits = props.maxFractionDigits ?? 0;
+  if (digits > 0) return 10 ** -digits;
+  return 1;
 });
 
-function onInput(raw: string) {
-  const cleaned = raw.replace(/[^\d.-]/g, "");
-  if (cleaned === "" || cleaned === "-" || cleaned === ".") {
-    emit("update:modelValue", null);
-    return;
-  }
-  let next = Number(cleaned);
-  if (!Number.isFinite(next)) return;
-  if (props.min !== undefined && next < props.min) next = props.min;
-  if (props.max !== undefined && next > props.max) next = props.max;
-  if (props.maxFractionDigits === 0) next = Math.trunc(next);
-  else if (props.maxFractionDigits != null) {
-    const f = 10 ** props.maxFractionDigits;
-    next = Math.round(next * f) / f;
-  }
-  emit("update:modelValue", next);
+const hideStepper = computed(() => (props.maxFractionDigits ?? 0) > 0);
+
+function onValue(event: Event) {
+  const value = (event as CustomEvent<{ value: number | null }>).detail?.value ?? null;
+  emit("update:modelValue", value);
 }
 </script>
 
 <template>
-  <div class="ctk-input-wrap relative w-full">
-    <input
-      class="ctk-field-input"
-      :class="[inputClass, attrs.class]"
-      type="text"
-      inputmode="decimal"
-      :value="display"
-      :disabled="disabled"
+  <div class="flex w-full items-center gap-2" :class="attrs.class">
+    <ctk-number-field
       v-bind="{ ...attrs, class: undefined }"
-      @input="onInput(($event.target as HTMLInputElement).value)"
+      class="min-w-0 flex-1"
+      :value.prop="modelValue ?? null"
+      :min.prop="min"
+      :max.prop="max"
+      :step.prop="step"
+      :hide-stepper="hideStepper ? true : undefined"
+      :disabled.prop="Boolean(disabled)"
+      :placeholder="placeholder || ''"
+      @ctk-input="onValue"
+      @ctk-change="onValue"
     />
-    <span
-      v-if="suffix"
-      class="pointer-events-none absolute right-3 top-1/2 z-[2] -translate-y-1/2 text-sm text-[color:var(--color-ink-soft)]"
-    >
-      {{ suffix }}
-    </span>
+    <span v-if="suffix" class="shrink-0 text-sm text-[color:var(--color-ink-soft)]">{{ suffix }}</span>
   </div>
 </template>

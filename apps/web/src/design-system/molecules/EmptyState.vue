@@ -9,18 +9,10 @@ withDefaults(
 </script>
 
 <template>
-  <div
-    class="rounded-2xl border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)] sm:px-6 sm:py-12"
-    :class="$props.class"
-  >
-    <h2
-      v-if="title"
-      class="font-[family-name:var(--font-display)] text-2xl font-black text-[color:var(--color-foam)] sm:text-3xl"
-    >
-      {{ title }}
-    </h2>
-    <div v-if="$slots.default" :class="title ? 'mt-3' : undefined">
-      <slot />
+  <ctk-empty-state class="block w-full" :class="$props.class" :heading="title || ''">
+    <slot />
+    <div v-if="$slots.action" slot="action">
+      <slot name="action" />
     </div>
-  </div>
+  </ctk-empty-state>
 </template>

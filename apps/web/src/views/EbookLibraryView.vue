@@ -6,7 +6,7 @@ import { useRouter } from "vue-router";
 import { apiUrl } from "../api/base";
 import { api, type Ebook, type EbookFolder } from "../api/client";
 import { getToken } from "../auth/token";
-import { AppShell } from "../design-system";
+import { AppShell, EmptyState } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { formatCompletion, formatLastPlayed } from "../lib/format";
@@ -30,7 +30,6 @@ const folderFilter = ref<FolderFilter>("all");
 const loading = ref(true);
 const error = ref<string | null>(null);
 const uploadError = ref<string | null>(null);
-const fileInput = ref<HTMLInputElement | null>(null);
 const uploads = useUploadsStore();
 const { busyCount, recentJobs } = storeToRefs(uploads);
 const seenDoneIds = ref(new Set<string>());
@@ -71,6 +70,15 @@ const allCacheSelected = computed(
 const moveOptions = computed(() => [
   { label: t("ebooks.unfiled"), value: null as number | null },
   ...folders.value.map((folder) => ({ label: folder.name, value: folder.id as number | null })),
+]);
+
+const folderTabOptions = computed(() => [
+  { label: `${t("ebooks.all")} · ${totalCount.value}`, value: "all" as const },
+  { label: `${t("ebooks.unfiled")} · ${unfiledCount.value}`, value: "unfiled" as const },
+  ...folders.value.map((folder) => ({
+    label: `${folder.name} · ${folder.ebookCount}`,
+    value: folder.id,
+  })),
 ]);
 
 const activeFolder = computed(() =>
@@ -152,18 +160,6 @@ function formatBytes(bytes: number): string {
 function coverTone(id: number): string {
   const tones = ["#d7c4a8", "#c9b8a4", "#b7c4b3", "#c2c0b6", "#d2b9a8", "#b9c3c7"];
   return tones[Math.abs(id) % tones.length];
-}
-
-function progressWidth(ebook: Ebook): string {
-  const value = Number(ebook.percentComplete);
-  if (!Number.isFinite(value) || value <= 0) return "0%";
-  return `${Math.min(100, Math.max(0, value))}%`;
-}
-
-function chipClass(active: boolean) {
-  return active
-    ? "border-[color:var(--color-ink)] bg-[color:var(--color-ink)] text-[color:var(--color-bg)]"
-    : "border-[color:var(--color-paper-edge-strong)] bg-[color:var(--color-panel)] text-[color:var(--color-paper-stone)] hover:border-[color:var(--color-paper-hover)]";
 }
 
 async function loadFolders() {
@@ -422,8 +418,7 @@ function canMoveFolder(folder: EbookFolder, direction: -1 | 1): boolean {
 }
 
 async function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const files = [...(input.files ?? [])];
+  const files = (event as CustomEvent<{ files?: File[] }>).detail?.files ?? [];
   uploadError.value = null;
   if (!files.length) return;
 
@@ -431,7 +426,6 @@ async function onFileChange(event: Event) {
     title: titleInput.value || undefined,
     folderId: uploadFolderId() ?? null,
   });
-  input.value = "";
   if (result.error) {
     uploadError.value = result.error;
     return;
@@ -618,34 +612,27 @@ onUnmounted(() => {
         fluid
       />
 
-      <div class="mt-4 flex flex-col gap-3">
-        <input
-          ref="fileInput"
-          type="file"
-          accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
-          multiple
-          class="hidden"
-          @change="onFileChange"
-        />
-        <Button
-          type="button"
-          icon="pi pi-upload"
-          :label="busyCount > 0 ? t('ebooks.queueRunning', { count: busyCount }) : t('ebooks.chooseFiles')"
-          @click="fileInput?.click()"
-        />
-        <Message
-          v-if="busyCount > 0"
-          class="mt-1"
-          severity="warn"
-          size="small"
-          :closable="false"
-        >
-          {{ t("ebooks.uploadsInProgress") }}
-        </Message>
-        <div
-          v-if="recentJobs.length"
-          class="mt-2 space-y-2 rounded-xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-panel)]/80 p-3"
-        >
+      <ctk-file-upload
+        class="mt-4 block"
+        accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+        multiple
+        :label="busyCount > 0 ? t('ebooks.queueRunning', { count: busyCount }) : t('ebooks.chooseFiles')"
+        :disabled.prop="busyCount > 0"
+        @ctk-files="onFileChange"
+      />
+      <Message
+        v-if="busyCount > 0"
+        class="mt-3"
+        severity="warn"
+        size="small"
+        :closable="false"
+      >
+        {{ t("ebooks.uploadsInProgress") }}
+      </Message>
+      <div
+        v-if="recentJobs.length"
+        class="mt-3 space-y-2 rounded-xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-panel)]/80 p-3"
+      >
           <div
             v-for="job in recentJobs"
             :key="job.id"
@@ -674,41 +661,18 @@ onUnmounted(() => {
             @click="uploads.clearFinished()"
           />
         </div>
-      </div>
       <Message v-if="uploadError" class="mt-3" severity="error" size="small">{{ uploadError }}</Message>
     </section>
 
     <section class="mt-8">
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          class="rounded-full border px-3 py-1.5 text-sm transition"
-          :class="chipClass(folderFilter === 'all')"
-          @click="folderFilter = 'all'"
-        >
-          {{ t("ebooks.all") }}
-          <span class="opacity-70"> · {{ totalCount }}</span>
-        </button>
-        <button
-          type="button"
-          class="rounded-full border px-3 py-1.5 text-sm transition"
-          :class="chipClass(folderFilter === 'unfiled')"
-          @click="folderFilter = 'unfiled'"
-        >
-          {{ t("ebooks.unfiled") }}
-          <span class="opacity-70"> · {{ unfiledCount }}</span>
-        </button>
-        <button
-          v-for="folder in folders"
-          :key="folder.id"
-          type="button"
-          class="rounded-full border px-3 py-1.5 text-sm transition"
-          :class="chipClass(folderFilter === folder.id)"
-          @click="folderFilter = folder.id"
-        >
-          {{ folder.name }}
-          <span class="opacity-70"> · {{ folder.ebookCount }}</span>
-        </button>
+      <div class="flex flex-wrap items-center gap-3">
+        <SelectButton
+          v-model="folderFilter"
+          :options="folderTabOptions"
+          option-label="label"
+          option-value="value"
+          :allow-empty="false"
+        />
         <Button
           type="button"
           size="small"
@@ -767,9 +731,7 @@ onUnmounted(() => {
 
     <LoadingBlock v-if="authLoading || loading" class="mt-10" :label="t('ebooks.loading')" />
     <Message v-else-if="error" class="mt-10" severity="error">{{ error }}</Message>
-    <p v-else-if="!ebooks.length" class="mt-10 text-[color:var(--color-mist)]">
-      {{ t("ebooks.empty") }}
-    </p>
+    <EmptyState v-else-if="!ebooks.length" class="mt-10" :title="t('ebooks.empty')" />
 
     <ul v-else class="mt-8 space-y-3">
       <li
@@ -805,12 +767,9 @@ onUnmounted(() => {
             <button type="button" class="w-full text-left" @click="openReader(ebook)">
               <p class="flex items-center gap-2 truncate text-lg font-semibold tracking-tight text-[color:var(--color-ink)]">
                 <span class="truncate">{{ ebook.title }}</span>
-                <span
-                  v-if="ebook.isRead"
-                  class="shrink-0 rounded-full bg-[color:var(--color-bill-soft)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[color:var(--color-bill)]"
-                >
+                <ctk-badge v-if="ebook.isRead" variant="accent">
                   {{ t("ebooks.read") }}
-                </span>
+                </ctk-badge>
               </p>
               <p class="mt-1 text-sm text-[color:var(--color-mist)]">
                 <template v-if="isAlbum(ebook)">
@@ -841,12 +800,12 @@ onUnmounted(() => {
                 · {{ formatLastPlayed(ebook.lastReadAt) }}
               </p>
             </button>
-            <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-[color:var(--color-paper-edge)]">
-              <div
-                class="h-full rounded-full bg-[color:var(--color-ink)]"
-                :style="{ width: progressWidth(ebook) }"
-              />
-            </div>
+            <ctk-progress
+              class="mt-3 block"
+              :value.prop="Math.min(100, Math.max(0, Number(ebook.percentComplete) || 0))"
+              :max.prop="100"
+              :label="formatCompletion(ebook.percentComplete)"
+            />
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
               <p class="text-xs text-[color:var(--color-paper-subtle)]">{{ formatCompletion(ebook.percentComplete) }}</p>
               <div class="flex flex-wrap items-center gap-2">

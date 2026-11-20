@@ -10,7 +10,7 @@ import {
   type GunplaSection,
 } from "../api/client";
 import { getToken } from "../auth/token";
-import { AppShell, PageHeader, RunnerColorDots, RunnerColorPicker } from "../design-system";
+import { AppShell, Breadcrumb, PageHeader, RunnerColorDots, RunnerColorPicker } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { withPatchedParts, withSectionMembership } from "../lib/gunpla-kit";
@@ -34,6 +34,20 @@ const activeSectionId = ref<number | null>(null);
 const sectionStep = ref<SectionStep>("list");
 const linkRunnerId = ref<number | null>(null);
 const partSearch = ref("");
+
+function onPartSearch(event: Event) {
+  partSearch.value = (event as CustomEvent<{ value: string }>).detail?.value ?? "";
+}
+
+const sectionSteps = computed(() => [
+  t("gunpla.sections"),
+  t("gunpla.chooseRunner"),
+  t("gunpla.searchPartsLabel"),
+]);
+
+const sectionStepIndex = computed(() =>
+  sectionStep.value === "pick-runner" ? 1 : sectionStep.value === "link" ? 2 : 0,
+);
 const expandedRunnerId = ref<number | null>(null);
 const editingPartId = ref<number | null>(null);
 const editingPartNumber = ref("");
@@ -615,14 +629,13 @@ onMounted(async () => {
 
 <template>
   <AppShell>
-    <div class="mb-4">
-      <RouterLink
-        :to="{ name: 'gunpla' }"
-        class="text-sm font-medium text-[color:var(--color-gunpla)]"
-      >
-        ← {{ t("gunpla.backToList") }}
-      </RouterLink>
-    </div>
+    <Breadcrumb
+      class="mb-4"
+      :items="[
+        { label: t('nav.gunpla'), to: { name: 'gunpla' } },
+        { label: kit?.name || t('gunpla.eyebrow') },
+      ]"
+    />
 
     <PageHeader
       v-if="kit"
@@ -922,6 +935,11 @@ onMounted(async () => {
 
       <!-- Sections -->
       <section v-else-if="activeTab === 'sections'" class="mt-5">
+        <ctk-step-progress
+          class="mb-4 block"
+          :steps.prop="sectionSteps"
+          :current.prop="sectionStepIndex"
+        />
         <!-- List -->
         <template v-if="sectionStep === 'list'">
           <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
@@ -1070,14 +1088,13 @@ onMounted(async () => {
             <RunnerColorDots :colors="linkRunner.colors" />
           </p>
 
-          <label class="mt-3 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
-            {{ t("gunpla.searchPartsLabel") }}
-            <InputText
-              v-model="partSearch"
-              class="mt-1 w-full"
-              :placeholder="t('gunpla.searchParts')"
-            />
-          </label>
+          <ctk-input-search
+            class="mt-3 block w-full"
+            :value="partSearch"
+            :placeholder="t('gunpla.searchParts')"
+            :label="t('gunpla.searchPartsLabel')"
+            @ctk-input="onPartSearch"
+          />
 
           <Button
             type="button"

@@ -45,6 +45,14 @@ const roundOptions = computed(() => [
   { label: t("discount.twoDecimals"), value: "satang" as const },
 ]);
 
+const billColumns = computed(() => [
+  { key: "name", label: t("discount.item"), sortable: true },
+  { key: "price", label: t("discount.price") },
+  { key: "discount", label: t("discount.discount") },
+  { key: "delivery", label: t("discount.delivery") },
+  { key: "pay", label: t("discount.pay") },
+]);
+
 const result = computed(() => {
   const appTotal = appTotalText.value.trim() === "" ? null : Number(appTotalText.value);
   return calculateDiscount({
@@ -62,6 +70,28 @@ const result = computed(() => {
 function baht(value: number): string {
   return formatBaht(value, round.value);
 }
+
+const billRows = computed(() =>
+  result.value.items.map((item) => ({
+    name: item.name,
+    price: baht(item.line),
+    discount: baht(item.discount),
+    delivery: baht(item.shipping),
+    pay: baht(item.pay),
+  })),
+);
+
+const peopleColumns = computed(() => [
+  { key: "name", label: t("discount.name") },
+  { key: "pay", label: t("discount.pay") },
+]);
+
+const peopleRows = computed(() =>
+  result.value.people.map((person) => ({
+    name: person.name,
+    pay: `${baht(person.pay)} ${t("discount.thb")}`,
+  })),
+);
 
 function addItem() {
   items.value.push({ id: uid(), name: "", price: 0, qty: 1, personIds: [] });
@@ -303,28 +333,7 @@ async function copySummary() {
 
     <AppCard variant="light" padding="none" class="mt-4 overflow-hidden">
       <SectionTitle tone="light" class="px-4 pt-4">{{ t("discount.perItem") }}</SectionTitle>
-      <div class="mt-2 overflow-x-auto">
-        <table class="w-full min-w-[28rem] text-left text-sm">
-          <thead class="text-[color:var(--color-paper-muted)]">
-            <tr>
-              <th class="px-4 py-2 font-medium">{{ t("discount.item") }}</th>
-              <th class="px-2 py-2 font-medium">{{ t("discount.price") }}</th>
-              <th class="px-2 py-2 font-medium">{{ t("discount.discount") }}</th>
-              <th class="px-2 py-2 font-medium">{{ t("discount.delivery") }}</th>
-              <th class="px-4 py-2 font-medium">{{ t("discount.pay") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in result.items" :key="item.id" class="border-t border-[color:var(--color-paper-edge)]">
-              <td class="px-4 py-3 font-medium">{{ item.name }}</td>
-              <td class="px-2 py-3">{{ baht(item.line) }}</td>
-              <td class="px-2 py-3">{{ baht(item.discount) }}</td>
-              <td class="px-2 py-3">{{ baht(item.shipping) }}</td>
-              <td class="px-4 py-3 font-semibold">{{ baht(item.pay) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <ctk-table class="mt-2 block" :columns.prop="billColumns" :rows.prop="billRows" />
       <p class="border-t border-[color:var(--color-paper-edge)] px-4 py-3 text-sm text-[color:var(--color-paper-muted)]">
         {{
           t("discount.summaryLine", {
@@ -338,12 +347,7 @@ async function copySummary() {
 
     <AppCard v-if="result.people.length" variant="light" padding="sm" class="mt-4 !p-4">
       <SectionTitle tone="light">{{ t("discount.perPerson") }}</SectionTitle>
-      <ul class="mt-3 space-y-2">
-        <li v-for="person in result.people" :key="person.id" class="flex items-center justify-between gap-3 text-base">
-          <span>{{ person.name }}</span>
-          <span class="font-semibold">{{ baht(person.pay) }} {{ t("discount.thb") }}</span>
-        </li>
-      </ul>
+      <ctk-table class="mt-3 block" :columns.prop="peopleColumns" :rows.prop="peopleRows" />
       <p v-if="result.unassigned > 0" class="mt-3 text-sm text-[color:var(--color-paper-muted)]">
         {{ t("discount.unassigned", { amount: baht(result.unassigned) }) }}
       </p>

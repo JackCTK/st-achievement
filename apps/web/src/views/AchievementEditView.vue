@@ -6,7 +6,7 @@ import { useRoute, useRouter } from "vue-router";
 import type { AchievementItem, TrackedGame } from "../api/client";
 import { MAX_ACHIEVEMENT_ICON_BYTES } from "../api/client";
 import { getToken } from "../auth/token";
-import { AppShell } from "../design-system";
+import { AppShell, Breadcrumb, EmptyState } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage } from "../lib/optimistic";
@@ -30,6 +30,10 @@ const game = computed<TrackedGame | null>(() => {
 });
 
 const searchQuery = ref("");
+
+function onEditSearch(event: Event) {
+  searchQuery.value = (event as CustomEvent<{ value: string }>).detail?.value ?? "";
+}
 const loading = ref(true);
 const error = ref<string | null>(null);
 const saving = ref<Record<string, true>>({});
@@ -128,9 +132,7 @@ async function resetToSteam(item: AchievementItem) {
 }
 
 async function onIconFile(item: AchievementItem, event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
+  const file = (event as CustomEvent<{ files?: File[] }>).detail?.files?.[0];
   if (!file) return;
   if (file.size > MAX_ACHIEVEMENT_ICON_BYTES) {
     error.value = "Image must be 2 MB or smaller";
@@ -192,22 +194,17 @@ onMounted(async () => {
 <template>
   <AppShell>
 
-    <div class="pb-4 sm:pb-6">
-      <RouterLink
-        v-if="game"
-        :to="{ name: 'game-detail', params: { appId: game.appId } }"
-        class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
-      >
-        {{ t("achievementEdit.backGame", { name: game.name }) }}
-      </RouterLink>
-      <RouterLink
-        v-else
-        :to="{ name: 'games' }"
-        class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
-      >
-        {{ t("achievementEdit.backGames") }}
-      </RouterLink>
-    </div>
+    <Breadcrumb
+      class="pb-4 sm:pb-6"
+      :items="[
+        { label: t('nav.games'), to: { name: 'games' } },
+        {
+          label: game?.name || t('gameDetail.eyebrow'),
+          to: game ? { name: 'game-detail', params: { appId: game.appId } } : { name: 'games' },
+        },
+        { label: t('achievementEdit.eyebrow') },
+      ]"
+    />
 
     <LoadingBlock v-if="loading" :label="t('achievementEdit.loading')" />
     <Message v-else-if="error && !game" severity="error">{{ error }}</Message>
@@ -231,11 +228,12 @@ onMounted(async () => {
 
       <Message v-if="error" class="mb-4" severity="error" size="small">{{ error }}</Message>
 
-      <InputText
-        v-model="searchQuery"
-        type="search"
+      <ctk-input-search
+        class="block w-full"
+        :value="searchQuery"
         :placeholder="t('achievementEdit.searchPlaceholder')"
-        class="w-full"
+        :label="t('achievementEdit.searchPlaceholder')"
+        @ctk-input="onEditSearch"
       />
 
       <ul v-if="achievements.length" class="mt-5 space-y-4 sm:mt-6">
@@ -248,9 +246,8 @@ onMounted(async () => {
             <p class="text-xs text-[color:var(--color-mist)]">{{ item.apiName }}</p>
             <span
               v-if="item.manualOverride"
-              class="rounded-lg bg-[color:var(--color-ember)]/20 px-2.5 py-1 text-[10px] uppercase tracking-wide text-[color:var(--color-ember)] sm:text-xs"
             >
-              Local edit
+              <ctk-badge variant="danger">Local edit</ctk-badge>
             </span>
           </div>
 
@@ -259,24 +256,17 @@ onMounted(async () => {
               <span class="mb-2 block text-xs uppercase tracking-wide text-[color:var(--color-mist)]">
                 Unlocked image
               </span>
-              <span
-                class="flex items-center gap-3 rounded-lg border border-dashed border-[color:var(--color-line)] bg-black/20 p-3 transition hover:border-[color:var(--color-signal)]/50"
-              >
-                <img
-                  :src="draftFor(item).iconUrl || item.iconUrl"
-                  :alt="`${item.displayName} unlocked`"
-                  class="h-14 w-14 shrink-0 rounded-lg object-cover"
-                />
-                <span class="text-sm text-[color:var(--color-mist)]">
-                  {{ isSaving(item.apiName) ? t("achievementEdit.saving") : t("achievementEdit.uploadIcon") }}
-                </span>
-              </span>
-              <input
-                type="file"
+              <img
+                :src="draftFor(item).iconUrl || item.iconUrl"
+                :alt="`${item.displayName} unlocked`"
+                class="mb-3 h-14 w-14 rounded-lg object-cover"
+              />
+              <ctk-file-upload
+                class="mt-2 block"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                class="sr-only"
-                :disabled="isSaving(item.apiName)"
-                @change="onIconFile(item, $event)"
+                :label="isSaving(item.apiName) ? t('achievementEdit.saving') : t('achievementEdit.uploadIcon')"
+                :disabled.prop="isSaving(item.apiName)"
+                @ctk-files="onIconFile(item, $event)"
               />
             </label>
 
@@ -370,12 +360,7 @@ onMounted(async () => {
         </li>
       </ul>
 
-      <div
-        v-else
-        class="mt-8 rounded-lg border border-dashed border-[color:var(--color-line)] px-4 py-10 text-center text-sm text-[color:var(--color-mist)] sm:mt-10 sm:px-6 sm:py-12 sm:text-base"
-      >
-        {{ t("achievementEdit.noMatch") }}
-      </div>
+      <EmptyState v-else class="mt-8 sm:mt-10" :title="t('achievementEdit.noMatch')" />
     </template>
   </AppShell>
 </template>

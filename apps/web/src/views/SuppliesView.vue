@@ -146,6 +146,14 @@ async function saveEditor() {
   }
 }
 
+function onSupplyStep(item: SupplyItem, event: Event) {
+  const next = (event as CustomEvent<{ value: number }>).detail?.value;
+  if (!Number.isFinite(next)) return;
+  const delta = Math.round((next - item.quantity) * 100) / 100;
+  if (delta === 0) return;
+  void adjustQuantity(item, delta);
+}
+
 async function adjustQuantity(item: SupplyItem, delta: number) {
   if (busyId.value === item.id) return;
   const nextQty = Math.max(0, Math.round((item.quantity + delta) * 100) / 100);
@@ -328,9 +336,7 @@ onMounted(async () => {
     <Message v-if="error" class="mt-4" severity="error" size="small">{{ error }}</Message>
     <LoadingBlock v-else-if="authLoading || loading" class="mt-6" :label="t('common.loading')" />
 
-    <EmptyState v-else-if="!items.length" class="mt-10">
-      {{ emptyHint }}
-    </EmptyState>
+    <EmptyState v-else-if="!items.length" class="mt-10" :title="emptyHint" />
 
     <ul v-else class="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2">
       <li
@@ -348,16 +354,9 @@ onMounted(async () => {
               · {{ t("supplies.alertAt", { threshold: item.lowThreshold, unit: item.unit }) }}
             </p>
           </div>
-          <span
-            class="shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide"
-            :class="
-              item.isLow
-                ? 'bg-[color:var(--color-ember)]/20 text-[color:var(--color-ember)]'
-                : 'bg-[color:var(--color-signal)]/15 text-[color:var(--color-signal)]'
-            "
-          >
+          <ctk-badge :variant="item.isLow ? 'danger' : 'accent'">
             {{ item.isLow ? t("supplies.low") : t("supplies.ok") }}
-          </span>
+          </ctk-badge>
         </div>
         <p
           v-if="item.notes"
@@ -365,47 +364,40 @@ onMounted(async () => {
         >
           {{ item.notes }}
         </p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="small"
-            icon="pi pi-minus"
-            severity="secondary"
-            outlined
-            :disabled="busyId === item.id || item.quantity <= 0"
-            :aria-label="t('supplies.useOne')"
-            @click="adjustQuantity(item, -1)"
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <ctk-stepper
+            :value.prop="item.quantity"
+            :min.prop="0"
+            :max.prop="99999"
+            :step.prop="1"
+            :disabled.prop="busyId === item.id"
+            :label="t('supplies.quantityLeft')"
+            @ctk-change="onSupplyStep(item, $event)"
           />
-          <Button
-            type="button"
-            size="small"
-            icon="pi pi-plus"
-            severity="secondary"
-            outlined
-            :disabled="busyId === item.id"
-            :aria-label="t('supplies.addOne')"
-            @click="adjustQuantity(item, 1)"
-          />
-          <Button
-            type="button"
-            size="small"
-            :label="t('common.edit')"
-            icon="pi pi-pencil"
-            severity="secondary"
-            outlined
-            :disabled="busyId === item.id"
-            @click="openEdit(item)"
-          />
-          <Button
-            type="button"
-            size="small"
-            severity="danger"
-            outlined
-            icon="pi pi-trash"
-            :disabled="busyId === item.id"
-            :aria-label="t('common.delete')"
-            @click="deleteTarget = item"
-          />
+          <ctk-tooltip :text="t('common.edit')">
+            <Button
+              type="button"
+              size="small"
+              :label="t('common.edit')"
+              icon="pi pi-pencil"
+              severity="secondary"
+              outlined
+              :disabled="busyId === item.id"
+              @click="openEdit(item)"
+            />
+          </ctk-tooltip>
+          <ctk-tooltip :text="t('common.delete')">
+            <Button
+              type="button"
+              size="small"
+              severity="danger"
+              outlined
+              icon="pi pi-trash"
+              :disabled="busyId === item.id"
+              :aria-label="t('common.delete')"
+              @click="deleteTarget = item"
+            />
+          </ctk-tooltip>
         </div>
       </li>
     </ul>

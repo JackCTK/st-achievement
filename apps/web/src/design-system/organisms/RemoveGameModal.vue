@@ -28,13 +28,9 @@ function onVisible(value: boolean) {
     :closable="!loading"
     :dismissableMask="!loading"
     :closeOnEscape="!loading"
-    class="w-full max-w-md"
+    :header="t('games.removeTitle')"
     @update:visible="onVisible"
   >
-    <template #header>
-      <span class="font-[family-name:var(--font-display)] text-lg">{{ t("games.removeTitle") }}</span>
-    </template>
-
     <template v-if="game">
       <div class="-mx-4 -mt-2 mb-4 overflow-hidden">
         <img

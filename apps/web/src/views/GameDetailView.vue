@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import type { TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
-import { AppShell, EmptyState } from "../design-system";
+import { AppShell, Breadcrumb, EmptyState } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 import { useGamesStore } from "../stores/games";
 import {
@@ -30,6 +30,10 @@ const game = computed<TrackedGame | null>(() => {
 });
 
 const searchQuery = ref("");
+
+function onAchievementSearch(event: Event) {
+  searchQuery.value = (event as CustomEvent<{ value: string }>).detail?.value ?? "";
+}
 const statusFilter = ref<"all" | "locked" | "unlocked">("all");
 const rareOnly = ref(false);
 const hiddenOnly = ref(false);
@@ -124,14 +128,13 @@ onMounted(async () => {
 <template>
   <AppShell>
 
-    <div class="pb-4 sm:pb-6">
-      <RouterLink
-        :to="{ name: 'games' }"
-        class="text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-signal)]"
-      >
-        {{ t("gameDetail.back") }}
-      </RouterLink>
-    </div>
+    <Breadcrumb
+      class="pb-4 sm:pb-6"
+      :items="[
+        { label: t('nav.games'), to: { name: 'games' } },
+        { label: game?.name || t('gameDetail.eyebrow') },
+      ]"
+    />
 
     <LoadingBlock v-if="loading" :label="t('gameDetail.loading')" />
     <Message v-else-if="error && !game" severity="error">{{ error }}</Message>
@@ -227,11 +230,12 @@ onMounted(async () => {
       <div
         class="mt-5 flex flex-col gap-3 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 p-3 sm:mt-6 sm:p-4 sm:flex-row sm:flex-wrap sm:items-center"
       >
-        <InputText
-          v-model="searchQuery"
-          type="search"
+        <ctk-input-search
+          class="block w-full min-w-0 flex-1 sm:min-w-[12rem]"
+          :value="searchQuery"
           :placeholder="t('gameDetail.searchPlaceholder')"
-          class="w-full min-w-0 flex-1 sm:min-w-[12rem]"
+          :label="t('gameDetail.searchPlaceholder')"
+          @ctk-input="onAchievementSearch"
         />
         <div class="flex flex-wrap items-center gap-2">
           <SelectButton
@@ -280,16 +284,9 @@ onMounted(async () => {
               >
                 {{ item.displayName || item.apiName }}
               </h3>
-              <span
-                class="rounded-lg px-2.5 py-1 text-[10px] uppercase tracking-wide sm:px-3 sm:text-xs"
-                :class="
-                  item.unlocked
-                    ? 'bg-[color:var(--color-signal)]/20 text-[color:var(--color-signal)]'
-                    : 'bg-black/30 text-[color:var(--color-mist)]'
-                "
-              >
+              <ctk-badge :variant="item.unlocked ? 'accent' : 'muted'">
                 {{ item.unlocked ? t("gameDetail.unlockedBadge") : t("gameDetail.lockedBadge") }}
-              </span>
+              </ctk-badge>
             </div>
             <p class="mt-1 text-sm text-[color:var(--color-mist)]">
               {{
@@ -318,9 +315,7 @@ onMounted(async () => {
         </li>
       </ul>
 
-      <EmptyState v-else class="mt-8 sm:mt-10">
-        {{ t("gameDetail.emptyFilters") }}
-      </EmptyState>
+      <EmptyState v-else class="mt-8 sm:mt-10" :title="t('gameDetail.emptyFilters')" />
     </template>
   </AppShell>
 </template>

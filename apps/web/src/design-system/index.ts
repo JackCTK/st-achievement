@@ -1,5 +1,6 @@
 export { default as TextEyebrow } from "./atoms/TextEyebrow.vue";
 export { default as Spinner } from "./controls/Spinner.vue";
+export { default as Breadcrumb } from "./molecules/Breadcrumb.vue";
 export { default as PageHeader } from "./molecules/PageHeader.vue";
 export { default as AppCard } from "./molecules/AppCard.vue";
 export { default as EmptyState } from "./molecules/EmptyState.vue";

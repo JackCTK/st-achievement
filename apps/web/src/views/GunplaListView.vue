@@ -113,8 +113,10 @@ onMounted(async () => {
     <p v-else-if="error" class="mt-8 text-[color:var(--color-watchlist)]">{{ error }}</p>
 
     <EmptyState v-else-if="!kits.length" class="mt-10" :title="t('gunpla.emptyTitle')">
-      <p class="mb-4">{{ t("gunpla.emptyBody") }}</p>
-      <Button type="button" :label="t('gunpla.newKit')" icon="pi pi-plus" @click="openCreate" />
+      <p>{{ t("gunpla.emptyBody") }}</p>
+      <template #action>
+        <Button type="button" :label="t('gunpla.newKit')" icon="pi pi-plus" @click="openCreate" />
+      </template>
     </EmptyState>
 
     <ul v-else class="mt-8 space-y-3">
@@ -132,23 +134,16 @@ onMounted(async () => {
                 {{ progressLabel(kit) }}
               </p>
             </div>
-            <span
-              class="shrink-0 rounded-full border-[2px] border-[color:var(--color-panel-ink)] px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-white"
-              style="background: var(--color-gunpla)"
-            >
+            <ctk-badge variant="accent">
               {{ kit.partCount ? Math.round((kit.cutCount / kit.partCount) * 100) : 0 }}%
-            </span>
+            </ctk-badge>
           </div>
-          <div
-            class="mt-3 h-2 overflow-hidden rounded-full border border-[color:var(--color-panel-ink)] bg-[color:var(--color-gunpla-soft)]"
-          >
-            <div
-              class="h-full bg-[color:var(--color-gunpla)]"
-              :style="{
-                width: `${kit.partCount ? Math.min(100, (kit.cutCount / kit.partCount) * 100) : 0}%`,
-              }"
-            />
-          </div>
+          <ctk-progress
+            class="mt-3 block"
+            :value.prop="kit.partCount ? Math.min(100, (kit.cutCount / kit.partCount) * 100) : 0"
+            :max.prop="100"
+            :label="progressLabel(kit)"
+          />
         </RouterLink>
       </li>
     </ul>

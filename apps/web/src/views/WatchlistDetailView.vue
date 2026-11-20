@@ -10,7 +10,7 @@ import {
   type WatchlistPlatformOption,
 } from "../api/client";
 import { getToken } from "../auth/token";
-import { AppShell } from "../design-system";
+import { AppShell, Breadcrumb } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
@@ -324,16 +324,13 @@ onMounted(async () => {
 <template>
   <AppShell>
 
-    <div class="mb-4">
-      <Button
-        type="button"
-        severity="secondary"
-        text
-        icon="pi pi-arrow-left"
-        :label="t('common.back')"
-        @click="router.push({ name: 'watchlist' })"
-      />
-    </div>
+    <Breadcrumb
+      class="mb-4"
+      :items="[
+        { label: t('nav.watchlist'), to: { name: 'watchlist' } },
+        { label: item?.title || t('watchlist.loading') },
+      ]"
+    />
 
     <Message v-if="error" severity="error" size="small">{{ error }}</Message>
     <LoadingBlock v-else-if="authLoading || loading" :label="t('watchlist.loading')" />

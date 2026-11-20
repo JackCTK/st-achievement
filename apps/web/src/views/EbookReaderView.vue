@@ -10,7 +10,7 @@ import { connectEbookLive, type EbookLiveHandle } from "../lib/ebook-live";
 import { fillCacheFromNetwork, FULL_CACHE_MAX_BYTES, readCachedPdfBlob } from "../lib/pdf-cache";
 import { loadPdfjs } from "../lib/pdfjs";
 import { parkLiveSession, takeLiveSession } from "../lib/pdf-session";
-import { AppNav } from "../design-system";
+import { AppNav, Breadcrumb } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 
 /** Cap retina scale so a phone at 3x does not paint a full-width page at 3x. */
@@ -39,20 +39,12 @@ const showChrome = ref(true);
 let pdfDoc: PDFDocumentProxy | null = null;
 const currentPage = ref(1);
 const pageCount = ref(0);
-const pageInput = ref("1");
 const zoom = ref(1);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const canvasWrapRef = ref<HTMLDivElement | null>(null);
 const albumImages = ref<EbookImage[]>([]);
 const albumBlobs = ref<Record<number, string>>({});
 const isAlbum = computed(() => ebook.value?.kind === "album");
-const zoomOptions = [
-  { label: "75%", value: 0.75 },
-  { label: "Fit width", value: 1 },
-  { label: "125%", value: 1.25 },
-  { label: "150%", value: 1.5 },
-  { label: "200%", value: 2 },
-];
 
 let albumObserver: IntersectionObserver | null = null;
 let albumObserveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -478,7 +470,6 @@ function bindAlbumObserver() {
       if (albumObserveTimer) clearTimeout(albumObserveTimer);
       albumObserveTimer = setTimeout(() => {
         currentPage.value = page;
-        pageInput.value = String(page);
         scheduleProgressSave(page, pageCount.value);
         void ensureAlbumRange(page);
       }, 120);
@@ -503,7 +494,6 @@ async function loadAlbum(meta: Ebook) {
   loadPercent.value = 100;
   const startPage = Math.min(Math.max(1, meta.currentPage || 1), images.length || 1);
   currentPage.value = startPage;
-  pageInput.value = String(startPage);
   loading.value = false;
   await nextTick();
   bindAlbumObserver();
@@ -519,7 +509,6 @@ async function goToPage(page: number, opts?: { fromRemote?: boolean }) {
   const total = pageCount.value;
   const next = Math.min(Math.max(1, Math.floor(page)), total || 1);
   currentPage.value = next;
-  pageInput.value = String(next);
   if (isAlbum.value) {
     await ensureAlbumRange(next);
     await nextTick();
@@ -533,6 +522,18 @@ async function goToPage(page: number, opts?: { fromRemote?: boolean }) {
   if (!opts?.fromRemote) scheduleProgressSave(next, total);
 }
 
+function onPagination(event: Event) {
+  const page = (event as CustomEvent<{ page: number }>).detail?.page;
+  if (!page || page === currentPage.value) return;
+  void goToPage(page);
+}
+
+function onZoom(event: Event) {
+  const percent = (event as CustomEvent<{ value: number }>).detail?.value;
+  if (!Number.isFinite(percent)) return;
+  zoom.value = percent / 100;
+}
+
 function prevPage() {
   if (currentPage.value <= 1) return;
   void goToPage(currentPage.value - 1);
@@ -541,15 +542,6 @@ function prevPage() {
 function nextPage() {
   if (pageCount.value > 0 && currentPage.value >= pageCount.value) return;
   void goToPage(currentPage.value + 1);
-}
-
-function onPageInputSubmit() {
-  const n = Number(pageInput.value);
-  if (!Number.isFinite(n)) {
-    pageInput.value = String(currentPage.value);
-    return;
-  }
-  void goToPage(n);
 }
 
 function clearChromeClickTimer() {
@@ -662,7 +654,6 @@ async function loadReader() {
           parked.doc.numPages || 1,
         );
         currentPage.value = startPage;
-        pageInput.value = String(startPage);
         loading.value = false;
         await nextTick();
         await renderPage(startPage);
@@ -726,7 +717,6 @@ async function loadReader() {
       doc.numPages || 1,
     );
     currentPage.value = startPage;
-    pageInput.value = String(startPage);
 
     loading.value = false;
     await nextTick();
@@ -818,12 +808,12 @@ onUnmounted(() => {
     <template v-if="!immersive">
       <AppNav />
 
-      <RouterLink
-        :to="{ name: 'ebooks' }"
-        class="inline-flex text-sm text-[color:var(--color-mist)] transition hover:text-[color:var(--color-ink)]"
-      >
-        {{ t("ebookReader.back") }}
-      </RouterLink>
+      <Breadcrumb
+        :items="[
+          { label: t('nav.ebooks'), to: { name: 'ebooks' } },
+          { label: ebook?.title || t('ebookReader.reading') },
+        ]"
+      />
 
       <header class="mt-5 mb-5 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
@@ -845,44 +835,21 @@ onUnmounted(() => {
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            :label="t('ebookReader.prev')"
-            icon="pi pi-chevron-left"
-            severity="secondary"
-            outlined
-            size="small"
-            :disabled="currentPage <= 1 || loading"
-            @click="prevPage"
+        <div class="flex flex-wrap items-center gap-3">
+          <ctk-pagination
+            :page.prop="currentPage"
+            :total-pages.prop="pageCount > 0 ? pageCount : undefined"
+            @ctk-page-change="onPagination"
           />
-          <form class="flex items-center gap-2" @submit.prevent="onPageInputSubmit">
-            <InputText
-              v-model="pageInput"
-              class="w-20 text-center"
-              inputmode="numeric"
-            />
-            <Button type="submit" label="Go" severity="secondary" outlined size="small" />
-          </form>
-          <Button
-            type="button"
-            :label="t('ebookReader.next')"
-            icon="pi pi-chevron-right"
-            iconPos="right"
-            severity="secondary"
-            outlined
-            size="small"
-            :disabled="loading || (pageCount > 0 && currentPage >= pageCount)"
-            @click="nextPage"
-          />
-          <Select
+          <ctk-slider
             v-if="!isAlbum"
-            v-model="zoom"
-            :options="zoomOptions"
-            optionLabel="label"
-            optionValue="value"
-            aria-label="Zoom"
-            class="w-36"
+            :value.prop="Math.round(zoom * 100)"
+            :min.prop="75"
+            :max.prop="200"
+            :step.prop="25"
+            show-value
+            label="Zoom"
+            @ctk-change="onZoom"
           />
           <Button
             type="button"
@@ -918,46 +885,39 @@ onUnmounted(() => {
           {{ t("ebookReader.turnHint") }}
         </p>
       </div>
-      <Button
-        type="button"
-        :label="t('ebookReader.prev')"
-        size="small"
-        severity="secondary"
-        outlined
-        :disabled="currentPage <= 1 || loading"
-        @click="prevPage"
+      <ctk-pagination
+        :page.prop="currentPage"
+        :total-pages.prop="pageCount > 0 ? pageCount : undefined"
+        @ctk-page-change="onPagination"
       />
-      <Button
-        type="button"
-        :label="t('ebookReader.next')"
-        size="small"
-        severity="secondary"
-        outlined
-        :disabled="loading || (pageCount > 0 && currentPage >= pageCount)"
-        @click="nextPage"
-      />
-      <Select
+      <ctk-slider
         v-if="!isAlbum"
-        v-model="zoom"
-        :options="zoomOptions"
-        optionLabel="label"
-        optionValue="value"
-        aria-label="Zoom"
-        class="hidden w-28 sm:inline-flex"
-        @update:modelValue="revealChrome"
+        :value.prop="Math.round(zoom * 100)"
+        :min.prop="75"
+        :max.prop="200"
+        :step.prop="25"
+        show-value
+        label="Zoom"
+        @ctk-change="(event: Event) => { onZoom(event); revealChrome(); }"
       />
     </header>
 
-    <LoadingBlock
-      v-if="loading"
-      class="px-4"
-      :class="immersive ? 'pt-16' : ''"
-      :label="
-        loadPercent != null && !isAlbum && !loadFromCache
-          ? `${t('ebookReader.loading')} ${loadPercent}%`
-          : t('ebookReader.loading')
-      "
-    />
+    <div v-if="loading" class="px-4" :class="immersive ? 'pt-16' : ''">
+      <ctk-progress
+        v-if="loadPercent != null && !isAlbum && !loadFromCache"
+        class="mb-4 block"
+        :value.prop="loadPercent"
+        :max.prop="100"
+        :label="t('ebookReader.loading')"
+      />
+      <LoadingBlock
+        :label="
+          loadPercent != null && !isAlbum && !loadFromCache
+            ? `${t('ebookReader.loading')} ${loadPercent}%`
+            : t('ebookReader.loading')
+        "
+      />
+    </div>
     <p v-else-if="error" class="px-4 text-[color:var(--color-supplies)]" :class="immersive ? 'pt-16' : ''">{{ error }}</p>
 
     <div

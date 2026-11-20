@@ -11,7 +11,6 @@ const router = useRouter();
 const { t } = useI18n();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
 
-const fileInput = ref<HTMLInputElement | null>(null);
 const file = ref<File | null>(null);
 const pagesPerPart = ref(50);
 const partLabel = ref("Vol.");
@@ -23,6 +22,12 @@ const progress = ref(0);
 const phase = ref<"idle" | "uploading" | "processing" | "done" | "error">("idle");
 const error = ref<string | null>(null);
 const job = ref<PdfSplitJob | null>(null);
+
+const splitStep = computed(() => {
+  if (phase.value === "done") return 3;
+  if (phase.value === "uploading" || phase.value === "processing") return 1;
+  return 0;
+});
 
 const folderOptions = computed(() =>
   folders.value.map((folder) => ({ label: folder.name, value: folder.id })),
@@ -49,13 +54,12 @@ const partNamePreview = computed(() => {
   return `${spaced.trim()}.pdf, …`;
 });
 
-function pickFile() {
-  fileInput.value?.click();
+function onSaveLibrary(event: Event) {
+  saveToLibrary.value = Boolean((event as CustomEvent<{ checked: boolean }>).detail?.checked);
 }
 
 function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const next = input.files?.[0] ?? null;
+  const next = (event as CustomEvent<{ files?: File[] }>).detail?.files?.[0] ?? null;
   file.value = next;
   job.value = null;
   error.value = null;
@@ -137,7 +141,6 @@ async function clearJob() {
   phase.value = "idle";
   progress.value = 0;
   error.value = null;
-  if (fileInput.value) fileInput.value.value = "";
 }
 
 onMounted(async () => {
@@ -159,30 +162,21 @@ onMounted(async () => {
     />
 
     <AppCard variant="raised" class="mt-8">
-      <input
-        ref="fileInput"
-        type="file"
-        accept="application/pdf,.pdf"
-        class="hidden"
-        @change="onFileChange"
+      <ctk-step-progress
+        class="mb-5 block"
+        :steps.prop="[t('pdfSplit.choosePdf'), t('pdfSplit.split'), t('pdfSplit.done')]"
+        :current.prop="splitStep"
       />
 
-      <div class="flex flex-col gap-4">
-        <div>
-          <p class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">{{ t("pdfSplit.pdfFile") }}</p>
-          <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button
-              type="button"
-              :label="t('pdfSplit.choosePdf')"
-              icon="pi pi-file-pdf"
-              class="w-full sm:w-auto"
-              :disabled="phase === 'uploading' || phase === 'processing'"
-              @click="pickFile"
-            />
-            <p class="min-w-0 truncate text-sm text-[color:var(--color-foam)]">{{ fileLabel }}</p>
-          </div>
-        </div>
+      <ctk-file-upload
+        accept="application/pdf,.pdf"
+        :label="t('pdfSplit.choosePdf')"
+        :disabled.prop="phase === 'uploading' || phase === 'processing'"
+        @ctk-files="onFileChange"
+      />
+      <p class="mt-2 truncate text-sm text-[color:var(--color-foam)]">{{ fileLabel }}</p>
 
+      <div class="mt-4 flex flex-col gap-4">
         <div class="max-w-xs">
           <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="pages">
             {{ t("pdfSplit.pagesPerPart") }}
@@ -218,20 +212,13 @@ onMounted(async () => {
           </p>
         </div>
 
-        <div class="flex items-start gap-3">
-          <Checkbox
-            v-model="saveToLibrary"
-            input-id="save-library"
-            binary
-            :disabled="phase === 'uploading' || phase === 'processing'"
-          />
-          <label for="save-library" class="cursor-pointer text-sm text-[color:var(--color-foam)]">
-            {{ t("pdfSplit.saveToLibrary") }}
-            <span class="mt-0.5 block text-xs text-[color:var(--color-mist)]">
-              {{ t("pdfSplit.saveToLibraryHint") }}
-            </span>
-          </label>
-        </div>
+        <ctk-switch
+          :checked.prop="saveToLibrary"
+          :disabled.prop="phase === 'uploading' || phase === 'processing'"
+          :label="t('pdfSplit.saveToLibrary')"
+          @ctk-change="onSaveLibrary"
+        />
+        <p class="text-xs text-[color:var(--color-mist)]">{{ t("pdfSplit.saveToLibraryHint") }}</p>
 
         <div v-if="saveToLibrary" class="flex flex-col gap-3 rounded-xl border border-[color:var(--color-line)] bg-black/15 p-3">
           <div v-if="folderOptions.length">

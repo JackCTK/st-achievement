@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 import type { AppLocale, AppTheme } from "../api/client";
 import { resolveApiAssetUrl } from "../api/base";
 import { getToken } from "../auth/token";
-import { AppCard, AppShell, PageHeader, SectionTitle } from "../design-system";
+import { AppShell, PageHeader } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
 import { isAppTheme } from "../lib/theme";
@@ -36,7 +36,6 @@ const confirmPassword = ref("");
 const passwordError = ref<string | null>(null);
 const passwordSuccess = ref<string | null>(null);
 
-const avatarInput = ref<HTMLInputElement | null>(null);
 const avatarError = ref<string | null>(null);
 const avatarSuccess = ref<string | null>(null);
 const avatarBusy = ref(false);
@@ -141,20 +140,17 @@ async function savePassword() {
 }
 
 async function onAvatarChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
+  const file = (event as CustomEvent<{ files?: File[] }>).detail?.files?.[0];
   avatarError.value = null;
   avatarSuccess.value = null;
   if (!file) return;
 
   if (!file.type.startsWith("image/") && !/\.(jpe?g|png|gif|webp)$/i.test(file.name)) {
     avatarError.value = "Choose a JPEG, PNG, GIF, or WebP image.";
-    input.value = "";
     return;
   }
   if (file.size > 5 * 1024 * 1024) {
     avatarError.value = "Image must be 5 MB or smaller.";
-    input.value = "";
     return;
   }
 
@@ -166,7 +162,6 @@ async function onAvatarChange(event: Event) {
     avatarError.value = err instanceof Error ? err.message : t("settings.avatarFailed");
   } finally {
     avatarBusy.value = false;
-    input.value = "";
   }
 }
 
@@ -189,11 +184,12 @@ async function onRemoveAvatar() {
   <AppShell>
     <PageHeader class="mb-8" :title="t('settings.title')" :subtitle="t('settings.subtitle')" />
 
-    <AppCard variant="panel" padding="md" class="!p-5 sm:!p-6">
-      <SectionTitle>{{ t("settings.language") }}</SectionTitle>
-      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        {{ t("settings.languageHint") }}
-      </p>
+    <ctk-accordion>
+      <details open>
+        <summary>{{ t("settings.language") }}</summary>
+        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+          {{ t("settings.languageHint") }}
+        </p>
       <SelectButton
         class="mt-5"
         :model-value="selectedLocale"
@@ -206,13 +202,13 @@ async function onRemoveAvatar() {
       />
       <Message v-if="localeError" class="mt-3" severity="error" size="small">{{ localeError }}</Message>
       <Message v-if="localeSuccess" class="mt-3" severity="success" size="small">{{ localeSuccess }}</Message>
-    </AppCard>
+      </details>
 
-    <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">
-      <SectionTitle>{{ t("settings.theme") }}</SectionTitle>
-      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        {{ t("settings.themeHint") }}
-      </p>
+      <details open>
+        <summary>{{ t("settings.theme") }}</summary>
+        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+          {{ t("settings.themeHint") }}
+        </p>
       <SelectButton
         class="mt-5"
         :model-value="themePreference"
@@ -225,13 +221,13 @@ async function onRemoveAvatar() {
       />
       <Message v-if="themeError" class="mt-3" severity="error" size="small">{{ themeError }}</Message>
       <Message v-if="themeSuccess" class="mt-3" severity="success" size="small">{{ themeSuccess }}</Message>
-    </AppCard>
+      </details>
 
-    <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">
-      <SectionTitle>{{ t("settings.profileImage") }}</SectionTitle>
-      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
-        {{ t("settings.profileImageHint") }}
-      </p>
+      <details open>
+        <summary>{{ t("settings.profileImage") }}</summary>
+        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+          {{ t("settings.profileImageHint") }}
+        </p>
 
       <div class="mt-5 flex flex-wrap items-center gap-4">
         <Avatar
@@ -247,20 +243,12 @@ async function onRemoveAvatar() {
           size="xlarge"
         />
 
-        <div class="flex flex-wrap items-center gap-2">
-          <input
-            ref="avatarInput"
-            type="file"
+        <div class="mt-5 flex min-w-0 flex-1 flex-col gap-3">
+          <ctk-file-upload
             accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
-            class="hidden"
-            @change="onAvatarChange"
-          />
-          <Button
-            type="button"
-            icon="pi pi-upload"
             :label="t('settings.uploadImage')"
-            :loading="avatarBusy || loading"
-            @click="avatarInput?.click()"
+            :disabled.prop="avatarBusy || loading"
+            @ctk-files="onAvatarChange"
           />
           <Button
             v-if="hasCustomAvatar"
@@ -276,11 +264,11 @@ async function onRemoveAvatar() {
       </div>
       <Message v-if="avatarError" class="mt-3" severity="error" size="small">{{ avatarError }}</Message>
       <Message v-if="avatarSuccess" class="mt-3" severity="success" size="small">{{ avatarSuccess }}</Message>
-    </AppCard>
+      </details>
 
-    <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">
-      <SectionTitle>{{ t("settings.steamId") }}</SectionTitle>
-      <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+      <details open>
+        <summary>{{ t("settings.steamId") }}</summary>
+        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
         {{ t("settings.current") }}
         <span class="text-[color:var(--color-foam)]">{{ user?.steamId || t("common.notLinked") }}</span>
         <span v-if="user?.personaName"> · {{ user.personaName }}</span>
@@ -309,11 +297,11 @@ async function onRemoveAvatar() {
           :loading="loading"
         />
       </form>
-    </AppCard>
+      </details>
 
-    <AppCard variant="panel" padding="md" class="mt-6 !p-5 sm:!p-6">
-      <SectionTitle>{{ t("settings.changePassword") }}</SectionTitle>
-      <form class="mt-5 space-y-4" @submit.prevent="savePassword">
+      <details open>
+        <summary>{{ t("settings.changePassword") }}</summary>
+        <form class="mt-5 space-y-4" @submit.prevent="savePassword">
         <div>
           <label class="mb-2 block text-sm text-[color:var(--color-mist)]" for="current-password">
             {{ t("settings.currentPassword") }}
@@ -366,6 +354,7 @@ async function onRemoveAvatar() {
           :loading="loading"
         />
       </form>
-    </AppCard>
+      </details>
+    </ctk-accordion>
   </AppShell>
 </template>
