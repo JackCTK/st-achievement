@@ -473,7 +473,9 @@ html.theme-dark {
   }
 
   html {
-    overflow-x: hidden;
+    /* `hidden` computes overflow-y to auto, so the document becomes the
+       scrollport and Chrome/Lenis snap the page back to the top. */
+    overflow-x: clip;
     -webkit-text-size-adjust: 100%;
   }
 

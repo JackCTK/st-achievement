@@ -124,9 +124,16 @@ function updateIndicator() {
     visible: true,
   };
 
-  el.scrollIntoView({
-    inline: "center",
-    block: "nearest",
+  // Scroll the tab strip only. scrollIntoView walks every ancestor and, once
+  // the bar has left the viewport, pulls the document back to the top.
+  const maxLeft = Math.max(0, track.scrollWidth - track.clientWidth);
+  const left = Math.min(
+    Math.max(0, el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2),
+    maxLeft,
+  );
+  if (Math.abs(track.scrollLeft - left) <= 1) return;
+  track.scrollTo({
+    left,
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "auto"
       : "smooth",
