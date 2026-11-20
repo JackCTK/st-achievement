@@ -374,3 +374,14 @@ async function onRemoveAvatar() {
     </ctk-accordion>
   </AppShell>
 </template>
+
+<style scoped>
+ctk-accordion > details {
+  padding: 1rem 1.5rem 1.5rem;
+}
+
+ctk-accordion > details > summary {
+  margin-inline: -1.5rem;
+  padding-inline: 1.5rem;
+}
+</style>
