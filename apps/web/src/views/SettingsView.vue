@@ -191,7 +191,7 @@ async function onRemoveAvatar() {
   <AppShell>
     <PageHeader class="mb-8" :title="t('settings.title')" :subtitle="t('settings.subtitle')" />
 
-    <ctk-accordion>
+    <ctk-accordion class="[&>details]:mb-6">
       <details open>
         <summary>{{ t("settings.language") }}</summary>
         <p class="mt-2 text-sm text-[color:var(--color-mist)]">
