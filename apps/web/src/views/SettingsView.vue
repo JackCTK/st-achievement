@@ -39,6 +39,7 @@ const passwordSuccess = ref<string | null>(null);
 const avatarError = ref<string | null>(null);
 const avatarSuccess = ref<string | null>(null);
 const avatarBusy = ref(false);
+const avatarInput = ref<HTMLInputElement | null>(null);
 
 const localeBusy = ref(false);
 const localeError = ref<string | null>(null);
@@ -139,8 +140,14 @@ async function savePassword() {
   }
 }
 
+function pickAvatar() {
+  avatarInput.value?.click();
+}
+
 async function onAvatarChange(event: Event) {
-  const file = (event as CustomEvent<{ files?: File[] }>).detail?.files?.[0];
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
   avatarError.value = null;
   avatarSuccess.value = null;
   if (!file) return;
@@ -243,12 +250,21 @@ async function onRemoveAvatar() {
           size="xlarge"
         />
 
-        <div class="mt-5 flex min-w-0 flex-1 flex-col gap-3">
-          <ctk-file-upload
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+          <input
+            ref="avatarInput"
+            type="file"
+            class="sr-only"
             accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+            @change="onAvatarChange"
+          />
+          <Button
+            type="button"
+            icon="pi pi-upload"
             :label="t('settings.uploadImage')"
-            :disabled.prop="avatarBusy || loading"
-            @ctk-files="onAvatarChange"
+            :loading="avatarBusy"
+            :disabled="avatarBusy || loading"
+            @click="pickAvatar"
           />
           <Button
             v-if="hasCustomAvatar"
