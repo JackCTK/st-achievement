@@ -9,17 +9,30 @@ class TrackerRepository(
     private val themeStore: ThemeStore,
     private val ebookOffline: EbookOfflineStore,
 ) {
+    /** True when this launch kept a saved session because the account check could not reach the server. */
+    var startedOffline: Boolean = false
+        private set
+
     suspend fun bootstrap(): AuthUser? {
         client.warmToken()
         localeStore.applyAppLocale(localeStore.getLocale())
+        startedOffline = false
         val token = tokenStore.getToken() ?: return null
         client.updateCachedToken(token)
         return try {
             val user = client.call { me() }
+            tokenStore.setUser(user)
             syncPrefsFromUser(user)
             user
-        } catch (_: ApiException) {
-            null
+        } catch (e: ApiException) {
+            if (e.status == 401) {
+                null
+            } else {
+                startedOffline = true
+                val cached = tokenStore.getUser()
+                if (cached != null) syncPrefsFromUser(cached)
+                cached ?: AuthUser(id = 0, username = "")
+            }
         }
     }
 
@@ -27,6 +40,7 @@ class TrackerRepository(
         val session = client.call { login(AuthCredentials(username, password)) }
         tokenStore.setToken(session.token)
         client.updateCachedToken(session.token)
+        tokenStore.setUser(session.user)
         syncPrefsFromUser(session.user)
         return session.user
     }
@@ -38,6 +52,7 @@ class TrackerRepository(
         }
         tokenStore.setToken(session.token)
         client.updateCachedToken(session.token)
+        tokenStore.setUser(session.user)
         syncPrefsFromUser(session.user)
         return session.user
     }
@@ -49,6 +64,7 @@ class TrackerRepository(
 
     suspend fun linkSteam(steamId: String): AuthUser {
         val user = client.call { linkSteamId(SteamIdBody(steamId)).user }
+        tokenStore.setUser(user)
         syncPrefsFromUser(user)
         return user
     }

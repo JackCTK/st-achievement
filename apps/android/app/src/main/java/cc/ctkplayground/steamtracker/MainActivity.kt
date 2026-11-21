@@ -153,7 +153,11 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
 
         // First screen after auth is Ebooks (Steam optional).
         if (current == Routes.Login || current == Routes.Register || current == Routes.Splash) {
-            val next = if (user.steamId.isNullOrBlank()) Routes.LinkSteam else Routes.Ebooks
+            val next = if (!repository.startedOffline && user.steamId.isNullOrBlank()) {
+                Routes.LinkSteam
+            } else {
+                Routes.Ebooks
+            }
             navController.navigate(next) {
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
