@@ -11,8 +11,13 @@ Docker รันเฉพาะ `api` (+ optional `cloudflared`) ไม่มี
 
 Workflow: [`.github/workflows/cloudflare-pages.yml`](../../.github/workflows/cloudflare-pages.yml)
 
-- Push ไฟล์ใน `apps/web/**` ขึ้น `main` → build + deploy อัตโนมัติ
-- หรือรันมือที่ **Actions → Deploy Web to Cloudflare Pages → Run workflow**
+- เลขเวอร์ชันอยู่ที่ `apps/web/src/version.ts` และโชว์ท้ายหน้า Settings
+- `/deploy` ที่มีไฟล์เว็บจะเลือก major, minor หรือ patch แล้ว push แท็ก `web-vX.Y.Z` (ยังไม่มีแท็กเลยเริ่มที่ `1.0.0`)
+- Push `main` แล้ว workflow build + deploy เวอร์ชันนั้น ถ้าแท็กยังไม่มีจะสร้างให้ชี้ที่ commit นี้
+- Rollback: **Actions → Deploy Web to Cloudflare Pages → Run workflow** แล้วใส่ version เช่น `1.0.2` หรือ `web-v1.0.2` (ไม่สร้างแท็กใหม่ แค่เอาซอร์สของแท็กนั้นขึ้น production อีกครั้ง)
+- รันมือโดยไม่ใส่ version = deploy เวอร์ชันที่อยู่ใน `version.ts` ของ branch ที่เลือก ไม่บัมป์เลขให้
+
+แท็กสร้างโดย `GITHUB_TOKEN` ของ Actions ต้องมีสิทธิ์เขียน contents (workflow ขอ `contents: write` ไว้แล้ว)
 
 ### 1. สร้าง Cloudflare API Token
 

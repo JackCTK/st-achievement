@@ -7,14 +7,19 @@ on:
       - "apps/web/**"
       - ".github/workflows/cloudflare-pages.yml"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Rollback target, e.g. 1.0.2 or web-v1.0.2. Leave empty to deploy the version in apps/web/src/version.ts."
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
   deployments: write
 
 concurrency:
-  group: cloudflare-pages-${{ github.ref }}
-  cancel-in-progress: true
+  group: cloudflare-pages-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -26,6 +31,69 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve web version
+        id: version
+        working-directory: ${{ github.workspace }}
+        env:
+          WEB_VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+
+          input="${WEB_VERSION_INPUT:-}"
+          input="${input#"${input%%[![:space:]]*}"}"
+          input="${input%"${input##*[![:space:]]}"}"
+
+          if [[ -n "$input" ]]; then
+            tag="$input"
+            [[ "$tag" == web-v* ]] || tag="web-v$tag"
+            version="${tag#web-v}"
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Version must look like 1.2.3 or web-v1.2.3" >&2
+              exit 1
+            fi
+            git rev-parse --verify "refs/tags/$tag" >/dev/null
+            sha="$(git rev-list -n 1 "$tag")"
+            echo "mode=rollback" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          sha="${GITHUB_SHA}"
+          version="$(sed -n 's/^export const webVersion = "\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)";[[:space:]]*$/\1/p' apps/web/src/version.ts)"
+          if [[ -z "$version" ]]; then
+            echo "Could not parse webVersion from apps/web/src/version.ts" >&2
+            exit 1
+          fi
+          tag="web-v${version}"
+          if git rev-parse --verify "refs/tags/${tag}" >/dev/null 2>&1; then
+            tagged="$(git rev-list -n 1 "$tag")"
+            if [[ "$tagged" == "$sha" ]]; then
+              echo "mode=existing" >> "$GITHUB_OUTPUT"
+            else
+              echo "Tag ${tag} already points at ${tagged}; deploying ${sha} without moving it." >&2
+              echo "mode=untagged" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" -m "$tag"
+            git push origin "refs/tags/${tag}"
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check out rollback source
+        if: steps.version.outputs.mode == 'rollback'
+        working-directory: ${{ github.workspace }}
+        run: git checkout --detach "${{ steps.version.outputs.tag }}"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -39,6 +107,7 @@ jobs:
         env:
           # Override via repo Variable `VITE_API_ORIGIN` if needed.
           VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://st-achievement.ctk-playground.cc' }}
+          VITE_APP_VERSION: ${{ steps.version.outputs.version }}
         run: bun run build
 
       - name: Deploy to Cloudflare Pages
@@ -47,6 +116,22 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/web
-          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'st-achievement' }}
+          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'st-achievement' }} --branch=main --commit-hash=${{ steps.version.outputs.sha }} --commit-message=${{ steps.version.outputs.tag }}
           # Create the project on first deploy if it does not exist yet.
           packageManager: bun
+
+      - name: Publish GitHub Release
+        if: steps.version.outputs.mode == 'release' || steps.version.outputs.mode == 'existing'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Web ${{ steps.version.outputs.version }}
+          body: |
+            Production web deploy.
+
+            - Version: `${{ steps.version.outputs.version }}`
+            - Commit: `${{ steps.version.outputs.sha }}`
+
+            Roll back from Actions → Deploy Web to Cloudflare Pages → Run workflow, and set version to `${{ steps.version.outputs.version }}` or an older `web-v*` tag.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

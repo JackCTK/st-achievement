@@ -9,6 +9,7 @@ import { AppShell, PageHeader } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 import { useTheme } from "../composables/useTheme";
 import { isAppTheme } from "../lib/theme";
+import { webVersion as bundledWebVersion } from "../version";
 
 const router = useRouter();
 const { t } = useI18n();
@@ -25,6 +26,7 @@ const {
   loading,
 } = useAuth();
 const { preference: themePreference } = useTheme();
+const webVersion = String(import.meta.env.VITE_APP_VERSION || bundledWebVersion).trim();
 
 const steamInput = ref("");
 const steamError = ref<string | null>(null);
@@ -372,6 +374,10 @@ async function onRemoveAvatar() {
       </form>
       </details>
     </ctk-accordion>
+
+    <p class="mt-8 text-center text-xs text-[color:var(--color-mist)]">
+      {{ t("settings.version", { version: webVersion }) }}
+    </p>
   </AppShell>
 </template>
 

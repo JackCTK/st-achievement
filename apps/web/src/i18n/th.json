@@ -93,6 +93,7 @@
   "settings": {
     "title": "ตั้งค่าบัญชี",
     "subtitle": "อัปเดตรูปโปรไฟล์ Steam ID รหัสผ่าน ภาษา หรือธีม",
+    "version": "เวอร์ชัน {version}",
     "language": "ภาษา",
     "languageHint": "ใช้กับเว็บแอปและซิงก์ไปยังบัญชีสำหรับ Android",
     "languageSaved": "อัปเดตภาษาแล้ว",

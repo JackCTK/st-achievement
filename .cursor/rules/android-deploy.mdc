@@ -9,7 +9,7 @@ When the user says **deploy android** (or Thai equivalents like "deploy android"
 
 1. **Bump version** shown in Settings before committing:
    - Read latest tag: `git tag -l "android-v*" --sort=-v:refname`
-   - Next patch (`android-v1.0.8` → `1.0.9`; if none, `1.0.0`)
+   - Choose major, minor, or patch with the Version component section in `.cursor/skills/deploy/SKILL.md` (`android-v1.0.8` + patch → `1.0.9`; if none, `1.0.0`). Do not ask.
    - `versionCode = major*10000 + minor*100 + patch` (same as `.github/workflows/android-release.yml`)
    - Update defaults in `apps/android/app/build.gradle.kts`:
      - `versionName` fallback → `X.Y.Z`

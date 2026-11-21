@@ -93,6 +93,7 @@
   "settings": {
     "title": "Account settings",
     "subtitle": "Update your profile image, Steam ID, password, language, or theme.",
+    "version": "Version {version}",
     "language": "Language",
     "languageHint": "Applies to the web app and syncs to your account for Android.",
     "languageSaved": "Language updated.",
