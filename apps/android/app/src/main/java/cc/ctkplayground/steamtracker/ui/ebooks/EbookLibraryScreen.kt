@@ -1,10 +1,13 @@
 package cc.ctkplayground.steamtracker.ui.ebooks
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +18,8 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -36,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,6 +61,7 @@ fun EbookLibraryScreen(
     onFilter: (FolderFilter) -> Unit,
     onRefresh: () -> Unit,
     onRequestDelete: (Ebook) -> Unit,
+    onToggleOffline: (Ebook) -> Unit,
     onCancelDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
     bottomBar: @Composable () -> Unit = {},
@@ -127,7 +134,16 @@ fun EbookLibraryScreen(
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     )
 
-                    if (state.error != null) {
+                    if (state.offlineOnly) {
+                        Text(
+                            stringResource(R.string.ebooks_offline_only),
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        )
+                    }
+
+                    if (state.error != null && !state.offlineOnly) {
                         ErrorText(state.error)
                     }
 
@@ -139,8 +155,11 @@ fun EbookLibraryScreen(
                             EbookRow(
                                 ebook = ebook,
                                 deleting = state.deleting,
+                                saved = ebook.id in state.savedIds,
+                                saving = ebook.id in state.savingIds,
                                 onClick = { onOpen(ebook.id) },
                                 onDelete = { onRequestDelete(ebook) },
+                                onToggleOffline = { onToggleOffline(ebook) },
                             )
                         }
                         if (state.ebooks.isEmpty()) {
@@ -220,10 +239,14 @@ private fun FolderFilterDropdown(
 private fun EbookRow(
     ebook: Ebook,
     deleting: Boolean,
+    saved: Boolean,
+    saving: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
+    onToggleOffline: () -> Unit,
 ) {
     val colors = CtkTheme.colors
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -231,49 +254,97 @@ private fun EbookRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .weight(1f)
-                .clickable(onClick = onClick),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (ebook.isAlbum) {
-                    Icons.Default.PhotoLibrary
-                } else {
-                    Icons.AutoMirrored.Filled.MenuBook
-                },
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    ebook.title.ifBlank { ebook.originalFilename },
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    buildString {
-                        append(if (ebook.isAlbum) "Album" else "PDF")
-                        if (ebook.pageCount > 0) {
-                            append(" · page ${ebook.currentPage}/${ebook.pageCount}")
-                        }
-                        append(" · ${ebook.percentComplete.formatPercent()}%")
+        Box(Modifier.weight(1f)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .pointerInput(deleting, saving) {
+                        detectTapGestures(
+                            onTap = { if (!deleting && !saving) onClick() },
+                            onLongPress = { if (!deleting && !saving) menuOpen = true },
+                        )
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (ebook.isAlbum) {
+                        Icons.Default.PhotoLibrary
+                    } else {
+                        Icons.AutoMirrored.Filled.MenuBook
+                    },
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
                 )
-                LinearProgressIndicator(
-                    progress = { (ebook.percentComplete / 100.0).toFloat().coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
+                Column(Modifier.weight(1f)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            ebook.title.ifBlank { ebook.originalFilename },
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (saving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else if (saved) {
+                            Text(
+                                stringResource(R.string.ebooks_offline_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    Text(
+                        buildString {
+                            append(if (ebook.isAlbum) "Album" else "PDF")
+                            if (ebook.pageCount > 0) {
+                                append(" · page ${ebook.currentPage}/${ebook.pageCount}")
+                            }
+                            if (ebook.fileSizeBytes > 0) {
+                                append(" · ${ebook.fileSizeBytes.formatBytes()}")
+                            }
+                            append(" · ${ebook.percentComplete.formatPercent()}%")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    )
+                    LinearProgressIndicator(
+                        progress = { (ebook.percentComplete / 100.0).toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (saved) R.string.ebooks_saved_offline else R.string.ebooks_save_offline,
+                            ),
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onToggleOffline()
+                    },
                 )
             }
         }
         IconButton(
             onClick = onDelete,
-            enabled = !deleting,
+            enabled = !deleting && !saving,
         ) {
             Icon(
                 Icons.Default.Delete,
@@ -282,4 +353,11 @@ private fun EbookRow(
             )
         }
     }
+}
+
+private fun Long.formatBytes(): String {
+    if (this < 1024) return "$this B"
+    val kb = this / 1024.0
+    if (kb < 1024) return "%.0f KB".format(kb)
+    return "%.1f MB".format(kb / 1024.0)
 }

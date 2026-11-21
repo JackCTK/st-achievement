@@ -18,5 +18,12 @@ class AppContainer(context: Context) {
         onUnauthorized = { _unauthorized.emit(Unit) },
     )
 
-    val repository = TrackerRepository(apiClient, tokenStore, localeStore, themeStore)
+    val ebookOfflineStore = EbookOfflineStore(context.applicationContext)
+    val repository = TrackerRepository(
+        apiClient,
+        tokenStore,
+        localeStore,
+        themeStore,
+        ebookOfflineStore,
+    )
 }

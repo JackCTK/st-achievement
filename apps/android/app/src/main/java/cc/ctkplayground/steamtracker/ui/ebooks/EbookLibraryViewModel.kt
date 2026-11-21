@@ -9,11 +9,13 @@ import cc.ctkplayground.steamtracker.data.ApiException
 import cc.ctkplayground.steamtracker.data.Ebook
 import cc.ctkplayground.steamtracker.data.EbookFolder
 import cc.ctkplayground.steamtracker.data.TrackerRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface FolderFilter {
     data object All : FolderFilter
@@ -32,6 +34,9 @@ data class EbookLibraryUiState(
     val filter: FolderFilter = FolderFilter.All,
     val deleteTarget: Ebook? = null,
     val deleting: Boolean = false,
+    val savedIds: Set<Int> = emptySet(),
+    val savingIds: Set<Int> = emptySet(),
+    val offlineOnly: Boolean = false,
 )
 
 private fun FolderFilter.toQuery(): String? = when (this) {
@@ -67,7 +72,7 @@ class EbookLibraryViewModel(
                 )
             }
             try {
-                val ebooks = repository.listEbooks(filter.toQuery())
+                val ebooks = repository.listEbooks(filter.toQuery()).map { it.withLocalProgress() }
                 val folderData = repository.listEbookFolders()
                 _state.update {
                     it.copy(
@@ -77,19 +82,27 @@ class EbookLibraryViewModel(
                         folders = folderData.folders,
                         totalCount = folderData.totalCount,
                         unfiledCount = folderData.unfiledCount,
+                        savedIds = repository.savedEbookIds(),
+                        offlineOnly = false,
+                        error = null,
                     )
-                }
-            } catch (e: ApiException) {
-                _state.update {
-                    it.copy(loading = false, refreshing = false, error = e.message)
                 }
             } catch (e: Exception) {
+                val saved = repository.offlineEbooks(filter.toQuery())
+                val message = e.message ?: "Failed to load ebooks"
                 _state.update {
-                    it.copy(
-                        loading = false,
-                        refreshing = false,
-                        error = e.message ?: "Failed to load ebooks",
-                    )
+                    if (saved.isEmpty()) {
+                        it.copy(loading = false, refreshing = false, error = message, offlineOnly = false)
+                    } else {
+                        it.copy(
+                            loading = false,
+                            refreshing = false,
+                            ebooks = saved,
+                            error = message,
+                            savedIds = saved.map { book -> book.id }.toSet(),
+                            offlineOnly = true,
+                        )
+                    }
                 }
             }
         }
@@ -147,7 +160,14 @@ class EbookLibraryViewModel(
             try {
                 repository.deleteEbook(target.id)
                 repository.clearEbookPdfCache(getApplication<Application>().cacheDir, target.id)
-                _state.update { it.copy(deleting = false, deleteTarget = null) }
+                repository.removeEbookOffline(target.id)
+                _state.update {
+                    it.copy(
+                        deleting = false,
+                        deleteTarget = null,
+                        savedIds = it.savedIds - target.id,
+                    )
+                }
             } catch (e: ApiException) {
                 _state.update {
                     it.copy(
@@ -174,6 +194,49 @@ class EbookLibraryViewModel(
                 }
             }
         }
+    }
+
+    fun toggleOffline(ebook: Ebook) {
+        if (ebook.id in _state.value.savingIds || _state.value.deleting) return
+        viewModelScope.launch {
+            if (ebook.id in _state.value.savedIds) {
+                repository.removeEbookOffline(ebook.id)
+                _state.update { state ->
+                    state.copy(
+                        savedIds = state.savedIds - ebook.id,
+                        ebooks = if (state.offlineOnly) {
+                            state.ebooks.filterNot { it.id == ebook.id }
+                        } else {
+                            state.ebooks
+                        },
+                    )
+                }
+                return@launch
+            }
+            _state.update { it.copy(savingIds = it.savingIds + ebook.id, error = null) }
+            try {
+                withContext(Dispatchers.IO) {
+                    repository.saveEbookOffline(ebook, getApplication<Application>().cacheDir)
+                }
+                _state.update { it.copy(savingIds = it.savingIds - ebook.id, savedIds = it.savedIds + ebook.id) }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        savingIds = it.savingIds - ebook.id,
+                        error = e.message ?: "Couldn't save this book",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun Ebook.withLocalProgress(): Ebook {
+        val local = repository.readOfflineEbook(id) ?: return this
+        return copy(
+            currentPage = local.currentPage,
+            pageCount = maxOf(pageCount, local.pageCount),
+            percentComplete = local.percentComplete,
+        )
     }
 
     companion object {

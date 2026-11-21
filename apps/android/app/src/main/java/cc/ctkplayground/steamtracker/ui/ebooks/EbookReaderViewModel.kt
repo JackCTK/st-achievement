@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import cc.ctkplayground.steamtracker.R
 import cc.ctkplayground.steamtracker.data.ApiException
 import cc.ctkplayground.steamtracker.data.Ebook
 import cc.ctkplayground.steamtracker.data.EbookImage
@@ -75,6 +76,11 @@ class EbookReaderViewModel(
     fun open() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, loadPercent = 0) }
+            val offline = withContext(Dispatchers.IO) { repository.readOfflineEbook(ebookId) }
+            if (offline != null) {
+                openOffline(offline)
+                return@launch
+            }
             try {
                 val ebook = repository.getEbook(ebookId)
                 if (ebook.isAlbum) {
@@ -115,6 +121,47 @@ class EbookReaderViewModel(
         }
     }
 
+    private suspend fun openOffline(meta: cc.ctkplayground.steamtracker.data.OfflineEbookMeta) {
+        val ebook = meta.toEbook()
+        if (ebook.isAlbum) {
+            val images = meta.toImages()
+            val page = ebook.currentPage.coerceIn(1, images.size.coerceAtLeast(1))
+            _state.update {
+                it.copy(
+                    loading = false,
+                    ebook = ebook,
+                    albumImages = images,
+                    pageCount = images.size,
+                    currentPage = page,
+                    loadPercent = null,
+                )
+            }
+        } else {
+            val file = repository.offlinePdf(ebookId)
+            if (file == null) {
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        error = getApplication<Application>().getString(R.string.ebooks_saved_missing),
+                        loadPercent = null,
+                    )
+                }
+                return
+            }
+            openPdf(file, ebook)
+        }
+        refreshOfflineDetails()
+    }
+
+    private fun refreshOfflineDetails() {
+        viewModelScope.launch {
+            runCatching {
+                val remote = repository.getEbook(ebookId)
+                repository.refreshOfflineDetails(remote)
+            }
+        }
+    }
+
     private suspend fun openPdf(file: File, ebook: Ebook) = withContext(Dispatchers.IO) {
         val page: Int
         val pageCount: Int
@@ -141,6 +188,7 @@ class EbookReaderViewModel(
         }
         showPage(page)
         if (ebook.pageCount != pageCount) {
+            repository.writeOfflineProgress(ebookId, page, pageCount)
             runCatching { repository.updateEbookProgress(ebookId, page, pageCount) }
         }
     }
@@ -261,16 +309,38 @@ class EbookReaderViewModel(
         progressJob?.cancel()
         progressJob = viewModelScope.launch {
             delay(500)
+            val local = withContext(Dispatchers.IO) {
+                repository.writeOfflineProgress(ebookId, page, pageCount)
+            }
+            if (local != null) {
+                _state.update { state ->
+                    state.copy(
+                        ebook = state.ebook?.copy(
+                            currentPage = local.currentPage,
+                            pageCount = local.pageCount,
+                            percentComplete = local.percentComplete,
+                        ),
+                    )
+                }
+            }
             try {
                 val updated = repository.updateEbookProgress(ebookId, page, pageCount)
                 _state.update { it.copy(ebook = updated) }
+                repository.refreshOfflineDetails(updated)
             } catch (_: Exception) {
-                // Keep reading if progress sync fails.
+                // The page is already stored on the device when this book was saved.
             }
         }
     }
 
-    fun imageUrl(imageId: Int): String = repository.ebookImageUrl(ebookId, imageId)
+    fun imageUrl(imageId: Int): String {
+        val local = repository.offlineImage(ebookId, imageId)
+        return if (local != null) {
+            android.net.Uri.fromFile(local).toString()
+        } else {
+            repository.ebookImageUrl(ebookId, imageId)
+        }
+    }
 
     fun httpClient() = repository.httpClient()
 

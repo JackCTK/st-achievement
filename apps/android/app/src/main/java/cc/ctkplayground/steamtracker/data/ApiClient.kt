@@ -79,8 +79,12 @@ class ApiClient(
         "${BuildConfig.API_BASE_URL}ebooks/$ebookId/images/$imageId/file"
 
     suspend fun downloadEbookPdf(ebookId: Int, dest: java.io.File) {
+        downloadAuthorized("${BuildConfig.API_BASE_URL}ebooks/$ebookId/file", dest)
+    }
+
+    suspend fun downloadAuthorized(url: String, dest: java.io.File) {
         val request = okhttp3.Request.Builder()
-            .url("${BuildConfig.API_BASE_URL}ebooks/$ebookId/file")
+            .url(url)
             .get()
             .build()
         try {

@@ -7,6 +7,7 @@ class TrackerRepository(
     private val tokenStore: TokenStore,
     private val localeStore: LocaleStore,
     private val themeStore: ThemeStore,
+    private val ebookOffline: EbookOfflineStore,
 ) {
     suspend fun bootstrap(): AuthUser? {
         client.warmToken()
@@ -170,6 +171,92 @@ class TrackerRepository(
 
     fun clearEbookPdfCache(cacheDir: java.io.File, id: Int) {
         java.io.File(cacheDir, "ebooks/$id.pdf").delete()
+    }
+
+    fun savedEbookIds(): Set<Int> = ebookOffline.savedIds()
+
+    fun offlineEbooks(folderQuery: String?): List<Ebook> = ebookOffline.list(folderQuery)
+
+    fun readOfflineEbook(id: Int): OfflineEbookMeta? = ebookOffline.read(id)
+
+    fun offlinePdf(id: Int): java.io.File? = ebookOffline.pdfFile(id)
+
+    fun offlineImage(ebookId: Int, imageId: Int): java.io.File? = ebookOffline.imageFile(ebookId, imageId)
+
+    fun removeEbookOffline(id: Int) {
+        ebookOffline.delete(id)
+    }
+
+    fun writeOfflineProgress(id: Int, currentPage: Int, pageCount: Int): OfflineEbookMeta? =
+        ebookOffline.writeProgress(id, currentPage, pageCount)
+
+    fun refreshOfflineDetails(ebook: Ebook) {
+        ebookOffline.refreshDetails(ebook)
+    }
+
+    suspend fun saveEbookOffline(ebook: Ebook, cacheDir: java.io.File) {
+        if (ebook.isAlbum) {
+            val images = listEbookImages(ebook.id)
+            if (images.isEmpty()) throw ApiException(0, "Download failed")
+            for (image in images) {
+                if (ebookOffline.imageAlreadyStored(ebook.id, image.id)) continue
+                val part = ebookOffline.prepareImage(ebook.id, image.id)
+                client.downloadAuthorized(client.ebookImageUrl(ebook.id, image.id), part)
+                ebookOffline.finishImage(ebook.id, image.id)
+            }
+            if (images.any { ebookOffline.imageFile(ebook.id, it.id) == null }) {
+                throw ApiException(0, "Download failed")
+            }
+            val bytes = images.sumOf { it.fileSizeBytes }.takeIf { it > 0 } ?: ebook.fileSizeBytes
+            ebookOffline.writeMeta(
+                OfflineEbookMeta(
+                    id = ebook.id,
+                    title = ebook.title,
+                    originalFilename = ebook.originalFilename,
+                    kind = ebook.kind,
+                    fileSizeBytes = bytes,
+                    pageCount = images.size,
+                    currentPage = ebook.currentPage.coerceAtLeast(1),
+                    percentComplete = ebook.percentComplete,
+                    folderId = ebook.folderId,
+                    images = images.map {
+                        OfflineImageMeta(
+                            id = it.id,
+                            sortOrder = it.sortOrder,
+                            originalFilename = it.originalFilename,
+                            mimeType = it.mimeType,
+                            fileSizeBytes = it.fileSizeBytes,
+                        )
+                    },
+                ),
+            )
+        } else {
+            val cached = java.io.File(cacheDir, "ebooks/${ebook.id}.pdf")
+            val part = ebookOffline.preparePdf(ebook.id)
+            if (cached.isFile && cached.length() > 0L) {
+                cached.copyTo(part, overwrite = true)
+            } else {
+                client.downloadEbookPdf(ebook.id, part)
+            }
+            ebookOffline.finishPdf(ebook.id)
+            if (ebookOffline.pdfFile(ebook.id) == null) {
+                ebookOffline.delete(ebook.id)
+                throw ApiException(0, "Download failed")
+            }
+            ebookOffline.writeMeta(
+                OfflineEbookMeta(
+                    id = ebook.id,
+                    title = ebook.title,
+                    originalFilename = ebook.originalFilename,
+                    kind = ebook.kind,
+                    fileSizeBytes = ebook.fileSizeBytes,
+                    pageCount = ebook.pageCount,
+                    currentPage = ebook.currentPage.coerceAtLeast(1),
+                    percentComplete = ebook.percentComplete,
+                    folderId = ebook.folderId,
+                ),
+            )
+        }
     }
 
     fun ebookImageUrl(ebookId: Int, imageId: Int): String =

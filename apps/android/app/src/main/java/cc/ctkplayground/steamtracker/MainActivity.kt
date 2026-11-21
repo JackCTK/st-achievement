@@ -327,6 +327,7 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
                 onFilter = libraryViewModel::setFilter,
                 onRefresh = libraryViewModel::refresh,
                 onRequestDelete = libraryViewModel::requestDelete,
+                onToggleOffline = libraryViewModel::toggleOffline,
                 onCancelDelete = libraryViewModel::cancelDelete,
                 onConfirmDelete = libraryViewModel::confirmDelete,
                 bottomBar = { MainBottomBar() },

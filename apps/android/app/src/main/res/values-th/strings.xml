@@ -59,7 +59,12 @@
     <string name="ebooks_filter_unfiled">ยังไม่จัดโฟลเดอร์ (%1$d)</string>
     <string name="ebooks_remove">ลบ</string>
     <string name="ebooks_remove_header">ลบหนังสือ?</string>
-    <string name="ebooks_remove_body">ลบ “%1$s” ออกจากคลัง? แคชออฟไลน์ของเล่มนี้จะถูกล้างด้วย</string>
+    <string name="ebooks_remove_body">ลบ “%1$s” ออกจากคลัง? สำเนาที่เก็บไว้ในเครื่องจะถูกลบด้วย</string>
+    <string name="ebooks_save_offline">ทำให้อ่านออฟไลน์</string>
+    <string name="ebooks_saved_offline">เอาสำเนาออฟไลน์ออก</string>
+    <string name="ebooks_offline_badge">ออฟไลน์</string>
+    <string name="ebooks_offline_only">แสดงเฉพาะเล่มที่เก็บไว้ในเครื่อง</string>
+    <string name="ebooks_saved_missing">ไม่พบไฟล์ที่เก็บไว้ในเครื่อง</string>
     <string name="action_cancel">ยกเลิก</string>
     <string name="action_delete">ลบ</string>
     <string name="action_add">เพิ่ม</string>
