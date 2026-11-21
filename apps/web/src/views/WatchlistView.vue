@@ -196,8 +196,8 @@ function matchesWatchedFilter(isWatched: boolean): boolean {
   return !isWatched;
 }
 
-function openDetail(item: WatchlistListItem) {
-  void router.push({ name: "watchlist-detail", params: { id: String(item.id) } });
+function detailTo(item: WatchlistListItem) {
+  return { name: "watchlist-detail" as const, params: { id: String(item.id) } };
 }
 
 async function toggleWatched(item: WatchlistListItem, event?: Event) {
@@ -477,12 +477,14 @@ onMounted(async () => {
       <li
         v-for="item in items"
         :key="item.id"
-        role="button"
-        tabindex="0"
-        class="flex cursor-pointer gap-3 overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-3 transition hover:border-[color:var(--color-signal)]/40"
-        @click="openDetail(item)"
-        @keyup.enter="openDetail(item)"
+        class="relative flex gap-3 overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-3 transition hover:border-[color:var(--color-signal)]/40"
       >
+        <RouterLink
+          :to="detailTo(item)"
+          class="absolute inset-0 z-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-signal)]"
+          :aria-label="item.title"
+        />
+        <div class="pointer-events-none relative z-[1] flex min-w-0 flex-1 gap-3">
         <div
           class="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-black/30 sm:h-32 sm:w-[5.5rem]"
         >
@@ -524,7 +526,7 @@ onMounted(async () => {
                 :href="provider.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex transition hover:opacity-80"
+                class="pointer-events-auto relative z-[1] inline-flex transition hover:opacity-80"
                 :title="t('watchlist.openPlatform', { name: provider.name })"
                 @click.stop
               >
@@ -565,7 +567,7 @@ onMounted(async () => {
               </template>
             </template>
           </div>
-          <div class="mt-auto flex flex-wrap gap-2 pt-3">
+          <div class="pointer-events-auto relative z-[1] mt-auto flex flex-wrap gap-2 pt-3">
             <Button
               type="button"
               size="small"
@@ -585,6 +587,7 @@ onMounted(async () => {
               @click.stop="deleteTarget = item"
             />
           </div>
+        </div>
         </div>
       </li>
     </ul>

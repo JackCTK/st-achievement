@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useRouter, type RouteLocationRaw } from "vue-router";
 
 const props = withDefaults(
@@ -42,8 +43,14 @@ const accent: Record<string, { soft: string; solid: string }> = {
 };
 
 const tiltDeg = props.tilt === "a" ? -1.1 : props.tilt === "b" ? 0.8 : 0;
+const href = computed(() => router.resolve(props.to).href);
 
-function open() {
+function open(event?: Event) {
+  if (event instanceof MouseEvent) {
+    if (event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+  }
   void router.push(props.to);
 }
 </script>
@@ -64,6 +71,7 @@ function open() {
     <ctk-card
       class="h-full"
       :card-title="title"
+      :href="href"
       :tilt.prop="tiltDeg"
       :tile-color="accent[tone]?.soft"
       @click="open"
@@ -84,7 +92,7 @@ function open() {
         </p>
         <p class="m-0 mt-2">{{ body }}</p>
       </div>
-      <ctk-button slot="cta" :label="cta" @click.stop="open" @ctk-click="open" />
+      <ctk-button slot="cta" :label="cta" @click.stop="open" />
     </ctk-card>
   </div>
 </template>
