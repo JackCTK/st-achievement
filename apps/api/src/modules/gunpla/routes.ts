@@ -58,7 +58,6 @@ const sectionDto = t.Object({
   id: t.Number(),
   kitId: t.Number(),
   name: t.String(),
-  platesSelected: t.Boolean(),
   sortOrder: t.Number(),
   createdAt: t.String(),
   partCount: t.Number(),
@@ -271,7 +270,6 @@ async function loadKitDetail(userId: number, kitId: number) {
       id: section.id,
       kitId: section.kitId,
       name: section.name,
-      platesSelected: section.platesSelected,
       sortOrder: section.sortOrder,
       createdAt: section.createdAt.toISOString(),
       partCount: summary.partCount,
@@ -863,21 +861,11 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
         .limit(1);
       if (!section) throw new Error("NOT_FOUND");
       await requireOwnedKit(current.id, section.kitId);
-      const updates: { name?: string; platesSelected?: boolean } = {};
-      if (body.name !== undefined) {
-        const name = normalizeSectionName(body.name);
-        if (!name) throw new Error("INVALID_NAME");
-        updates.name = name;
-      }
-      if (body.platesSelected !== undefined) {
-        updates.platesSelected = body.platesSelected;
-      }
-      if (!updates.name && updates.platesSelected === undefined) {
-        throw new Error("INVALID_NAME");
-      }
+      const name = normalizeSectionName(body.name ?? "");
+      if (!name) throw new Error("INVALID_NAME");
       await db
         .update(gunplaSections)
-        .set(updates)
+        .set({ name })
         .where(eq(gunplaSections.id, section.id));
       await touchKit(section.kitId);
       return { kit: await loadKitDetail(current.id, section.kitId) };
@@ -885,13 +873,12 @@ export const gunplaRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Rename a body section or mark its numbered plates as picked",
+        summary: "Rename a body section",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
       body: t.Object({
-        name: t.Optional(t.String({ minLength: 1, maxLength: 80 })),
-        platesSelected: t.Optional(t.Boolean()),
+        name: t.String({ minLength: 1, maxLength: 80 }),
       }),
       response: {
         200: t.Object({ kit: kitDetailDto }),

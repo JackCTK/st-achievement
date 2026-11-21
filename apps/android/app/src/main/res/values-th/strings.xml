@@ -104,8 +104,8 @@
     <string name="gunpla_duplicate_section_body">คัดลอกการผูกชิ้นจาก “%1$s” — แก้ชื่อส่วนใหม่ได้ (เช่น แขนซ้าย → แขนขวา)</string>
     <string name="gunpla_delete_section_header">ลบส่วน?</string>
     <string name="gunpla_delete_section_body">ลบ “%1$s”? ชิ้นยังอยู่บนแผง แต่ยกเลิกการผูกกับส่วนนี้</string>
-    <string name="gunpla_plates_selected">เลือกชั้นเลขไปแล้ว</string>
-    <string name="gunpla_summary_hint">ติ๊กแผงเมื่อตัดชิ้นกลุ่มนั้นของส่วนแล้ว</string>
+    <string name="gunpla_summary_hint">ติ๊กแผงทั้งแผง หรือติ๊กแต่ละเลขเมื่อตัดชิ้นนั้นแล้ว</string>
+    <string name="gunpla_summary_part_cut">เลข %1$s ตัดแล้ว</string>
     <string name="gunpla_summary_empty_section">ส่วนนี้ยังไม่ได้ผูกชิ้น</string>
     <string name="gunpla_section_head">หัว</string>
     <string name="gunpla_section_torso">ลำตัว</string>

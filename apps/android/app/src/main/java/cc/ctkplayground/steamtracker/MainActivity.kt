@@ -404,7 +404,6 @@ private fun SteamTrackerRoot(onReady: () -> Unit) {
                 onLinkAllEmpty = kitViewModel::linkAllEmpty,
                 onSetPartCut = kitViewModel::setPartCut,
                 onSetSectionRunnerCut = kitViewModel::setSectionRunnerCut,
-                onSetPlatesSelected = kitViewModel::setPlatesSelected,
                 onOpenDuplicate = kitViewModel::openDuplicate,
                 onCloseDuplicate = kitViewModel::closeDuplicate,
                 onDuplicateName = kitViewModel::onDuplicateName,

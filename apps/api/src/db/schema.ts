@@ -383,8 +383,6 @@ export const gunplaSections = pgTable(
       .notNull()
       .references(() => gunplaKits.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    /** Summary checklist: the numbered sprue plates for this section are pulled. */
-    platesSelected: boolean("plates_selected").notNull().default(false),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

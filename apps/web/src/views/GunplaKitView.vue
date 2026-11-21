@@ -141,6 +141,15 @@ const overviewLabel = computed(() => {
   });
 });
 
+function comparePartNumber(a: Pick<GunplaPart, "partNumber">, b: Pick<GunplaPart, "partNumber">) {
+  const aNum = Number(a.partNumber);
+  const bNum = Number(b.partNumber);
+  const aRank = Number.isFinite(aNum) ? aNum : Number.MAX_SAFE_INTEGER;
+  const bRank = Number.isFinite(bNum) ? bNum : Number.MAX_SAFE_INTEGER;
+  if (aRank !== bRank) return aRank - bRank;
+  return a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true, sensitivity: "base" });
+}
+
 const summaryBySection = computed(() => {
   if (!kit.value) return [];
   return kit.value.sections.map((section) => {
@@ -152,7 +161,7 @@ const summaryBySection = computed(() => {
         colors: string;
         plateCount: number;
         partIds: number[];
-        numbers: string[];
+        parts: GunplaPart[];
         cutCount: number;
       }
     >();
@@ -164,11 +173,11 @@ const summaryBySection = computed(() => {
         colors: part.runnerColors,
         plateCount: runner?.plateCount ?? 1,
         partIds: [],
-        numbers: [],
+        parts: [],
         cutCount: 0,
       };
       entry.partIds.push(part.id);
-      entry.numbers.push(part.partNumber);
+      entry.parts.push(part);
       if (part.isCut) entry.cutCount += 1;
       byRunner.set(part.runnerId, entry);
     }
@@ -180,7 +189,7 @@ const summaryBySection = computed(() => {
           const partCount = entry.partIds.length;
           return {
             ...entry,
-            numbers: entry.numbers.join(", "),
+            parts: [...entry.parts].sort(comparePartNumber),
             allCut: partCount > 0 && entry.cutCount === partCount,
             someCut: entry.cutCount > 0 && entry.cutCount < partCount,
           };
@@ -396,39 +405,6 @@ async function setCut(part: GunplaPart, isCut: boolean) {
         );
       },
       request: () => api.setGunplaPartCut(partId, isCut),
-      onSuccess: ({ kit: next }) => applyKit(next),
-    });
-  } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
-  }
-}
-
-async function setPlatesSelected(sectionId: number, platesSelected: boolean) {
-  if (!kit.value) return;
-  const section = kit.value.sections.find((item) => item.id === sectionId);
-  if (!section || section.platesSelected === platesSelected) return;
-  const previous = section.platesSelected;
-  try {
-    await runOptimistic({
-      apply: () => {
-        if (!kit.value) return;
-        kit.value = {
-          ...kit.value,
-          sections: kit.value.sections.map((item) =>
-            item.id === sectionId ? { ...item, platesSelected } : item,
-          ),
-        };
-      },
-      rollback: () => {
-        if (!kit.value) return;
-        kit.value = {
-          ...kit.value,
-          sections: kit.value.sections.map((item) =>
-            item.id === sectionId ? { ...item, platesSelected: previous } : item,
-          ),
-        };
-      },
-      request: () => api.setGunplaSectionPlatesSelected(sectionId, platesSelected),
       onSuccess: ({ kit: next }) => applyKit(next),
     });
   } catch (e) {
@@ -1219,17 +1195,6 @@ onMounted(async () => {
             <h3 class="m-0 text-base font-bold text-[color:var(--color-ink)]">
               {{ block.section.name }}
             </h3>
-            <label class="mt-3 flex items-center gap-2 text-sm font-medium text-[color:var(--color-ink)]">
-              <Checkbox
-                binary
-                :model-value="block.section.platesSelected"
-                :aria-label="t('gunpla.platesSelected')"
-                @update:model-value="
-                  (value: boolean) => setPlatesSelected(block.section.id, value)
-                "
-              />
-              {{ t("gunpla.platesSelected") }}
-            </label>
             <p
               v-if="!block.runners.length"
               class="mt-2 text-sm text-[color:var(--color-mist)]"
@@ -1265,7 +1230,19 @@ onMounted(async () => {
                   <p class="m-0 mt-0.5 text-sm">
                     <RunnerColorDots :colors="runner.colors" />
                   </p>
-                  <p class="m-0 text-[color:var(--color-mist)]">{{ runner.numbers }}</p>
+                  <ul class="m-0 mt-2 flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
+                    <li v-for="part in runner.parts" :key="part.id">
+                      <label class="flex items-center gap-1.5 text-sm text-[color:var(--color-ink)]">
+                        <Checkbox
+                          binary
+                          :model-value="part.isCut"
+                          :aria-label="t('gunpla.summaryPartCut', { number: part.partNumber })"
+                          @update:model-value="(value: boolean) => setCut(part, value)"
+                        />
+                        {{ t("gunpla.summaryPartCut", { number: part.partNumber }) }}
+                      </label>
+                    </li>
+                  </ul>
                 </div>
               </li>
             </ul>

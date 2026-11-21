@@ -3,6 +3,7 @@ package cc.ctkplayground.steamtracker.ui.gunpla
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,7 +78,6 @@ fun GunplaKitScreen(
     onLinkAllEmpty: () -> Unit,
     onSetPartCut: (Int, Boolean) -> Unit,
     onSetSectionRunnerCut: (Int, Int, Boolean) -> Unit,
-    onSetPlatesSelected: (Int, Boolean) -> Unit,
     onOpenDuplicate: (GunplaSection) -> Unit,
     onCloseDuplicate: () -> Unit,
     onDuplicateName: (String) -> Unit,
@@ -250,7 +250,7 @@ fun GunplaKitScreen(
                             KitTab.Summary -> SummaryTab(
                                 blocks = summaryBlocks,
                                 onSetSectionRunnerCut = onSetSectionRunnerCut,
-                                onSetPlatesSelected = onSetPlatesSelected,
+                                onSetPartCut = onSetPartCut,
                             )
                         }
                     }
@@ -614,7 +614,7 @@ private fun SectionsTab(
 private fun SummaryTab(
     blocks: List<SummarySectionBlock>,
     onSetSectionRunnerCut: (Int, Int, Boolean) -> Unit,
-    onSetPlatesSelected: (Int, Boolean) -> Unit,
+    onSetPartCut: (Int, Boolean) -> Unit,
 ) {
     val colors = CtkTheme.colors
     Text(stringResource(R.string.gunpla_summary_hint), color = colors.mist, style = CtkTypography.bodyMedium)
@@ -622,17 +622,6 @@ private fun SummaryTab(
         CtkPanel(padding = CtkPanelPadding.Md) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(block.section.name, fontWeight = FontWeight.Bold, color = colors.ink)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = block.section.platesSelected,
-                        onCheckedChange = { onSetPlatesSelected(block.section.id, it) },
-                    )
-                    Text(
-                        stringResource(R.string.gunpla_plates_selected),
-                        color = colors.ink,
-                        style = CtkTypography.bodyMedium,
-                    )
-                }
                 if (block.runners.isEmpty()) {
                     Text(stringResource(R.string.gunpla_summary_empty_section), color = colors.mist)
                 } else {
@@ -658,7 +647,21 @@ private fun SummaryTab(
                                 if (runner.colors.isNotBlank()) {
                                     Text(runner.colors, style = CtkTypography.bodySmall, color = colors.mist)
                                 }
-                                Text(runner.numbers, style = CtkTypography.bodySmall, color = colors.mist)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    runner.parts.forEach { part ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = part.isCut,
+                                                onCheckedChange = { onSetPartCut(part.id, it) },
+                                            )
+                                            Text(
+                                                stringResource(R.string.gunpla_summary_part_cut, part.partNumber),
+                                                color = colors.ink,
+                                                style = CtkTypography.bodySmall,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

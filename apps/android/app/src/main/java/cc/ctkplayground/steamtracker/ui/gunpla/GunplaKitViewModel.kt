@@ -20,13 +20,18 @@ enum class KitTab { Runners, Sections, Summary }
 
 enum class SectionStep { List, PickRunner, Link }
 
+data class SummaryPartCheck(
+    val id: Int,
+    val partNumber: String,
+    val isCut: Boolean,
+)
+
 data class SummaryRunnerRow(
     val runnerId: Int,
     val code: String,
     val colors: String,
     val plateCount: Int,
-    val numbers: String,
-    val partIds: List<Int>,
+    val parts: List<SummaryPartCheck>,
     val allCut: Boolean,
     val someCut: Boolean,
 )
@@ -246,21 +251,6 @@ class GunplaKitViewModel(
         )
     }
 
-    fun setPlatesSelected(sectionId: Int, platesSelected: Boolean) {
-        val section = _state.value.kit?.sections?.find { it.id == sectionId } ?: return
-        if (section.platesSelected == platesSelected) return
-        optimistic(
-            apply = { kit ->
-                kit.copy(
-                    sections = kit.sections.map { row ->
-                        if (row.id == sectionId) row.copy(platesSelected = platesSelected) else row
-                    },
-                )
-            },
-            request = { repository.setGunplaSectionPlatesSelected(sectionId, platesSelected) },
-        )
-    }
-
     fun setSectionRunnerCut(sectionId: Int, runnerId: Int, isCut: Boolean) {
         val kit = _state.value.kit ?: return
         val partIds = kit.parts
@@ -352,8 +342,9 @@ class GunplaKitViewModel(
                         code = first.runnerCode,
                         colors = first.runnerColors,
                         plateCount = runner?.plateCount ?: 1,
-                        numbers = parts.joinToString(", ") { it.partNumber },
-                        partIds = parts.map { it.id },
+                        parts = parts
+                            .sortedWith(compareBy({ it.partNumber.toIntOrNull() ?: Int.MAX_VALUE }, { it.partNumber }))
+                            .map { SummaryPartCheck(it.id, it.partNumber, it.isCut) },
                         allCut = parts.isNotEmpty() && cutCount == parts.size,
                         someCut = cutCount > 0 && cutCount < parts.size,
                     )

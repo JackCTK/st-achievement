@@ -104,8 +104,8 @@
     <string name="gunpla_duplicate_section_body">Copy memberships from “%1$s”. Rename the new section (e.g. Left arm → Right arm).</string>
     <string name="gunpla_delete_section_header">Delete section?</string>
     <string name="gunpla_delete_section_body">Delete “%1$s”? Parts stay on runners, unlinked from this section.</string>
-    <string name="gunpla_plates_selected">Numbered plates picked</string>
-    <string name="gunpla_summary_hint">Tick a runner when those pieces for the section are cut.</string>
+    <string name="gunpla_summary_hint">Tick a runner, or tick each number when that piece is cut.</string>
+    <string name="gunpla_summary_part_cut">%1$s cut</string>
     <string name="gunpla_summary_empty_section">No parts linked to this section yet.</string>
     <string name="gunpla_section_head">Head</string>
     <string name="gunpla_section_torso">Torso</string>

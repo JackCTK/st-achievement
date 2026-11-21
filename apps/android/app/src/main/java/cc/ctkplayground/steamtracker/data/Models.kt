@@ -278,7 +278,6 @@ data class GunplaSection(
     val id: Int,
     val kitId: Int,
     val name: String,
-    val platesSelected: Boolean = false,
     val sortOrder: Int = 0,
     val createdAt: String? = null,
     val partCount: Int = 0,
@@ -362,12 +361,6 @@ data class GunplaRunnerCreateResponse(
 @Serializable
 data class GunplaSectionCreateBody(
     val name: String,
-)
-
-@Serializable
-data class GunplaSectionPatchBody(
-    val name: String? = null,
-    val platesSelected: Boolean? = null,
 )
 
 @Serializable

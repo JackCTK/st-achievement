@@ -311,7 +311,6 @@ export type GunplaSection = {
   id: number;
   kitId: number;
   name: string;
-  platesSelected: boolean;
   sortOrder: number;
   createdAt: string;
   partCount: number;
@@ -887,11 +886,6 @@ export const api = {
     request<{ kit: GunplaKitDetail }>(`/gunpla/sections/${id}`, {
       method: "PATCH",
       body: JSON.stringify({ name }),
-    }),
-  setGunplaSectionPlatesSelected: (id: number, platesSelected: boolean) =>
-    request<{ kit: GunplaKitDetail }>(`/gunpla/sections/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ platesSelected }),
     }),
   deleteGunplaSection: (id: number) =>
     request<void>(`/gunpla/sections/${id}`, { method: "DELETE" }),
