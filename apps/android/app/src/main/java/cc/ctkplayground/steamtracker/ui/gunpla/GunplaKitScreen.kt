@@ -77,6 +77,7 @@ fun GunplaKitScreen(
     onLinkAllEmpty: () -> Unit,
     onSetPartCut: (Int, Boolean) -> Unit,
     onSetSectionRunnerCut: (Int, Int, Boolean) -> Unit,
+    onSetPlatesSelected: (Int, Boolean) -> Unit,
     onOpenDuplicate: (GunplaSection) -> Unit,
     onCloseDuplicate: () -> Unit,
     onDuplicateName: (String) -> Unit,
@@ -249,6 +250,7 @@ fun GunplaKitScreen(
                             KitTab.Summary -> SummaryTab(
                                 blocks = summaryBlocks,
                                 onSetSectionRunnerCut = onSetSectionRunnerCut,
+                                onSetPlatesSelected = onSetPlatesSelected,
                             )
                         }
                     }
@@ -416,7 +418,6 @@ private fun RunnerCard(
                         Checkbox(
                             checked = part.isCut,
                             onCheckedChange = { onSetPartCut(part.id, it) },
-                            enabled = !busy,
                         )
                         Column {
                             Text(part.label, color = colors.ink)
@@ -586,7 +587,6 @@ private fun SectionsTab(
                     Checkbox(
                         checked = linked,
                         onCheckedChange = { onSetPartLinked(part.id, it) },
-                        enabled = !state.busy,
                     )
                     Column {
                         Text(part.label, color = colors.ink)
@@ -614,6 +614,7 @@ private fun SectionsTab(
 private fun SummaryTab(
     blocks: List<SummarySectionBlock>,
     onSetSectionRunnerCut: (Int, Int, Boolean) -> Unit,
+    onSetPlatesSelected: (Int, Boolean) -> Unit,
 ) {
     val colors = CtkTheme.colors
     Text(stringResource(R.string.gunpla_summary_hint), color = colors.mist, style = CtkTypography.bodyMedium)
@@ -621,6 +622,17 @@ private fun SummaryTab(
         CtkPanel(padding = CtkPanelPadding.Md) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(block.section.name, fontWeight = FontWeight.Bold, color = colors.ink)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = block.section.platesSelected,
+                        onCheckedChange = { onSetPlatesSelected(block.section.id, it) },
+                    )
+                    Text(
+                        stringResource(R.string.gunpla_plates_selected),
+                        color = colors.ink,
+                        style = CtkTypography.bodyMedium,
+                    )
+                }
                 if (block.runners.isEmpty()) {
                     Text(stringResource(R.string.gunpla_summary_empty_section), color = colors.mist)
                 } else {

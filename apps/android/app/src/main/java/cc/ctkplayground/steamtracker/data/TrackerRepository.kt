@@ -249,6 +249,11 @@ class TrackerRepository(
             duplicateGunplaSection(id, GunplaSectionDuplicateBody(name)).kit
         }
 
+    suspend fun setGunplaSectionPlatesSelected(id: Int, platesSelected: Boolean): GunplaKitDetail =
+        client.call {
+            updateGunplaSection(id, GunplaSectionPatchBody(platesSelected = platesSelected)).kit
+        }
+
     suspend fun deleteGunplaSection(id: Int) {
         client.call { deleteGunplaSection(id) }
     }

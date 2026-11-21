@@ -403,6 +403,39 @@ async function setCut(part: GunplaPart, isCut: boolean) {
   }
 }
 
+async function setPlatesSelected(sectionId: number, platesSelected: boolean) {
+  if (!kit.value) return;
+  const section = kit.value.sections.find((item) => item.id === sectionId);
+  if (!section || section.platesSelected === platesSelected) return;
+  const previous = section.platesSelected;
+  try {
+    await runOptimistic({
+      apply: () => {
+        if (!kit.value) return;
+        kit.value = {
+          ...kit.value,
+          sections: kit.value.sections.map((item) =>
+            item.id === sectionId ? { ...item, platesSelected } : item,
+          ),
+        };
+      },
+      rollback: () => {
+        if (!kit.value) return;
+        kit.value = {
+          ...kit.value,
+          sections: kit.value.sections.map((item) =>
+            item.id === sectionId ? { ...item, platesSelected: previous } : item,
+          ),
+        };
+      },
+      request: () => api.setGunplaSectionPlatesSelected(sectionId, platesSelected),
+      onSuccess: ({ kit: next }) => applyKit(next),
+    });
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  }
+}
+
 async function setSectionRunnerCut(
   sectionId: number,
   runnerId: number,
@@ -1186,6 +1219,17 @@ onMounted(async () => {
             <h3 class="m-0 text-base font-bold text-[color:var(--color-ink)]">
               {{ block.section.name }}
             </h3>
+            <label class="mt-3 flex items-center gap-2 text-sm font-medium text-[color:var(--color-ink)]">
+              <Checkbox
+                binary
+                :model-value="block.section.platesSelected"
+                :aria-label="t('gunpla.platesSelected')"
+                @update:model-value="
+                  (value: boolean) => setPlatesSelected(block.section.id, value)
+                "
+              />
+              {{ t("gunpla.platesSelected") }}
+            </label>
             <p
               v-if="!block.runners.length"
               class="mt-2 text-sm text-[color:var(--color-mist)]"

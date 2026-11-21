@@ -176,6 +176,13 @@
       "when": 1795200000000,
       "tag": "0024_gunpla_section_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795300000000,
+      "tag": "0025_gunpla_section_plates_selected",
+      "breakpoints": true
     }
   ]
 }

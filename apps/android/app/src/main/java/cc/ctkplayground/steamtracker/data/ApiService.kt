@@ -130,7 +130,7 @@ interface ApiService {
     @PATCH("gunpla/sections/{id}")
     suspend fun updateGunplaSection(
         @Path("id") id: Int,
-        @Body body: GunplaSectionCreateBody,
+        @Body body: GunplaSectionPatchBody,
     ): GunplaKitResponse
 
     @DELETE("gunpla/sections/{id}")

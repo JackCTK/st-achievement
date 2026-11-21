@@ -180,6 +180,7 @@
     "duplicateSectionBody": "Copy memberships from “{name}”. Rename the new section (e.g. Left arm → Right arm).",
     "sectionDuplicated": "Section duplicated — shared parts stay linked to both",
     "otherSection": "another section",
+    "platesSelected": "Numbered plates picked",
     "summaryTitle": "Build summary",
     "summaryHint": "Each section → runners, colors, and part numbers. Tick a runner when those pieces are cut.",
     "summaryRunnerCut": "Mark {code} cut for this section",

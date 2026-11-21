@@ -205,13 +205,26 @@ class GunplaKitViewModel(
 
     fun setPartLinked(partId: Int, linked: Boolean) {
         val sectionId = _state.value.activeSectionId ?: return
-        mutate {
-            repository.updateGunplaPart(
-                partId,
-                linkSectionId = if (linked) sectionId else null,
-                unlinkSectionId = if (!linked) sectionId else null,
-            )
-        }
+        val kit = _state.value.kit ?: return
+        val part = kit.parts.find { it.id == partId } ?: return
+        if ((sectionId in part.sectionIds) == linked) return
+        val sectionName = kit.sections.find { it.id == sectionId }?.name
+        optimistic(
+            apply = { current ->
+                current.withParts { row ->
+                    if (row.id != partId) row
+                    else if (linked) row.withSection(sectionId, sectionName, true)
+                    else row.withSection(sectionId, sectionName, false)
+                }
+            },
+            request = {
+                repository.updateGunplaPart(
+                    partId,
+                    linkSectionId = if (linked) sectionId else null,
+                    unlinkSectionId = if (!linked) sectionId else null,
+                )
+            },
+        )
     }
 
     fun linkAllEmpty() {
@@ -221,11 +234,49 @@ class GunplaKitViewModel(
     }
 
     fun setPartCut(partId: Int, isCut: Boolean) {
-        mutate { repository.setGunplaPartCut(partId, isCut) }
+        val part = _state.value.kit?.parts?.find { it.id == partId } ?: return
+        if (part.isCut == isCut) return
+        optimistic(
+            apply = { kit ->
+                kit.withParts { row ->
+                    if (row.id == partId) row.copy(isCut = isCut) else row
+                }
+            },
+            request = { repository.setGunplaPartCut(partId, isCut) },
+        )
+    }
+
+    fun setPlatesSelected(sectionId: Int, platesSelected: Boolean) {
+        val section = _state.value.kit?.sections?.find { it.id == sectionId } ?: return
+        if (section.platesSelected == platesSelected) return
+        optimistic(
+            apply = { kit ->
+                kit.copy(
+                    sections = kit.sections.map { row ->
+                        if (row.id == sectionId) row.copy(platesSelected = platesSelected) else row
+                    },
+                )
+            },
+            request = { repository.setGunplaSectionPlatesSelected(sectionId, platesSelected) },
+        )
     }
 
     fun setSectionRunnerCut(sectionId: Int, runnerId: Int, isCut: Boolean) {
-        mutate { repository.setGunplaSectionRunnerCut(sectionId, runnerId, isCut) }
+        val kit = _state.value.kit ?: return
+        val partIds = kit.parts
+            .filter { it.runnerId == runnerId && sectionId in it.sectionIds }
+            .map { it.id }
+            .toSet()
+        if (partIds.isEmpty()) return
+        if (kit.parts.filter { it.id in partIds }.all { it.isCut == isCut }) return
+        optimistic(
+            apply = { current ->
+                current.withParts { row ->
+                    if (row.id in partIds) row.copy(isCut = isCut) else row
+                }
+            },
+            request = { repository.setGunplaSectionRunnerCut(sectionId, runnerId, isCut) },
+        )
     }
 
     fun openDuplicate(section: GunplaSection) {
@@ -311,6 +362,33 @@ class GunplaKitViewModel(
             SummarySectionBlock(section = section, runners = runners)
         }
 
+    /** Paint the checkbox first, then persist. A newer tick is not overwritten by an older response. */
+    private fun optimistic(
+        apply: (GunplaKitDetail) -> GunplaKitDetail,
+        request: suspend () -> GunplaKitDetail,
+    ) {
+        val previous = _state.value.kit ?: return
+        val applied = apply(previous)
+        if (applied == previous) return
+        _state.update { it.copy(kit = applied, error = null) }
+        viewModelScope.launch {
+            try {
+                val kit = request()
+                _state.update { state ->
+                    if (state.kit == applied) state.copy(kit = kit) else state
+                }
+            } catch (e: Exception) {
+                _state.update { state ->
+                    state.copy(
+                        kit = if (state.kit == applied) previous else state.kit,
+                        error = e.message
+                            ?: getApplication<Application>().getString(R.string.gunpla_save_failed),
+                    )
+                }
+            }
+        }
+    }
+
     private fun mutate(block: suspend () -> GunplaKitDetail?) {
         viewModelScope.launch {
             _state.update { it.copy(busy = true, error = null) }
@@ -336,4 +414,54 @@ class GunplaKitViewModel(
                     GunplaKitViewModel(app, kitId, repository) as T
             }
     }
+}
+
+private fun GunplaKitDetail.withParts(transform: (GunplaPart) -> GunplaPart): GunplaKitDetail {
+    val nextParts = parts.map(transform)
+    val sections = sections.map { section ->
+        val sectionParts = nextParts.filter { section.id in it.sectionIds }
+        val cutCount = sectionParts.count { it.isCut }
+        section.copy(
+            parts = sectionParts,
+            partCount = sectionParts.size,
+            cutCount = cutCount,
+            isComplete = sectionParts.isNotEmpty() && cutCount == sectionParts.size,
+            runnerCodes = sectionParts.map { it.runnerCode }.filter { it.isNotBlank() }.distinct(),
+        )
+    }
+    val runners = runners.map { runner ->
+        val runnerParts = nextParts.filter { it.runnerId == runner.id }
+        runner.copy(
+            partCount = runnerParts.size,
+            linkedCount = runnerParts.count { it.sectionIds.isNotEmpty() },
+        )
+    }
+    return copy(
+        parts = nextParts,
+        sections = sections,
+        runners = runners,
+        partCount = nextParts.size,
+        cutCount = nextParts.count { it.isCut },
+        completeSectionCount = sections.count { it.isComplete },
+    )
+}
+
+private fun GunplaPart.withSection(sectionId: Int, sectionName: String?, linked: Boolean): GunplaPart {
+    val index = sectionIds.indexOf(sectionId)
+    if (linked) {
+        if (index >= 0) return this
+        return copy(
+            sectionIds = sectionIds + sectionId,
+            sectionNames = if (sectionName != null) sectionNames + sectionName else sectionNames,
+        )
+    }
+    if (index < 0) return this
+    return copy(
+        sectionIds = sectionIds.filter { it != sectionId },
+        sectionNames = if (sectionIds.size == sectionNames.size) {
+            sectionNames.filterIndexed { i, _ -> i != index }
+        } else {
+            sectionNames
+        },
+    )
 }
