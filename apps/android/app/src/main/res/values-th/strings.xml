@@ -66,8 +66,10 @@
     <string name="ebooks_offline_only">แสดงเฉพาะเล่มที่เก็บไว้ในเครื่อง</string>
     <string name="ebooks_saved_missing">ไม่พบไฟล์ที่เก็บไว้ในเครื่อง</string>
     <string name="action_cancel">ยกเลิก</string>
+    <string name="action_close">ปิด</string>
     <string name="action_delete">ลบ</string>
     <string name="action_add">เพิ่ม</string>
+    <string name="action_view">ดู</string>
     <string name="action_save">บันทึก</string>
     <string name="gunpla_title">ชุดโมเดล</string>
     <string name="gunpla_empty">ยังไม่มีชุด สร้างชุดเพื่อติดตามแผงและการตัดชิ้น</string>
@@ -85,8 +87,9 @@
     <string name="gunpla_tab_sections">ส่วนตัว</string>
     <string name="gunpla_tab_summary">สรุป</string>
     <string name="gunpla_runners_hint">เพิ่มแต่ละแผง พร้อมรหัส จำนวนแผ่น สี และจำนวนชิ้น</string>
-    <string name="gunpla_runners_empty">ยังไม่มีแผง เพิ่มแผงแรกด้านล่าง</string>
+    <string name="gunpla_runners_empty">ยังไม่มีแผง กดเพิ่มแผง</string>
     <string name="gunpla_add_runner">เพิ่มแผง</string>
+    <string name="gunpla_add_section">เพิ่มส่วน</string>
     <string name="gunpla_runner_code">รหัสแผง</string>
     <string name="gunpla_runner_colors">สี</string>
     <string name="gunpla_plate_count">จำนวนแผ่นรหัสนี้</string>
@@ -109,7 +112,7 @@
     <string name="gunpla_duplicate_section_body">คัดลอกการผูกชิ้นจาก “%1$s” — แก้ชื่อส่วนใหม่ได้ (เช่น แขนซ้าย → แขนขวา)</string>
     <string name="gunpla_delete_section_header">ลบส่วน?</string>
     <string name="gunpla_delete_section_body">ลบ “%1$s”? ชิ้นยังอยู่บนแผง แต่ยกเลิกการผูกกับส่วนนี้</string>
-    <string name="gunpla_summary_hint">ติ๊กแผงทั้งแผง หรือติ๊กแต่ละเลขเมื่อตัดชิ้นนั้นแล้ว</string>
+    <string name="gunpla_summary_hint">กดดูแต่ละส่วนเพื่อติ๊กแผงทั้งแผง หรือติ๊กแต่ละเลขเมื่อตัดชิ้นนั้นแล้ว</string>
     <string name="gunpla_summary_part_cut">เลข %1$s ตัดแล้ว</string>
     <string name="gunpla_summary_empty_section">ส่วนนี้ยังไม่ได้ผูกชิ้น</string>
     <string name="gunpla_section_head">หัว</string>

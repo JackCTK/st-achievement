@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
@@ -277,7 +279,83 @@ private fun RunnersTab(
     onSetPartCut: (Int, Boolean) -> Unit,
 ) {
     val colors = CtkTheme.colors
+    var showAdd by remember { mutableStateOf(false) }
+
+    if (showAdd) {
+        AlertDialog(
+            onDismissRequest = { if (!state.busy) showAdd = false },
+            title = { Text(stringResource(R.string.gunpla_add_runner)) },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = state.runnerCode,
+                        onValueChange = onRunnerCode,
+                        label = { Text(stringResource(R.string.gunpla_runner_code)) },
+                        singleLine = true,
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = state.runnerColors,
+                        onValueChange = onRunnerColors,
+                        label = { Text(stringResource(R.string.gunpla_runner_colors)) },
+                        singleLine = true,
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = state.runnerPlateCount,
+                        onValueChange = onRunnerPlateCount,
+                        label = { Text(stringResource(R.string.gunpla_plate_count)) },
+                        singleLine = true,
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = state.runnerPieceCount,
+                        onValueChange = onRunnerPieceCount,
+                        label = { Text(stringResource(R.string.gunpla_piece_count)) },
+                        singleLine = true,
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val canSubmit = state.runnerCode.trim().isNotEmpty()
+                        onAddRunner()
+                        if (canSubmit) showAdd = false
+                    },
+                    enabled = !state.busy,
+                ) {
+                    Text(stringResource(R.string.action_add))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAdd = false }, enabled = !state.busy) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     Text(stringResource(R.string.gunpla_runners_hint), style = CtkTypography.bodyMedium, color = colors.mist)
+    Button(
+        onClick = { showAdd = true },
+        enabled = !state.busy,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(Icons.Default.Add, contentDescription = null)
+        Text(stringResource(R.string.gunpla_add_runner), Modifier.padding(start = 4.dp))
+    }
     kit.runners.forEach { runner ->
         RunnerCard(
             runner = runner,
@@ -293,50 +371,6 @@ private fun RunnersTab(
     }
     if (kit.runners.isEmpty()) {
         Text(stringResource(R.string.gunpla_runners_empty), color = colors.mist, style = CtkTypography.bodyMedium)
-    }
-    CtkPanel(padding = CtkPanelPadding.Md) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.gunpla_add_runner), fontWeight = FontWeight.Bold, color = colors.ink)
-            OutlinedTextField(
-                value = state.runnerCode,
-                onValueChange = onRunnerCode,
-                label = { Text(stringResource(R.string.gunpla_runner_code)) },
-                singleLine = true,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = state.runnerColors,
-                onValueChange = onRunnerColors,
-                label = { Text(stringResource(R.string.gunpla_runner_colors)) },
-                singleLine = true,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = state.runnerPlateCount,
-                onValueChange = onRunnerPlateCount,
-                label = { Text(stringResource(R.string.gunpla_plate_count)) },
-                singleLine = true,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = state.runnerPieceCount,
-                onValueChange = onRunnerPieceCount,
-                label = { Text(stringResource(R.string.gunpla_piece_count)) },
-                singleLine = true,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = onAddRunner,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_add))
-            }
-        }
     }
 }
 
@@ -462,9 +496,53 @@ private fun SectionsTab(
 ) {
     val colors = CtkTheme.colors
     val active = kit.sections.find { it.id == state.activeSectionId }
+    var showAdd by remember { mutableStateOf(false) }
+
+    if (showAdd) {
+        AlertDialog(
+            onDismissRequest = { if (!state.busy) showAdd = false },
+            title = { Text(stringResource(R.string.gunpla_add_section)) },
+            text = {
+                OutlinedTextField(
+                    value = state.sectionName,
+                    onValueChange = onSectionName,
+                    label = { Text(stringResource(R.string.gunpla_section_name)) },
+                    singleLine = true,
+                    enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val canSubmit = state.sectionName.trim().isNotEmpty()
+                        onAddSection()
+                        if (canSubmit) showAdd = false
+                    },
+                    enabled = !state.busy,
+                ) {
+                    Text(stringResource(R.string.action_add))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAdd = false }, enabled = !state.busy) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     when (state.sectionStep) {
         SectionStep.List -> {
             Text(stringResource(R.string.gunpla_sections_hint), color = colors.mist, style = CtkTypography.bodyMedium)
+            Button(
+                onClick = { showAdd = true },
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Text(stringResource(R.string.gunpla_add_section), Modifier.padding(start = 4.dp))
+            }
             kit.sections.forEach { section ->
                 CtkPanel(padding = CtkPanelPadding.Md) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -496,21 +574,6 @@ private fun SectionsTab(
                         }
                     }
                 }
-            }
-            OutlinedTextField(
-                value = state.sectionName,
-                onValueChange = onSectionName,
-                label = { Text(stringResource(R.string.gunpla_section_name)) },
-                singleLine = true,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = onAddSection,
-                enabled = !state.busy,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_add))
             }
         }
         SectionStep.PickRunner -> if (active != null) {
@@ -619,52 +682,114 @@ private fun SummaryTab(
     onSetPartCut: (Int, Boolean) -> Unit,
 ) {
     val colors = CtkTheme.colors
+    var viewingId by remember { mutableStateOf<Int?>(null) }
+    val viewing = blocks.find { it.section.id == viewingId }
+
+    viewing?.let { block ->
+        AlertDialog(
+            onDismissRequest = { viewingId = null },
+            title = { Text(block.section.name) },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SummarySectionBody(
+                        block = block,
+                        onSetSectionRunnerCut = onSetSectionRunnerCut,
+                        onSetPartCut = onSetPartCut,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewingId = null }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
+
     Text(stringResource(R.string.gunpla_summary_hint), color = colors.mist, style = CtkTypography.bodyMedium)
     blocks.forEach { block ->
         CtkPanel(padding = CtkPanelPadding.Md) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(block.section.name, fontWeight = FontWeight.Bold, color = colors.ink)
-                if (block.runners.isEmpty()) {
-                    Text(stringResource(R.string.gunpla_summary_empty_section), color = colors.mist)
-                } else {
-                    block.runners.forEach { runner ->
-                        Row(verticalAlignment = Alignment.Top) {
-                            Checkbox(
-                                checked = runner.allCut,
-                                onCheckedChange = {
-                                    onSetSectionRunnerCut(block.section.id, runner.runnerId, it)
-                                },
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(block.section.name, fontWeight = FontWeight.Bold, color = colors.ink)
+                    Text(
+                        if (block.runners.isEmpty()) {
+                            stringResource(R.string.gunpla_summary_empty_section)
+                        } else {
+                            stringResource(
+                                R.string.gunpla_section_meta,
+                                block.runners.sumOf { it.parts.size },
+                                block.runners.joinToString(", ") { it.code },
                             )
-                            Column {
-                                Text(
-                                    if (runner.plateCount <= 1) runner.code
-                                    else stringResource(
-                                        R.string.gunpla_runner_with_plates,
-                                        runner.code,
-                                        runner.plateCount,
-                                    ),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.ink,
-                                )
-                                if (runner.colors.isNotBlank()) {
-                                    Text(runner.colors, style = CtkTypography.bodySmall, color = colors.mist)
-                                }
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    runner.parts.forEach { part ->
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Checkbox(
-                                                checked = part.isCut,
-                                                onCheckedChange = { onSetPartCut(part.id, it) },
-                                            )
-                                            Text(
-                                                stringResource(R.string.gunpla_summary_part_cut, part.partNumber),
-                                                color = colors.ink,
-                                                style = CtkTypography.bodySmall,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                        },
+                        style = CtkTypography.bodySmall,
+                        color = colors.mist,
+                    )
+                }
+                TextButton(onClick = { viewingId = block.section.id }) {
+                    Text(stringResource(R.string.action_view))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SummarySectionBody(
+    block: SummarySectionBlock,
+    onSetSectionRunnerCut: (Int, Int, Boolean) -> Unit,
+    onSetPartCut: (Int, Boolean) -> Unit,
+) {
+    val colors = CtkTheme.colors
+    if (block.runners.isEmpty()) {
+        Text(stringResource(R.string.gunpla_summary_empty_section), color = colors.mist)
+        return
+    }
+    block.runners.forEach { runner ->
+        Row(verticalAlignment = Alignment.Top) {
+            Checkbox(
+                checked = runner.allCut,
+                onCheckedChange = {
+                    onSetSectionRunnerCut(block.section.id, runner.runnerId, it)
+                },
+            )
+            Column {
+                Text(
+                    if (runner.plateCount <= 1) runner.code
+                    else stringResource(
+                        R.string.gunpla_runner_with_plates,
+                        runner.code,
+                        runner.plateCount,
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.ink,
+                )
+                if (runner.colors.isNotBlank()) {
+                    Text(runner.colors, style = CtkTypography.bodySmall, color = colors.mist)
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    runner.parts.forEach { part ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = part.isCut,
+                                onCheckedChange = { onSetPartCut(part.id, it) },
+                            )
+                            Text(
+                                stringResource(R.string.gunpla_summary_part_cut, part.partNumber),
+                                color = colors.ink,
+                                style = CtkTypography.bodySmall,
+                            )
                         }
                     }
                 }

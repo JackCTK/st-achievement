@@ -66,8 +66,10 @@
     <string name="ebooks_offline_only">Showing books saved on this device.</string>
     <string name="ebooks_saved_missing">The saved copy of this book is missing</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
     <string name="action_delete">Delete</string>
     <string name="action_add">Add</string>
+    <string name="action_view">View</string>
     <string name="action_save">Save</string>
     <string name="gunpla_title">Kits</string>
     <string name="gunpla_empty">No kits yet. Create one to track runners and cuts.</string>
@@ -85,8 +87,9 @@
     <string name="gunpla_tab_sections">Sections</string>
     <string name="gunpla_tab_summary">Summary</string>
     <string name="gunpla_runners_hint">Add each sprue with code, plates, colors, and piece count.</string>
-    <string name="gunpla_runners_empty">No runners yet. Add the first one below.</string>
+    <string name="gunpla_runners_empty">No runners yet. Tap Add runner.</string>
     <string name="gunpla_add_runner">Add runner</string>
+    <string name="gunpla_add_section">Add section</string>
     <string name="gunpla_runner_code">Runner code</string>
     <string name="gunpla_runner_colors">Colors</string>
     <string name="gunpla_plate_count">Plates of this code</string>
@@ -109,7 +112,7 @@
     <string name="gunpla_duplicate_section_body">Copy memberships from “%1$s”. Rename the new section (e.g. Left arm → Right arm).</string>
     <string name="gunpla_delete_section_header">Delete section?</string>
     <string name="gunpla_delete_section_body">Delete “%1$s”? Parts stay on runners, unlinked from this section.</string>
-    <string name="gunpla_summary_hint">Tick a runner, or tick each number when that piece is cut.</string>
+    <string name="gunpla_summary_hint">Open a section to tick a runner, or tick each number when that piece is cut.</string>
     <string name="gunpla_summary_part_cut">%1$s cut</string>
     <string name="gunpla_summary_empty_section">No parts linked to this section yet.</string>
     <string name="gunpla_section_head">Head</string>

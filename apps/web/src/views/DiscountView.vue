@@ -156,9 +156,9 @@ async function copySummary() {
 </script>
 
 <template>
-  <AppShell :nav="false" class="pb-16 text-[color:var(--color-paper-ink)]">
-    <div class="max-w-2xl">
+  <AppShell :nav="Boolean(getToken())">
     <PageHeader
+      class="w-full max-w-none"
       tone="light"
       :eyebrow="t('discount.eyebrow')"
       :title="t('discount.title')"
@@ -361,6 +361,5 @@ async function copySummary() {
       :label="copied ? t('discount.copied') : t('discount.copySummary')"
       @click="copySummary"
     />
-    </div>
   </AppShell>
 </template>
