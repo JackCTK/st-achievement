@@ -511,7 +511,10 @@ onMounted(async () => {
                 <template v-if="item.year"> · {{ item.year }}</template>
               </p>
             </div>
-            <ctk-badge :variant="item.isWatched ? 'accent' : 'muted'">
+            <ctk-badge
+              class="shrink-0 whitespace-nowrap"
+              :variant="item.isWatched ? 'accent' : 'muted'"
+            >
               {{ item.isWatched ? t("watchlist.watched") : t("watchlist.queue") }}
             </ctk-badge>
           </div>
