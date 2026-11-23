@@ -7,13 +7,6 @@ dist/
 !.gitkeep
 apps/api/data/
 
-# Android
-apps/android/.gradle/
-apps/android/**/build/
-apps/android/local.properties
-apps/android/.idea/
-apps/android/*.iml
-apps/android/captures/
 *.apk
 *.aab
 *.keystore

@@ -4,9 +4,8 @@ Monorepo สำหรับติดตาม Steam Achievement ส่วนต�
 
 - `apps/api` — Elysia + Bun + PostgreSQL + Drizzle
 - `apps/web` — Vue 3 + Vite + Tailwind
-- `apps/android` — Kotlin + Jetpack Compose (APK sideload)
+- Android client — separate repo: **[ctk-apps](https://github.com/chatethakhun/ctk-apps)** (Kotlin + Jetpack Compose)
 
-คู่มือ Android: **[apps/android/README.md](apps/android/README.md)**  
 Deploy web → Cloudflare Pages (GitHub Actions auto): **[apps/web/CLOUDFLARE_PAGES.md](apps/web/CLOUDFLARE_PAGES.md)**
 
 ## Prerequisites

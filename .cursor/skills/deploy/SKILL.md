@@ -2,17 +2,20 @@
 name: deploy
 description: >-
   Commit pending work, push the branch to origin, rebuild the API with docker
-  compose when apps/api changed, and when Android app changes are included also
-  bump versionName/versionCode in build.gradle.kts, then cut and push the next
-  android-vX.Y.Z release tag. When web changes are included, bump
+  compose when apps/api changed, and when web changes are included bump
   apps/web/src/version.ts (shown in Settings) and push the next web-vX.Y.Z tag.
   Use when the user says /deploy, deploy, "commit and push", or asks to
   ship/release current changes (Thai: ดีพลอย, อัปเดตขึ้นโปรด).
+  Android lives in https://github.com/chatethakhun/ctk-apps — deploy there.
 ---
 
 # Deploy
 
 Run end-to-end without asking for confirmation of each step.
+
+Android client: https://github.com/chatethakhun/ctk-apps (separate repo). If the
+user asks to deploy Android from this workspace, tell them to open/work in
+ctk-apps instead.
 
 ## 1. Inspect
 
@@ -22,11 +25,6 @@ In parallel:
 - `git diff` and `git diff --staged`
 - `git log -5 --oneline`
 - `git status -sb` (ahead/behind)
-
-Detect **Android changes** if any staged/unstaged/untracked path matches:
-
-- `apps/android/**`
-- `.github/workflows/android-release.yml`
 
 Detect **Web changes** if any staged/unstaged/untracked path matches:
 
@@ -43,9 +41,9 @@ Do not commit secrets (`.env`, credentials, keystores, `local.properties`).
 
 ## Version component
 
-When step 2 or 2b bumps a version, choose **major**, **minor**, or **patch** from that surface’s pending diff. Do not ask. If the user already named a version (`2.0.0`) or a component (“minor”), use that.
+When bumping web, choose **major**, **minor**, or **patch** from the pending diff. Do not ask. If the user already named a version (`2.0.0`) or a component (“minor”), use that.
 
-Read the latest matching tag (`android-v*` or `web-v*`). If none exist, the version stays **`1.0.0`**. That first tag is the baseline; do not bump it.
+Read the latest matching tag (`web-v*`). If none exist, the version stays **`1.0.0`**. That first tag is the baseline; do not bump it.
 
 Otherwise take `MAJOR.MINOR.PATCH` from the tag and apply exactly one step:
 
@@ -75,27 +73,9 @@ Use the highest component that fits. Major wins over minor, minor over patch.
 - Refactor or dependency bump that does not change behavior
 - Workflow, docs, or deploy-only edits
 
-Judge the web diff and the Android diff separately. In the report, name the component and the reason in one sentence.
+In the report, name the component and the reason in one sentence.
 
-## 2. Android version bump (conditional, before commit)
-
-**Only if this deploy included Android changes** (from step 1), bump the in-app version that Settings shows (`BuildConfig.VERSION_NAME` / `VERSION_CODE`) **before** committing:
-
-1. Read latest tag: `git tag -l "android-v*" --sort=-v:refname`
-2. Choose major, minor, or patch with **Version component** (`android-v1.0.8` + patch → `1.0.9`; no tag → `1.0.0`)
-3. Compute `versionCode = major*10000 + minor*100 + patch` (same formula as `.github/workflows/android-release.yml`)
-4. Update defaults in `apps/android/app/build.gradle.kts`:
-
-```kotlin
-versionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: <CODE>
-versionName = (findProperty("versionName") as String?) ?: "<X.Y.Z>"
-```
-
-Include that file in the upcoming commit so Settings shows the new version for local and tagged builds.
-
-If there were **no** Android path changes, skip this step.
-
-## 2b. Web version bump (conditional, before commit)
+## 2. Web version bump (conditional, before commit)
 
 **Only if this deploy included Web changes** (from step 1), bump the version Settings shows **before** committing:
 
@@ -115,7 +95,7 @@ If there were **no** Web path changes, skip this step.
 
 Follow the repo git commit protocol:
 
-1. Stage relevant files (exclude secrets and incidental lockfile noise). Include the bumped `build.gradle.kts` when step 2 ran, and `apps/web/src/version.ts` when step 2b ran.
+1. Stage relevant files (exclude secrets and incidental lockfile noise). Include `apps/web/src/version.ts` when step 2 ran.
 2. Draft a concise 1–2 sentence message from the diff (why > what).
 3. Commit with a PowerShell-safe message, e.g.:
 
@@ -128,7 +108,7 @@ Commit message here.
 
 If the working tree is already clean **and** step 2 did not change files, skip commit.
 
-If the tree was clean but step 2 or 2b bumped a version, commit that version bump alone.
+If the tree was clean but step 2 bumped a version, commit that version bump alone.
 
 ## 4. Push branch
 
@@ -156,29 +136,11 @@ If `bun` is unavailable locally, use the equivalent migrate command the repo alr
 
 If there were **no** API path changes, skip docker compose and say so briefly.
 
-## 6. Android release tag (conditional)
-
-**Only if this deploy included Android changes** (from step 1), also:
-
-1. Use the same `android-vX.Y.Z` computed in step 2
-2. Annotated tag on current `HEAD`:
-
-```powershell
-git tag -a "android-vX.Y.Z" -m "android-vX.Y.Z"
-git push origin "android-vX.Y.Z"
-```
-
-That triggers `.github/workflows/android-release.yml` (CI still passes `-PversionName` / `-PversionCode` from the tag).
-
-If there were **no** Android path changes, skip tagging and say so briefly.
-
-If the user said **deploy android** only, follow `.cursor/rules/android-deploy.mdc` for the commit, push, and tag sequence. Still choose the version with **Version component** in this skill.
-
-## 6b. Web release tag (conditional)
+## 6. Web release tag (conditional)
 
 **Only if this deploy included Web changes** (from step 1), also:
 
-1. Use the same `web-vX.Y.Z` computed in step 2b
+1. Use the same `web-vX.Y.Z` computed in step 2
 2. Annotated tag on current `HEAD`:
 
 ```powershell
@@ -199,7 +161,5 @@ Return briefly:
 - Commit hash / message (or “nothing to commit”)
 - Branch push result
 - Whether `docker compose up -d --build api` ran (and migrate, if applicable)
-- Whether `versionName` / `versionCode` were bumped in `build.gradle.kts` (new values, and whether that was major, minor, or patch, with the reason)
-- Whether an `android-v*` tag was created and pushed
 - Whether `webVersion` in `apps/web/src/version.ts` was bumped (new value, and whether that was major, minor, or patch, with the reason)
 - Whether a `web-v*` tag was created and pushed
