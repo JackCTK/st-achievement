@@ -38,6 +38,8 @@ export type AuthSession = {
   user: AuthUser;
 };
 
+export type GameStatus = "playing" | "on_hold" | "ended";
+
 export type TrackedGame = {
   id: number;
   userId: number;
@@ -49,6 +51,7 @@ export type TrackedGame = {
   achievementsUnlocked: number;
   achievementsTotal: number;
   completionPercent: string | number;
+  status: GameStatus;
   syncedAt: string | null;
   createdAt: string;
 };
@@ -449,6 +452,11 @@ export const api = {
   removeGame: (appId: number) =>
     request<void>(`/games/${appId}`, { method: "DELETE" }),
   getGame: (appId: number) => request<{ game: TrackedGame }>(`/games/${appId}`),
+  updateGameStatus: (appId: number, status: GameStatus) =>
+    request<{ game: TrackedGame }>(`/games/${appId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
   getAchievements: (appId: number, filters: AchievementFilters = {}) => {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);

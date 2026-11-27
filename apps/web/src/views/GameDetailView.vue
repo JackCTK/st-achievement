@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import type { TrackedGame } from "../api/client";
+import type { GameStatus, TrackedGame } from "../api/client";
 import { getToken } from "../auth/token";
 import { AppShell, Breadcrumb, EmptyState } from "../design-system";
 import { useAuth } from "../composables/useAuth";
@@ -42,6 +42,27 @@ const statusOptions = computed(() => [
   { label: t("gameDetail.filterUnlocked"), value: "unlocked" as const },
   { label: t("gameDetail.filterLocked"), value: "locked" as const },
 ]);
+
+const gameStatusOptions = computed(() => [
+  { label: t("games.statusPlaying"), value: "playing" as const },
+  { label: t("games.statusOnHold"), value: "on_hold" as const },
+  { label: t("games.statusEnded"), value: "ended" as const },
+]);
+
+const statusSaving = ref(false);
+
+async function onStatusChange(value: GameStatus) {
+  if (!game.value || value === game.value.status || statusSaving.value) return;
+  statusSaving.value = true;
+  error.value = null;
+  try {
+    await gamesStore.updateGameStatus(appId.value, value);
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : t("gameDetail.loadFailed");
+  } finally {
+    statusSaving.value = false;
+  }
+}
 
 const loading = ref(true);
 const syncing = ref(false);
@@ -205,6 +226,17 @@ onMounted(async () => {
           </p>
         </div>
         <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Select
+            inputId="game-status"
+            :modelValue="game.status"
+            :options="gameStatusOptions"
+            optionLabel="label"
+            optionValue="value"
+            :disabled="statusSaving"
+            class="min-w-0 sm:w-44"
+            :aria-label="t('games.statusLabel')"
+            @update:modelValue="onStatusChange"
+          />
           <Button
             type="button"
             class="w-full sm:w-auto"

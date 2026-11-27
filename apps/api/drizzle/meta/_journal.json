@@ -190,6 +190,13 @@
       "when": 1795400000000,
       "tag": "0026_drop_gunpla_section_plates_selected",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795500000000,
+      "tag": "0027_tracked_game_status",
+      "breakpoints": true
     }
   ]
 }

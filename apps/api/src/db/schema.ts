@@ -60,6 +60,8 @@ export const trackedGames = pgTable(
       .notNull()
       .default("0"),
     syncedAt: timestamp("synced_at", { withTimezone: true }),
+    /** Play status chosen by the user: "playing" | "on_hold" | "ended". */
+    status: varchar("status", { length: 16 }).notNull().default("playing"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

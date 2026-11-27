@@ -3,7 +3,13 @@ import { computed, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { api, ApiError, type OwnedGameSearchResult, type TrackedGame } from "../api/client";
+import {
+  api,
+  ApiError,
+  type GameStatus,
+  type OwnedGameSearchResult,
+  type TrackedGame,
+} from "../api/client";
 import { getToken } from "../auth/token";
 import { useAuth } from "../composables/useAuth";
 import { useGamesStore } from "../stores/games";
@@ -74,8 +80,18 @@ const sortDirOptions = computed(() => [
   { label: t("games.sortDesc"), value: "desc" as const },
 ]);
 
+const statusFilter = ref<GameStatus>("playing");
+const statusTabOptions = computed(() => {
+  const count = (status: GameStatus) => games.value.filter((g) => g.status === status).length;
+  return [
+    { label: t("games.statusTab", { label: t("games.statusPlaying"), count: count("playing") }), value: "playing" as const },
+    { label: t("games.statusTab", { label: t("games.statusOnHold"), count: count("on_hold") }), value: "on_hold" as const },
+    { label: t("games.statusTab", { label: t("games.statusEnded"), count: count("ended") }), value: "ended" as const },
+  ];
+});
+
 const sortedGames = computed(() => {
-  const list = games.value.slice();
+  const list = games.value.filter((g) => g.status === statusFilter.value);
   const dir = sortDir.value === "asc" ? 1 : -1;
 
   list.sort((a, b) => {
@@ -386,7 +402,23 @@ onMounted(async () => {
         </div>
       </div>
 
-      <ul class="mt-5 space-y-4 sm:mt-6">
+      <SelectButton
+        v-model="statusFilter"
+        class="mt-5 sm:mt-6"
+        :options="statusTabOptions"
+        optionLabel="label"
+        optionValue="value"
+        :allowEmpty="false"
+      />
+
+      <p
+        v-if="!sortedGames.length"
+        class="mt-5 text-sm text-[color:var(--color-mist)]"
+      >
+        {{ t("games.statusEmpty") }}
+      </p>
+
+      <ul v-else class="mt-5 space-y-4 sm:mt-6">
         <li
           v-for="game in sortedGames"
           :key="game.appId"

@@ -4,6 +4,7 @@ import {
   api,
   type AchievementItem,
   type AchievementPatch,
+  type GameStatus,
   type TrackedGame,
 } from "../api/client";
 import { filterAchievements } from "../lib/achievements";
@@ -150,6 +151,12 @@ export const useGamesStore = defineStore("games", () => {
     return game;
   }
 
+  async function updateGameStatus(appId: number, status: GameStatus) {
+    const { game } = await api.updateGameStatus(appId, status);
+    upsertGame(game);
+    return game;
+  }
+
   async function applyAchievement(appId: number, achievement: AchievementItem) {
     const list = achievementsByAppId.value[appId];
     if (!list) return;
@@ -226,6 +233,7 @@ export const useGamesStore = defineStore("games", () => {
     ensureAchievements,
     getFilteredAchievements,
     syncGame,
+    updateGameStatus,
     patchAchievement,
     uploadAchievementIcon,
     addGame,

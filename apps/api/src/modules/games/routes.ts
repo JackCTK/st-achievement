@@ -299,6 +299,36 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
       params: t.Object({ appId: t.String() }),
     },
   )
+  .patch(
+    "/:appId/status",
+    async ({ user, params, body, set }) => {
+      const current = requireUser(user);
+      const appId = Number(params.appId);
+      const [game] = await db
+        .update(trackedGames)
+        .set({ status: body.status })
+        .where(and(eq(trackedGames.userId, current.id), eq(trackedGames.appId, appId)))
+        .returning();
+
+      if (!game) {
+        set.status = 404;
+        return { error: "Game not found" };
+      }
+
+      return { game };
+    },
+    {
+      detail: {
+        tags: ["Games"],
+        summary: "Change play status of a tracked game",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ appId: t.String() }),
+      body: t.Object({
+        status: t.Union([t.Literal("playing"), t.Literal("on_hold"), t.Literal("ended")]),
+      }),
+    },
+  )
   .get(
     "/:appId/achievements",
     async ({ user, params, query, set }) => {
