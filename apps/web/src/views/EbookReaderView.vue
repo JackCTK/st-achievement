@@ -831,7 +831,7 @@ onUnmounted(() => {
               }}
             </span>
             <span v-else>{{ t("ebookReader.loadingPages") }}</span>
-            <span>{{ t("ebookReader.turnHint") }}</span>
+            <span class="ml-2">{{ t("ebookReader.turnHint") }}</span>
           </p>
         </div>
 
@@ -882,7 +882,7 @@ onUnmounted(() => {
         <p class="truncate text-sm font-semibold text-[color:var(--color-ink)]">{{ ebook?.title || t("ebookReader.reading") }}</p>
         <p class="text-xs text-[color:var(--color-mist)]">
           <span v-if="pageCount">{{ currentPage }} / {{ pageCount }}</span>
-          {{ t("ebookReader.turnHint") }}
+          <span class="ml-2">{{ t("ebookReader.turnHint") }}</span>
         </p>
       </div>
       <ctk-pagination
