@@ -807,7 +807,6 @@ onUnmounted(() => {
               :label="formatCompletion(ebook.percentComplete)"
             />
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-[color:var(--color-paper-subtle)]">{{ formatCompletion(ebook.percentComplete) }}</p>
               <div class="flex flex-wrap items-center gap-2">
                 <Select
                   :modelValue="ebook.folderId"
