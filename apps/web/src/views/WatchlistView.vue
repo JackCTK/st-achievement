@@ -104,6 +104,10 @@ function mediaFilterLabel(opt: { label: string; value: MediaFilter }): string {
   return `${opt.label} (${tvCount.value})`;
 }
 
+const mediaTabOptions = computed(() =>
+  mediaOptions.value.map((opt) => ({ label: mediaFilterLabel(opt), value: opt.value })),
+);
+
 function formatRating(rating: number | null | undefined): string | null {
   if (rating === null || rating === undefined || !Number.isFinite(rating)) return null;
   return rating.toFixed(1);
@@ -433,30 +437,21 @@ onMounted(async () => {
     </PageHeader>
 
     <div class="mt-6 flex flex-col gap-3 sm:mt-8">
-      <div class="flex flex-wrap gap-2">
-        <Button
-          v-for="opt in mediaOptions"
-          :key="opt.value"
-          type="button"
-          size="small"
-          :severity="mediaFilter !== opt.value ? 'outlined' : undefined"
-          :label="mediaFilterLabel(opt)"
-          @click="mediaFilter = opt.value"
-        />
-      </div>
+      <SelectButton
+        v-model="mediaFilter"
+        :options="mediaTabOptions"
+        optionLabel="label"
+        optionValue="value"
+        :allowEmpty="false"
+      />
       <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div class="flex flex-wrap gap-2">
-          <Button
-            v-for="opt in watchedOptions"
-            :key="opt.value"
-            type="button"
-            size="small"
-            severity="secondary"
-            :outlined="watchedFilter !== opt.value"
-            :label="opt.label"
-            @click="watchedFilter = opt.value"
-          />
-        </div>
+        <SelectButton
+          v-model="watchedFilter"
+          :options="watchedOptions"
+          optionLabel="label"
+          optionValue="value"
+          :allowEmpty="false"
+        />
         <Select
           v-model="sort"
           :options="sortOptions"

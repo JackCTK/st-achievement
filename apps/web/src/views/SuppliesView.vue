@@ -87,6 +87,10 @@ function statusLabel(opt: { label: string; value: StatusFilter }): string {
   return `${opt.label} (${totalCount.value})`;
 }
 
+const statusTabOptions = computed(() =>
+  statusOptions.value.map((opt) => ({ label: statusLabel(opt), value: opt.value })),
+);
+
 function openCreate() {
   editorMode.value = "create";
   editorTarget.value = null;
@@ -313,17 +317,13 @@ onMounted(async () => {
     </PageHeader>
 
     <div class="mt-6 flex flex-col gap-3 sm:mt-8">
-      <div class="flex flex-wrap gap-2">
-        <Button
-          v-for="opt in statusOptions"
-          :key="opt.value"
-          type="button"
-          size="small"
-          :severity="statusFilter !== opt.value ? 'outlined' : undefined"
-          :label="statusLabel(opt)"
-          @click="statusFilter = opt.value"
-        />
-      </div>
+      <SelectButton
+        v-model="statusFilter"
+        :options="statusTabOptions"
+        optionLabel="label"
+        optionValue="value"
+        :allowEmpty="false"
+      />
       <Select
         v-model="sort"
         class="w-full sm:max-w-xs"
