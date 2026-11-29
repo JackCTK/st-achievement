@@ -120,21 +120,17 @@ No force-push. No `--no-verify`. No amend unless normal amend rules apply.
 
 ## 5. API docker compose (conditional)
 
-**Only if this deploy included API changes** (from step 1), also rebuild and restart the API container from the repo root:
+**Only if this deploy included API changes** (from step 1: `apps/api/**` or `docker-compose*.yml`), rebuild and restart the API container by running the repo script from the repo root:
 
 ```powershell
-docker compose up -d --build api
+.\deploy-api.ps1
 ```
 
-If the diff also includes new or changed files under `apps/api/drizzle/**`, run migrations after the container is up (prefer the repo script when available):
+The script runs `docker compose up -d --build api`, then shows the container status and recent logs. The API container runs `apps/api/src/db/migrate.ts` on every start, so new `apps/api/drizzle/**` migrations apply automatically. Do not run `bun run db:migrate` separately.
 
-```powershell
-bun run db:migrate
-```
+Check the logs for `Migrations complete` and `API listening`. If the script fails (for example Docker Desktop is not running), stop, report the error, and do not tag web as if the API were live. Web and API are separate deploys, so say which one failed.
 
-If `bun` is unavailable locally, use the equivalent migrate command the repo already documents for Docker/API, or report that migrate still needs to be run.
-
-If there were **no** API path changes, skip docker compose and say so briefly.
+If there were **no** API path changes, do not run the script. Say so briefly.
 
 ## 6. Web release tag (conditional)
 
@@ -160,6 +156,6 @@ Return briefly:
 
 - Commit hash / message (or “nothing to commit”)
 - Branch push result
-- Whether `docker compose up -d --build api` ran (and migrate, if applicable)
+- Whether `deploy-api.ps1` ran (API rebuilt and restarted, migrations complete), or was skipped because the API was not changed
 - Whether `webVersion` in `apps/web/src/version.ts` was bumped (new value, and whether that was major, minor, or patch, with the reason)
 - Whether a `web-v*` tag was created and pushed

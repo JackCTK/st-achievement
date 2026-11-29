@@ -116,7 +116,7 @@ onMounted(load);
         {{ t("savedColors.name") }}
         <InputText v-model="newName" class="mt-1 w-full" :placeholder="t('gunpla.runnerColorsCustomPlaceholder')" />
       </label>
-      <label class="flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+      <label class="m-auto flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
         {{ t("savedColors.hex") }}
         <input
           v-model="newHex"
@@ -139,7 +139,7 @@ onMounted(load);
         class="flex flex-wrap items-end gap-3 rounded-xl border border-[color:var(--color-line)] p-4"
       >
         <span
-          class="inline-block h-8 w-8 shrink-0 rounded-full border border-[color:var(--color-panel-ink)]"
+          class="m-auto inline-block h-8 w-8 shrink-0 rounded-full border border-[color:var(--color-panel-ink)]"
           :style="{ background: drafts[color.id]?.hex ?? color.hex }"
           aria-hidden="true"
         />
@@ -147,7 +147,7 @@ onMounted(load);
           {{ t("savedColors.name") }}
           <InputText v-if="drafts[color.id]" v-model="drafts[color.id]!.name" class="mt-1 w-full" />
         </label>
-        <label class="flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+        <label class="m-auto flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
           {{ t("savedColors.hex") }}
           <input
             v-if="drafts[color.id]"
