@@ -44,6 +44,32 @@ function normalizeToken(raw: string): string {
   return raw.trim().replace(/\s+/g, " ");
 }
 
+const CUSTOM_WITH_HEX = /^(.*?)\s*#([0-9a-fA-F]{6})$/;
+
+export type CustomColor = {
+  /** Display name; falls back to the hex when left empty */
+  name: string;
+  /** "#RRGGBB" uppercase, or null for legacy free text without a color */
+  hex: string | null;
+};
+
+/** Reads a custom token such as "pearl #E8E0D0" (or a legacy plain "pearl"). */
+export function splitCustomColor(token: string): CustomColor {
+  const trimmed = normalizeToken(token);
+  const match = CUSTOM_WITH_HEX.exec(trimmed);
+  if (!match) return { name: trimmed, hex: null };
+  const hex = `#${match[2]!.toUpperCase()}`;
+  return { name: (match[1] ?? "").trim() || hex, hex };
+}
+
+/** Builds the stored token for a custom color: "name #RRGGBB" or just the name. */
+export function formatCustomColor(name: string, hex: string | null): string {
+  const cleanName = normalizeToken(name);
+  if (!hex) return cleanName;
+  const cleanHex = hex.toUpperCase();
+  return cleanName ? `${cleanName} ${cleanHex}` : cleanHex;
+}
+
 export function parseRunnerColors(value: string | null | undefined): ParsedRunnerColors {
   const tokens = (value ?? "")
     .split(/[/|,]+/)
@@ -127,11 +153,12 @@ export function runnerColorSwatches(value: string | null | undefined): {
     });
   }
   for (const custom of parsed.custom) {
+    const { name, hex } = splitCustomColor(custom);
     out.push({
       key: `custom:${custom}`,
-      hex: "#A8A29E",
+      hex: hex ?? "#A8A29E",
       bordered: true,
-      label: custom,
+      label: name,
     });
   }
   return out;
