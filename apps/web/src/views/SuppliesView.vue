@@ -287,6 +287,7 @@ onMounted(async () => {
 <template>
   <AppShell>
     <PageHeader
+      full-width
       class="w-full max-w-none sm:flex sm:items-end sm:justify-between"
       :eyebrow="t('supplies.eyebrow')"
       :title="t('supplies.title')"

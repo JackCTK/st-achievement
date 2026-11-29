@@ -9,10 +9,12 @@ withDefaults(
     tone?: "dark" | "light";
     size?: "md" | "lg" | "hero";
     class?: string;
+    fullWidth?: boolean;
   }>(),
   {
     tone: "dark",
     size: "lg",
+    fullWidth: false,
   },
 );
 
@@ -24,7 +26,7 @@ const titleSizeClass: Record<string, string> = {
 </script>
 
 <template>
-  <header :class="['max-w-2xl', $props.class]">
+  <header :class="[$props.fullWidth ? 'w-full' : 'max-w-2xl', $props.class]">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
       <div class="min-w-0 flex-1">
         <TextEyebrow
