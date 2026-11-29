@@ -9,6 +9,8 @@
     "add": "Save color",
     "save": "Save",
     "delete": "Delete",
+    "deleteTitle": "Delete color?",
+    "cancel": "Cancel",
     "deleteConfirm": "Delete this saved color? Runners that already use it keep their text.",
     "saved": "Color saved.",
     "updated": "Color updated.",

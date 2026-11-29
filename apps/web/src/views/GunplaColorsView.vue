@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ApiError } from "../api/client";
+import { ApiError, type GunplaSavedColor } from "../api/client";
 import { AppShell, EmptyState, LoadingBlock, PageHeader } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useSavedColors } from "../lib/gunpla-saved-colors";
@@ -84,11 +84,20 @@ async function saveRow(id: number) {
   }
 }
 
-async function removeColor(id: number) {
-  if (!window.confirm(t("savedColors.deleteConfirm"))) return;
+/** Color waiting for the delete confirmation dialog. */
+const pendingDelete = ref<GunplaSavedColor | null>(null);
+
+function requestDelete(color: GunplaSavedColor) {
+  pendingDelete.value = color;
+}
+
+async function confirmDelete() {
+  const target = pendingDelete.value;
+  if (!target) return;
   saving.value = true;
   try {
-    await store.remove(id);
+    await store.remove(target.id);
+    pendingDelete.value = null;
     showSuccess(t("savedColors.deleted"));
   } catch (e) {
     showError(messageFor(e, t("savedColors.saveFailed")));
@@ -171,10 +180,51 @@ onMounted(load);
             size="small"
             outlined
             :disabled="saving"
-            @click="removeColor(color.id)"
+            @click="requestDelete(color)"
           />
         </div>
       </li>
     </ul>
+
+    <Dialog
+      :visible="pendingDelete !== null"
+      modal
+      :closable="!saving"
+      :dismissableMask="!saving"
+      :closeOnEscape="!saving"
+      :header="t('savedColors.deleteTitle')"
+      @update:visible="(value: boolean) => { if (!value) pendingDelete = null; }"
+    >
+      <div v-if="pendingDelete" class="flex items-center gap-3">
+        <span
+          class="inline-block h-8 w-8 shrink-0 rounded-full border border-[color:var(--color-panel-ink)]"
+          :style="{ background: pendingDelete.hex }"
+          aria-hidden="true"
+        />
+        <span class="font-[family-name:var(--font-display)] text-xl font-black text-[color:var(--color-foam)]">
+          {{ pendingDelete.name }}
+        </span>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-[color:var(--color-mist)]">
+        {{ t("savedColors.deleteConfirm") }}
+      </p>
+
+      <template #footer>
+        <Button
+          :label="t('savedColors.cancel')"
+          severity="secondary"
+          outlined
+          :disabled="saving"
+          @click="pendingDelete = null"
+        />
+        <Button
+          :label="t('savedColors.delete')"
+          severity="danger"
+          :loading="saving"
+          :disabled="saving"
+          @click="confirmDelete"
+        />
+      </template>
+    </Dialog>
   </AppShell>
 </template>
