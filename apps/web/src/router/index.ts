@@ -72,6 +72,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/gunpla/colors",
+      name: "gunpla-colors",
+      component: () => import("../views/GunplaColorsView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/gunpla/:id",
       name: "gunpla-detail",
       component: () => import("../views/GunplaKitView.vue"),

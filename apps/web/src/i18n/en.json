@@ -1,4 +1,23 @@
 {
+  "savedColors": {
+    "eyebrow": "Gunpla",
+    "title": "Color list",
+    "subtitle": "Colors you saved for runners. Used in the Add runner color picker.",
+    "empty": "No saved colors yet. Add one from the Add runner screen or below.",
+    "name": "Name",
+    "hex": "Color",
+    "add": "Save color",
+    "save": "Save",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this saved color? Runners that already use it keep their text.",
+    "saved": "Color saved.",
+    "updated": "Color updated.",
+    "deleted": "Color deleted.",
+    "loadFailed": "Could not load your colors.",
+    "saveFailed": "Could not save this color.",
+    "duplicate": "A saved color with this name already exists.",
+    "invalid": "Names cannot contain / | , or #."
+  },
   "nav": {
     "home": "Home",
     "games": "Games",
@@ -6,6 +25,7 @@
     "watchlist": "Watchlist",
     "supplies": "Supplies",
     "gunpla": "Gunpla",
+    "gunplaColors": "Color list",
     "pdfSplit": "Split PDF",
     "billSplit": "Bill split",
     "settings": "Settings",

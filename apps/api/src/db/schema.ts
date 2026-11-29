@@ -377,6 +377,25 @@ export const gunplaRunners = pgTable(
   ],
 );
 
+/** Colors each account saved from the Add runner picker, reusable across kits. */
+export const gunplaSavedColors = pgTable(
+  "gunpla_saved_colors",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 64 }).notNull(),
+    /** "#RRGGBB" uppercase */
+    hex: varchar("hex", { length: 7 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("gunpla_saved_colors_user_name_unique").on(table.userId, table.name),
+  ],
+);
+
 export const gunplaSections = pgTable(
   "gunpla_sections",
   {

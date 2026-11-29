@@ -212,6 +212,13 @@ onUnmounted(() => {
             >
               {{ tab.label }}
             </RouterLink>
+            <RouterLink
+              :to="{ name: 'gunpla-colors' }"
+              class="app-nav-drawer__link"
+              :class="{ 'is-active': route.name === 'gunpla-colors' }"
+            >
+              {{ t("nav.gunplaColors") }}
+            </RouterLink>
             <div class="app-nav-drawer__sep" role="separator" />
             <button type="button" class="app-nav-drawer__link is-danger" @click="onLogout">
               {{ t("nav.logout") }}

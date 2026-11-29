@@ -11,6 +11,7 @@ import { pdfSplitRoutes } from "./modules/ebooks/pdf-split-routes";
 import { cacheControlPlugin } from "./platform/http/cache-control";
 import { pushRoutes } from "./platform/push/routes";
 import { gunplaRoutes } from "./modules/gunpla/routes";
+import { savedColorRoutes } from "./modules/gunpla/saved-colors-routes";
 import { suppliesRoutes } from "./modules/supplies/routes";
 import { watchlistRoutes } from "./modules/watchlist/routes";
 
@@ -36,6 +37,7 @@ function apiRoutes() {
     .use(watchlistRoutes)
     .use(suppliesRoutes)
     .use(gunplaRoutes)
+    .use(savedColorRoutes)
     .use(pdfSplitRoutes)
     .use(pushRoutes);
 }

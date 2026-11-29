@@ -280,6 +280,16 @@ export type SuppliesListResponse = {
   okCount: number;
 };
 
+/** A color the account saved for reuse on runners. */
+export type GunplaSavedColor = {
+  id: number;
+  name: string;
+  /** "#RRGGBB" uppercase */
+  hex: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type GunplaRunner = {
   id: number;
   kitId: number;
@@ -852,6 +862,20 @@ export const api = {
     }),
   deleteGunplaKit: (id: number) =>
     request<void>(`/gunpla/kits/${id}`, { method: "DELETE" }),
+  listGunplaSavedColors: () =>
+    request<{ colors: GunplaSavedColor[] }>("/gunpla/colors"),
+  createGunplaSavedColor: (body: { name: string; hex: string }) =>
+    request<{ color: GunplaSavedColor }>("/gunpla/colors", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateGunplaSavedColor: (id: number, patch: { name?: string; hex?: string }) =>
+    request<{ color: GunplaSavedColor }>(`/gunpla/colors/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteGunplaSavedColor: (id: number) =>
+    request<{ ok: boolean }>(`/gunpla/colors/${id}`, { method: "DELETE" }),
   addGunplaRunner: (
     kitId: number,
     body: {
