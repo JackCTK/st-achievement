@@ -3,12 +3,10 @@ import { removeCachedPdf } from "../lib/pdf-cache";
 import { discardLiveIfEbook } from "../lib/pdf-session";
 import { apiUrl } from "./base";
 import {
-  decodeWatchlistDetail,
-  decodeWatchlistList,
-  decodeWatchlistPlatforms,
-  decodeWatchlistSearch,
+  decodeProtobufResponse,
+  isProtobufContentType,
   PROTOBUF_CONTENT_TYPE,
-} from "./watchlist-protobuf";
+} from "./protobuf";
 
 export { apiUrl, resolveApiAssetUrl } from "./base";
 
@@ -370,6 +368,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !isFormData && !isBlob && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  // Prefer protobuf; the API answers in JSON for routes that have no message.
+  if (!headers.has("Accept")) {
+    headers.set("Accept", `${PROTOBUF_CONTENT_TYPE}, application/json;q=0.5`);
+  }
 
   const res = await fetch(apiUrl(path), { ...init, headers });
   if (res.status === 401) {
@@ -380,6 +382,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (res.status === 204) {
     return undefined as T;
+  }
+  const contentType = res.headers.get("content-type");
+  if (isProtobufContentType(contentType)) {
+    return decodeProtobufResponse<T>(contentType!, new Uint8Array(await res.arrayBuffer()));
   }
   return (await res.json()) as T;
 }
@@ -395,33 +401,6 @@ async function toApiError(res: Response): Promise<ApiError> {
     // ignore
   }
   return new ApiError(res.status, message, code);
-}
-
-/**
- * GET that asks for protobuf and falls back to JSON when the server answers in JSON
- * (older API builds, or errors that never reach the protobuf encoder).
- */
-async function requestNegotiated<T>(
-  path: string,
-  decodeProtobuf: (bytes: Uint8Array) => T,
-): Promise<T> {
-  const headers = new Headers({ Accept: `${PROTOBUF_CONTENT_TYPE}, application/json;q=0.5` });
-  const token = getToken();
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  const res = await fetch(apiUrl(path), { headers });
-  if (res.status === 401) {
-    clearToken();
-  }
-  if (!res.ok) {
-    throw await toApiError(res);
-  }
-  const contentType = res.headers.get("content-type") ?? "";
-  if (contentType.startsWith(PROTOBUF_CONTENT_TYPE)) {
-    return decodeProtobuf(new Uint8Array(await res.arrayBuffer()));
-  }
-  return (await res.json()) as T;
 }
 
 export const MAX_EBOOK_BYTES = 300 * 1024 * 1024;
@@ -764,24 +743,17 @@ export const api = {
     if (filters.page) params.set("page", String(filters.page));
     if (filters.pageSize) params.set("pageSize", String(filters.pageSize));
     const qs = params.toString();
-    return requestNegotiated<WatchlistListResponse>(
-      `/watchlist${qs ? `?${qs}` : ""}`,
-      decodeWatchlistList,
-    );
+    return request<WatchlistListResponse>(`/watchlist${qs ? `?${qs}` : ""}`);
   },
   getWatchlistItem: (id: number) =>
-    requestNegotiated<{ item: WatchlistItem }>(`/watchlist/${id}`, decodeWatchlistDetail),
+    request<{ item: WatchlistItem }>(`/watchlist/${id}`),
   listWatchlistPlatforms: () =>
-    requestNegotiated<{ platforms: WatchlistPlatformOption[] }>(
-      "/watchlist/platforms",
-      decodeWatchlistPlatforms,
-    ),
+    request<{ platforms: WatchlistPlatformOption[] }>("/watchlist/platforms"),
   searchWatchlist: (q: string, type?: WatchlistMediaType | "all") => {
     const params = new URLSearchParams({ q });
     if (type && type !== "all") params.set("type", type);
-    return requestNegotiated<{ results: WatchlistSearchResult[] }>(
+    return request<{ results: WatchlistSearchResult[] }>(
       `/watchlist/search?${params.toString()}`,
-      decodeWatchlistSearch,
     );
   },
   addWatchlistFromMeta: (input: {
