@@ -34,7 +34,11 @@ export function getMessageType(fullName: string): protobuf.Type {
 
 export function encodeMessage(fullName: string, dto: object): Uint8Array {
   const type = getMessageType(fullName);
-  return type.encode(type.fromObject(dto)).finish();
+  // Some handlers return raw rows with Date values. JSON turns those into ISO
+  // strings; do the same here so both representations carry identical values
+  // (fromObject would otherwise use String(date)). Also drops `undefined`.
+  const payload = JSON.parse(JSON.stringify(dto)) as object;
+  return type.encode(type.fromObject(payload)).finish();
 }
 
 /** `application/x-protobuf; proto=<package.Message>` so clients know what to decode. */

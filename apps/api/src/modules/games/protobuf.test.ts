@@ -102,6 +102,14 @@ describe("games protobuf messages", () => {
 });
 
 // GET /games, /dashboard, ... return raw drizzle rows whose timestamps are Date objects.
-// protobufjs fromObject turns a Date into String(date) ("Sun Mar 01 2026 ..."), not ISO.
-// Fix belongs in platform/protobuf/codec.ts (normalize the payload with JSON first).
-test.todo("encodeMessage converts Date values to ISO strings like the JSON response");
+// The codec normalizes through JSON so they arrive as ISO strings, like the JSON response.
+test("encodeMessage converts Date values to ISO strings like the JSON response", () => {
+  const when = new Date("2026-03-01T10:20:30.000Z");
+  const out = decode(
+    "games.GameResponse",
+    encodeMessage("games.GameResponse", { game: { ...row, lastPlayedAt: when, syncedAt: when, createdAt: when } }),
+  );
+  expect(out.game.lastPlayedAt).toBe("2026-03-01T10:20:30.000Z");
+  expect(out.game.syncedAt).toBe("2026-03-01T10:20:30.000Z");
+  expect(out.game.createdAt).toBe("2026-03-01T10:20:30.000Z");
+});
