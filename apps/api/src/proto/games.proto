@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package games;
+
+// Binary mirror of the games and dashboard JSON responses. Served only when the
+// client sends `Accept: application/x-protobuf`. Message names match the Kotlin
+// classes in the Android app's data/Models.kt.
+
+message TrackedGame {
+  int32 id = 1;
+  int32 user_id = 2;
+  int32 app_id = 3;
+  string name = 4;
+  string header_image = 5;
+  int32 playtime_minutes = 6;
+  optional string last_played_at = 7;
+  int32 achievements_unlocked = 8;
+  int32 achievements_total = 9;
+  // numeric(5,2) column; JSON carries it as a string such as "42.50".
+  double completion_percent = 10;
+  optional string synced_at = 11;
+  // "playing" | "on_hold" | "ended"
+  string status = 12;
+  string created_at = 13;
+}
+
+message GamesResponse {
+  repeated TrackedGame games = 1;
+}
+
+message GameResponse {
+  TrackedGame game = 1;
+}
+
+message SyncJob {
+  // "idle" | "running" | "ready" | "failed"
+  string status = 1;
+  string error = 2;
+  int32 done = 3;
+  int32 total = 4;
+  // JSON null (no result yet) and an empty list both decode as an empty list.
+  repeated TrackedGame games = 5;
+}
+
+message SyncJobResponse {
+  SyncJob job = 1;
+}
+
+message OwnedGameSearchResult {
+  int32 app_id = 1;
+  string name = 2;
+  int32 playtime_minutes = 3;
+  optional string last_played_at = 4;
+  string img_icon_url = 5;
+}
+
+message SearchGamesResponse {
+  repeated OwnedGameSearchResult results = 1;
+}
+
+message DashboardSummary {
+  int32 tracked_count = 1;
+  int32 achievements_unlocked = 2;
+  int32 achievements_total = 3;
+  double completion_percent = 4;
+  repeated TrackedGame recently_played = 5;
+  repeated TrackedGame near_complete = 6;
+  repeated TrackedGame games = 7;
+}
+
+message AchievementItem {
+  string api_name = 1;
+  string display_name = 2;
+  string description = 3;
+  string icon_url = 4;
+  string icon_gray_url = 5;
+  bool hidden = 6;
+  optional double global_percent = 7;
+  bool unlocked = 8;
+  optional string unlock_time = 9;
+  bool manual_override = 10;
+  string icon = 11;
+}
+
+message AchievementsResponse {
+  int32 app_id = 1;
+  double rare_threshold = 2;
+  repeated AchievementItem achievements = 3;
+}
+
+message AchievementResponse {
+  AchievementItem achievement = 1;
+}
