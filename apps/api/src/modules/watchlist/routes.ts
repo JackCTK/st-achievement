@@ -30,6 +30,8 @@ import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import {
   encodeDetailResponse,
   encodeListResponse,
+  encodePlatformsResponse,
+  encodeSearchResponse,
   protobufResponse,
   wantsProtobuf,
 } from "./protobuf";
@@ -205,19 +207,25 @@ async function resolveProviders(input: {
 
 export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
   .use(authPlugin)
-  // Content negotiation: JSON by default, protobuf for list + detail when the
-  // client sends `Accept: application/x-protobuf`. Other routes are untouched.
+  // Content negotiation: JSON by default; protobuf for every watchlist payload
+  // when the client sends `Accept: application/x-protobuf`. Error responses and
+  // routes without a payload (e.g. DELETE) keep their normal behavior.
   .onAfterHandle(({ request, response }) => {
-    if (request.method !== "GET" || !wantsProtobuf(request.headers.get("accept"))) {
-      return;
+    if (!wantsProtobuf(request.headers.get("accept"))) return;
+    if (!response || typeof response !== "object") return;
+    if ("pageCount" in response && "items" in response) {
+      return protobufResponse(encodeListResponse(response as never));
     }
-    if (response && typeof response === "object") {
-      if ("pageCount" in response && "items" in response) {
-        return protobufResponse(encodeListResponse(response as never));
-      }
-      if ("item" in response && "seasons" in (response as { item: object }).item) {
-        return protobufResponse(encodeDetailResponse((response as { item: never }).item));
-      }
+    if ("platforms" in response) {
+      return protobufResponse(
+        encodePlatformsResponse((response as { platforms: never }).platforms),
+      );
+    }
+    if ("results" in response) {
+      return protobufResponse(encodeSearchResponse((response as { results: never }).results));
+    }
+    if ("item" in response && "seasons" in (response as { item: object }).item) {
+      return protobufResponse(encodeDetailResponse((response as { item: never }).item));
     }
   })
   .onError(({ error, set }) => {

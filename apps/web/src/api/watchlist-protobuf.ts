@@ -5,6 +5,8 @@ import type {
   WatchlistItem,
   WatchlistListItem,
   WatchlistListResponse,
+  WatchlistPlatformOption,
+  WatchlistSearchResult,
   WatchlistProvider,
   WatchlistSeason,
 } from "./client";
@@ -14,6 +16,8 @@ export const PROTOBUF_CONTENT_TYPE = "application/x-protobuf";
 const root = protobuf.parse(watchlistSchema).root;
 const ListResponseType = root.lookupType("watchlist.ListResponse");
 const DetailResponseType = root.lookupType("watchlist.DetailResponse");
+const PlatformsResponseType = root.lookupType("watchlist.PlatformsResponse");
+const SearchResponseType = root.lookupType("watchlist.SearchResponse");
 
 // protobufjs returns `undefined` for unset optional fields; the JSON DTOs use `null`.
 function orNull<T>(value: T | null | undefined): T | null {
@@ -147,4 +151,59 @@ export function decodeWatchlistDetail(bytes: Uint8Array): { item: WatchlistItem 
     updatedAt: (i.updatedAt as string) ?? "",
   };
   return { item };
+}
+
+export function decodeWatchlistPlatforms(bytes: Uint8Array): {
+  platforms: WatchlistPlatformOption[];
+} {
+  const raw = PlatformsResponseType.toObject(PlatformsResponseType.decode(bytes), {
+    defaults: true,
+  }) as { platforms?: Array<{ name?: string; logoUrl?: string }> };
+  return {
+    platforms: (raw.platforms ?? []).map((p) => ({
+      name: p.name ?? "",
+      logoUrl: p.logoUrl ?? "",
+    })),
+  };
+}
+
+type RawSearchResult = {
+  mediaType?: string;
+  externalSource?: string;
+  externalId?: string;
+  title?: string;
+  originalTitle?: string;
+  posterUrl?: string;
+  backdropUrl?: string;
+  year?: number | null;
+  episodeCount?: number | null;
+  airingStatus?: string | null;
+  overview?: string;
+  rating?: number | null;
+  ratingCount?: number | null;
+};
+
+export function decodeWatchlistSearch(bytes: Uint8Array): {
+  results: WatchlistSearchResult[];
+} {
+  const raw = SearchResponseType.toObject(SearchResponseType.decode(bytes), {
+    defaults: true,
+  }) as { results?: RawSearchResult[] };
+  return {
+    results: (raw.results ?? []).map((r) => ({
+      mediaType: (r.mediaType ?? "movie") as WatchlistSearchResult["mediaType"],
+      externalSource: (r.externalSource ?? "tmdb") as WatchlistSearchResult["externalSource"],
+      externalId: r.externalId ?? "",
+      title: r.title ?? "",
+      originalTitle: r.originalTitle ?? "",
+      posterUrl: r.posterUrl ?? "",
+      backdropUrl: r.backdropUrl ?? "",
+      year: orNull(r.year),
+      episodeCount: orNull(r.episodeCount),
+      airingStatus: orNull(r.airingStatus) as WatchlistSearchResult["airingStatus"],
+      overview: r.overview ?? "",
+      rating: orNull(r.rating),
+      ratingCount: orNull(r.ratingCount),
+    })),
+  };
 }
