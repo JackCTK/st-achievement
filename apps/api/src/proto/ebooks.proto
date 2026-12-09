@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package ebooks;
+
+// Binary mirror of the ebook and PDF split JSON DTOs (modules/ebooks). Served
+// only when the client sends `Accept: application/x-protobuf`. Message names
+// follow the Kotlin models in ctk-apps where one exists.
+//
+// Sizes: DB columns are 32-bit integers (uploads are capped at 300 MB), so
+// byte counts are int32; Kotlin reads them into Long, which is wire-compatible.
+
+message Ebook {
+  int32 id = 1;
+  int32 user_id = 2;
+  optional int32 folder_id = 3;
+  string title = 4;
+  string original_filename = 5;
+  string mime_type = 6;
+  // "pdf" | "album"
+  string kind = 7;
+  int32 file_size_bytes = 8;
+  int32 page_count = 9;
+  int32 current_page = 10;
+  // Computed from a numeric column and sent as a JSON number.
+  double percent_complete = 11;
+  bool is_read = 12;
+  optional string last_read_at = 13;
+  string created_at = 14;
+}
+
+message EbooksResponse {
+  repeated Ebook ebooks = 1;
+}
+
+message EbookResponse {
+  Ebook ebook = 1;
+}
+
+message EbookFolder {
+  int32 id = 1;
+  int32 user_id = 2;
+  string name = 3;
+  int32 sort_order = 4;
+  int32 ebook_count = 5;
+  string created_at = 6;
+}
+
+message EbookFoldersResponse {
+  repeated EbookFolder folders = 1;
+  int32 total_count = 2;
+  int32 unfiled_count = 3;
+}
+
+message EbookFolderResponse {
+  EbookFolder folder = 1;
+}
+
+message EbookImage {
+  int32 id = 1;
+  int32 sort_order = 2;
+  string original_filename = 3;
+  string mime_type = 4;
+  int32 file_size_bytes = 5;
+}
+
+message EbookImagesResponse {
+  repeated EbookImage images = 1;
+}
+
+// POST /ebooks/albums
+message EbookAlbumResponse {
+  Ebook ebook = 1;
+  int32 image_count = 2;
+}
+
+// POST /ebooks/uploads
+message EbookUploadStartResponse {
+  string upload_id = 1;
+}
+
+// PUT /ebooks/uploads/:uploadId and PUT /pdf-split/uploads/:uploadId
+message EbookUploadChunkResponse {
+  int32 received_bytes = 1;
+  int32 chunk_count = 2;
+}
+
+message PdfSplitJob {
+  int32 id = 1;
+  int32 user_id = 2;
+  // "uploading" | "processing" | "ready" | "failed"
+  string status = 3;
+  string original_filename = 4;
+  int32 pages_per_part = 5;
+  int32 page_count = 6;
+  int32 part_count = 7;
+  int32 file_size_bytes = 8;
+  int32 zip_bytes = 9;
+  optional int32 library_folder_id = 10;
+  int32 library_ebook_count = 11;
+  // null when the job has no error
+  optional string error = 12;
+  string created_at = 13;
+  string updated_at = 14;
+}
+
+// POST /pdf-split/uploads
+message PdfSplitUploadStartResponse {
+  string upload_id = 1;
+  PdfSplitJob job = 2;
+}
+
+// GET /pdf-split/jobs/:id and POST /pdf-split/uploads/:uploadId/complete (202)
+message PdfSplitJobResponse {
+  PdfSplitJob job = 1;
+}
