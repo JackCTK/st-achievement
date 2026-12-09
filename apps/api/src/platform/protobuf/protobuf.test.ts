@@ -4,6 +4,7 @@ import { Elysia } from "elysia";
 import { cacheControlPlugin } from "../http/cache-control";
 import {
   encodeMessage,
+  findUndeclaredFields,
   getMessageType,
   protobufContentType,
   wantsProtobuf,
@@ -69,6 +70,21 @@ describe("protobuf codec", () => {
     });
     const decoded = decode("watchlist.DetailResponse", bytes) as { item: { rating: number } };
     expect(decoded.item.rating).toBeCloseTo(8.4);
+  });
+
+  test("reports DTO fields the message does not declare", () => {
+    const type = getMessageType("watchlist.DetailResponse");
+    expect(
+      findUndeclaredFields(type, {
+        item: { id: 1, title: "x", brandNew: 1, seasons: [{ name: "s", extra: true }] },
+        stray: 1,
+      }),
+    ).toEqual([
+      "DetailResponse.item.brandNew",
+      "DetailResponse.item.seasons[0].extra",
+      "DetailResponse.stray",
+    ]);
+    expect(findUndeclaredFields(type, { item: { id: 1 } })).toEqual([]);
   });
 
   test("Accept negotiation only switches on for protobuf", () => {
