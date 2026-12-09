@@ -15,6 +15,26 @@ const root = protobuf.parse(
 
 const ListResponseType = root.lookupType("watchlist.ListResponse");
 const DetailResponseType = root.lookupType("watchlist.DetailResponse");
+const PlatformsResponseType = root.lookupType("watchlist.PlatformsResponse");
+const SearchResponseType = root.lookupType("watchlist.SearchResponse");
+
+type PlatformOptionDto = { name: string; logoUrl: string };
+
+type SearchResultDto = {
+  mediaType: string;
+  externalSource: string;
+  externalId: string;
+  title: string;
+  originalTitle: string;
+  posterUrl: string;
+  backdropUrl: string;
+  year: number | null;
+  episodeCount: number | null;
+  airingStatus: string | null;
+  overview: string;
+  rating: number | null;
+  ratingCount: number | null;
+};
 
 type ProviderDto = {
   id: number;
@@ -171,6 +191,32 @@ export function encodeDetailResponse(item: ItemDto): Uint8Array {
   });
 }
 
+export function encodePlatformsResponse(platforms: PlatformOptionDto[]): Uint8Array {
+  return encode(PlatformsResponseType, {
+    platforms: platforms.map((p) => ({ name: p.name, logoUrl: p.logoUrl })),
+  });
+}
+
+export function encodeSearchResponse(results: SearchResultDto[]): Uint8Array {
+  return encode(SearchResponseType, {
+    results: results.map((r) => ({
+      mediaType: r.mediaType,
+      externalSource: r.externalSource,
+      externalId: r.externalId,
+      title: r.title,
+      originalTitle: r.originalTitle,
+      posterUrl: r.posterUrl,
+      backdropUrl: r.backdropUrl,
+      year: r.year,
+      episodeCount: r.episodeCount,
+      airingStatus: r.airingStatus,
+      overview: r.overview,
+      rating: r.rating,
+      ratingCount: r.ratingCount,
+    })),
+  });
+}
+
 /** True when the client explicitly asks for the protobuf representation. */
 export function wantsProtobuf(accept: string | null): boolean {
   if (!accept) return false;
@@ -189,4 +235,9 @@ export function protobufResponse(body: Uint8Array): Response {
   });
 }
 
-export const watchlistProtobufTypes = { ListResponseType, DetailResponseType };
+export const watchlistProtobufTypes = {
+  ListResponseType,
+  DetailResponseType,
+  PlatformsResponseType,
+  SearchResponseType,
+};

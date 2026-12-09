@@ -80,3 +80,32 @@ message Item {
 message DetailResponse {
   Item item = 1;
 }
+
+message PlatformOption {
+  string name = 1;
+  string logo_url = 2;
+}
+
+message PlatformsResponse {
+  repeated PlatformOption platforms = 1;
+}
+
+message SearchResult {
+  string media_type = 1;
+  string external_source = 2;
+  string external_id = 3;
+  string title = 4;
+  string original_title = 5;
+  string poster_url = 6;
+  string backdrop_url = 7;
+  optional int32 year = 8;
+  optional int32 episode_count = 9;
+  optional string airing_status = 10;
+  string overview = 11;
+  optional double rating = 12;
+  optional int32 rating_count = 13;
+}
+
+message SearchResponse {
+  repeated SearchResult results = 1;
+}

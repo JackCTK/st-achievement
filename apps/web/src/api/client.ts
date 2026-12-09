@@ -5,6 +5,8 @@ import { apiUrl } from "./base";
 import {
   decodeWatchlistDetail,
   decodeWatchlistList,
+  decodeWatchlistPlatforms,
+  decodeWatchlistSearch,
   PROTOBUF_CONTENT_TYPE,
 } from "./watchlist-protobuf";
 
@@ -770,12 +772,16 @@ export const api = {
   getWatchlistItem: (id: number) =>
     requestNegotiated<{ item: WatchlistItem }>(`/watchlist/${id}`, decodeWatchlistDetail),
   listWatchlistPlatforms: () =>
-    request<{ platforms: WatchlistPlatformOption[] }>("/watchlist/platforms"),
+    requestNegotiated<{ platforms: WatchlistPlatformOption[] }>(
+      "/watchlist/platforms",
+      decodeWatchlistPlatforms,
+    ),
   searchWatchlist: (q: string, type?: WatchlistMediaType | "all") => {
     const params = new URLSearchParams({ q });
     if (type && type !== "all") params.set("type", type);
-    return request<{ results: WatchlistSearchResult[] }>(
+    return requestNegotiated<{ results: WatchlistSearchResult[] }>(
       `/watchlist/search?${params.toString()}`,
+      decodeWatchlistSearch,
     );
   },
   addWatchlistFromMeta: (input: {

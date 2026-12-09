@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   encodeDetailResponse,
   encodeListResponse,
+  encodePlatformsResponse,
+  encodeSearchResponse,
   wantsProtobuf,
   watchlistProtobufTypes,
 } from "./protobuf";
@@ -100,6 +102,38 @@ describe("watchlist protobuf codec", () => {
     expect(decoded.item.rating).toBeCloseTo(8.4);
     expect(decoded.item.seasons[0]!.name).toBe("Season 1");
     expect(decoded.item.seasons[0]!.isWatched).toBe(true);
+  });
+
+  test("platforms and search responses round-trip", () => {
+    const platforms = watchlistProtobufTypes.PlatformsResponseType.decode(
+      encodePlatformsResponse([{ name: "Netflix", logoUrl: "https://x/y.jpg" }]),
+    ).toJSON() as { platforms: Array<{ name: string; logoUrl: string }> };
+    expect(platforms.platforms[0]!.name).toBe("Netflix");
+    expect(platforms.platforms[0]!.logoUrl).toBe("https://x/y.jpg");
+
+    const search = watchlistProtobufTypes.SearchResponseType.decode(
+      encodeSearchResponse([
+        {
+          mediaType: "movie",
+          externalSource: "tmdb",
+          externalId: "603",
+          title: "The Matrix",
+          originalTitle: "The Matrix",
+          posterUrl: "",
+          backdropUrl: "",
+          year: 1999,
+          episodeCount: null,
+          airingStatus: null,
+          overview: "",
+          rating: 8.2,
+          ratingCount: null,
+        },
+      ]),
+    ).toJSON() as { results: Array<{ title: string; year: number; rating: number; episodeCount?: number }> };
+    expect(search.results[0]!.title).toBe("The Matrix");
+    expect(search.results[0]!.year).toBe(1999);
+    expect(search.results[0]!.rating).toBeCloseTo(8.2);
+    expect(search.results[0]!.episodeCount).toBeUndefined();
   });
 
   test("Accept negotiation only switches on for protobuf", () => {
