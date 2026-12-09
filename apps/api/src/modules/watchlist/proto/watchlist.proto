@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package watchlist;
+
+// Binary mirror of the watchlist JSON DTOs. Served only when the client sends
+// `Accept: application/x-protobuf`; JSON stays the default. Timestamps and
+// enums stay as strings so the JSON and protobuf payloads carry the same values.
+
+message Provider {
+  int32 id = 1;
+  string name = 2;
+  string logo_url = 3;
+  string offer_type = 4;
+  string url = 5;
+  bool custom = 6;
+}
+
+message ListItem {
+  int32 id = 1;
+  string media_type = 2;
+  string title = 3;
+  string poster_url = 4;
+  optional int32 year = 5;
+  bool is_watched = 6;
+  optional string watched_at = 7;
+  repeated Provider providers = 8;
+  string created_at = 9;
+  string updated_at = 10;
+}
+
+message ListResponse {
+  repeated ListItem items = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 page_count = 4;
+  int32 filtered_count = 5;
+  int32 total_count = 6;
+  int32 watched_count = 7;
+  int32 unwatched_count = 8;
+  int32 movie_count = 9;
+  int32 tv_count = 10;
+  int32 anime_count = 11;
+}
+
+message Season {
+  int32 season_number = 1;
+  string name = 2;
+  optional int32 episode_count = 3;
+  string air_date = 4;
+  bool is_watched = 5;
+  optional string watched_at = 6;
+}
+
+message Item {
+  int32 id = 1;
+  int32 user_id = 2;
+  string media_type = 3;
+  string external_source = 4;
+  string external_id = 5;
+  string title = 6;
+  string original_title = 7;
+  string poster_url = 8;
+  string backdrop_url = 9;
+  optional int32 year = 10;
+  optional int32 episode_count = 11;
+  optional string airing_status = 12;
+  string overview = 13;
+  optional double rating = 14;
+  optional int32 rating_count = 15;
+  repeated Provider providers = 16;
+  string providers_region = 17;
+  bool is_watched = 18;
+  optional string watched_at = 19;
+  string notes = 20;
+  repeated Season seasons = 21;
+  string created_at = 22;
+  string updated_at = 23;
+}
+
+message DetailResponse {
+  Item item = 1;
+}
