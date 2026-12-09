@@ -9,6 +9,7 @@ import { ebookRoutes } from "./modules/ebooks/routes";
 import { gamesRoutes } from "./modules/games/routes";
 import { pdfSplitRoutes } from "./modules/ebooks/pdf-split-routes";
 import { cacheControlPlugin } from "./platform/http/cache-control";
+import { protobufPlugin } from "./platform/protobuf/plugin";
 import { pushRoutes } from "./platform/push/routes";
 import { gunplaRoutes } from "./modules/gunpla/routes";
 import { savedColorRoutes } from "./modules/gunpla/saved-colors-routes";
@@ -49,6 +50,7 @@ export function createApp() {
     },
   })
     .use(cacheControlPlugin)
+    .use(protobufPlugin)
     .use(
       cors({
         origin: true,

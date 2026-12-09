@@ -109,3 +109,13 @@ message SearchResult {
 message SearchResponse {
   repeated SearchResult results = 1;
 }
+
+message RefreshMetaResponse {
+  int32 updated = 1;
+  int32 total = 2;
+}
+
+message SeasonProgressResponse {
+  Season season = 1;
+  Item item = 2;
+}
