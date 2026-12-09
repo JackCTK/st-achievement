@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package supplies;
+
+// Binary mirror of the supplies JSON DTOs. quantity / low_threshold are
+// numeric(12,2) columns exposed as JSON numbers, hence double.
+
+message SupplyItem {
+  int32 id = 1;
+  int32 user_id = 2;
+  string name = 3;
+  double quantity = 4;
+  string unit = 5;
+  double low_threshold = 6;
+  string notes = 7;
+  bool is_low = 8;
+  optional string last_notified_at = 9;
+  string created_at = 10;
+  string updated_at = 11;
+}
+
+message SuppliesResponse {
+  repeated SupplyItem items = 1;
+  int32 total_count = 2;
+  int32 low_count = 3;
+  int32 ok_count = 4;
+}
+
+message SupplyItemResponse {
+  SupplyItem item = 1;
+}
+
+message RemindLowResponse {
+  bool sent = 1;
+  int32 low_count = 2;
+}
