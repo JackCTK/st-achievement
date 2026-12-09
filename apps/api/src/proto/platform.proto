@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package platform;
+
+// Auth and push responses. Error bodies are never protobuf.
+
+message UserConfig {
+  string locale = 1;
+  string theme = 2;
+}
+
+message AuthUser {
+  int32 id = 1;
+  string username = 2;
+  optional string steam_id = 3;
+  string persona_name = 4;
+  string avatar_url = 5;
+  UserConfig config = 6;
+}
+
+message AuthSession {
+  string token = 1;
+  AuthUser user = 2;
+}
+
+message AuthUserResponse {
+  AuthUser user = 1;
+}
+
+message ConfigResponse {
+  UserConfig config = 1;
+}
+
+// { ok: true } from password change and the push write routes.
+message OkResponse {
+  bool ok = 1;
+}
+
+message VapidPublicKeyResponse {
+  string public_key = 1;
+}
