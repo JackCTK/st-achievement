@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package gunpla;
+
+// Binary mirror of the gunpla JSON DTOs. Message names match the Kotlin classes
+// in ctk-apps (data/Models.kt). Timestamps stay ISO strings.
+
+message GunplaRunner {
+  int32 id = 1;
+  int32 kit_id = 2;
+  string code = 3;
+  string colors = 4;
+  int32 plate_count = 5;
+  int32 piece_count_estimate = 6;
+  int32 part_count = 7;
+  int32 linked_count = 8;
+  int32 sort_order = 9;
+  string created_at = 10;
+}
+
+message GunplaPart {
+  int32 id = 1;
+  int32 kit_id = 2;
+  int32 runner_id = 3;
+  repeated int32 section_ids = 4;
+  repeated string section_names = 5;
+  string part_number = 6;
+  string runner_code = 7;
+  string runner_colors = 8;
+  string label = 9;
+  bool is_cut = 10;
+  optional string cut_at = 11;
+  string created_at = 12;
+}
+
+message GunplaSection {
+  int32 id = 1;
+  int32 kit_id = 2;
+  string name = 3;
+  int32 sort_order = 4;
+  string created_at = 5;
+  int32 part_count = 6;
+  int32 cut_count = 7;
+  bool is_complete = 8;
+  repeated string runner_codes = 9;
+  repeated GunplaPart parts = 10;
+}
+
+message GunplaKitSummary {
+  int32 id = 1;
+  int32 user_id = 2;
+  string name = 3;
+  string notes = 4;
+  string created_at = 5;
+  string updated_at = 6;
+  int32 part_count = 7;
+  int32 cut_count = 8;
+  int32 section_count = 9;
+  int32 complete_section_count = 10;
+}
+
+message GunplaKitDetail {
+  int32 id = 1;
+  int32 user_id = 2;
+  string name = 3;
+  string notes = 4;
+  string created_at = 5;
+  string updated_at = 6;
+  int32 part_count = 7;
+  int32 cut_count = 8;
+  int32 section_count = 9;
+  int32 complete_section_count = 10;
+  repeated GunplaRunner runners = 11;
+  repeated GunplaSection sections = 12;
+  repeated GunplaPart parts = 13;
+}
+
+message GunplaKitsResponse {
+  repeated GunplaKitSummary kits = 1;
+}
+
+// Also the wire shape of every kit-only response (kit = field 1), so it decodes
+// into GunplaSectionMutationResponse on clients too (section_id left unset).
+message GunplaKitResponse {
+  GunplaKitDetail kit = 1;
+}
+
+message GunplaRunnerCreateResponse {
+  GunplaRunner runner = 1;
+  GunplaKitDetail kit = 2;
+}
+
+message GunplaSectionMutationResponse {
+  GunplaKitDetail kit = 1;
+  int32 section_id = 2;
+}
+
+message GunplaSavedColor {
+  int32 id = 1;
+  string name = 2;
+  string hex = 3;
+  string created_at = 4;
+  string updated_at = 5;
+}
+
+message GunplaSavedColorsResponse {
+  repeated GunplaSavedColor colors = 1;
+}
+
+message GunplaSavedColorResponse {
+  GunplaSavedColor color = 1;
+}
+
+message GunplaOkResponse {
+  bool ok = 1;
+}
