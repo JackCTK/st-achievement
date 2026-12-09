@@ -2,6 +2,11 @@ import { clearToken, getToken } from "../auth/token";
 import { removeCachedPdf } from "../lib/pdf-cache";
 import { discardLiveIfEbook } from "../lib/pdf-session";
 import { apiUrl } from "./base";
+import {
+  decodeWatchlistDetail,
+  decodeWatchlistList,
+  PROTOBUF_CONTENT_TYPE,
+} from "./watchlist-protobuf";
 
 export { apiUrl, resolveApiAssetUrl } from "./base";
 
@@ -369,19 +374,50 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     clearToken();
   }
   if (!res.ok) {
-    let message = res.statusText;
-    let code: string | undefined;
-    try {
-      const data = (await res.json()) as { error?: string; detail?: string; code?: string };
-      if (data.error) message = data.detail ? `${data.error}: ${data.detail}` : data.error;
-      if (data.code) code = data.code;
-    } catch {
-      // ignore
-    }
-    throw new ApiError(res.status, message, code);
+    throw await toApiError(res);
   }
   if (res.status === 204) {
     return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  let message = res.statusText;
+  let code: string | undefined;
+  try {
+    const data = (await res.json()) as { error?: string; detail?: string; code?: string };
+    if (data.error) message = data.detail ? `${data.error}: ${data.detail}` : data.error;
+    if (data.code) code = data.code;
+  } catch {
+    // ignore
+  }
+  return new ApiError(res.status, message, code);
+}
+
+/**
+ * GET that asks for protobuf and falls back to JSON when the server answers in JSON
+ * (older API builds, or errors that never reach the protobuf encoder).
+ */
+async function requestNegotiated<T>(
+  path: string,
+  decodeProtobuf: (bytes: Uint8Array) => T,
+): Promise<T> {
+  const headers = new Headers({ Accept: `${PROTOBUF_CONTENT_TYPE}, application/json;q=0.5` });
+  const token = getToken();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const res = await fetch(apiUrl(path), { headers });
+  if (res.status === 401) {
+    clearToken();
+  }
+  if (!res.ok) {
+    throw await toApiError(res);
+  }
+  const contentType = res.headers.get("content-type") ?? "";
+  if (contentType.startsWith(PROTOBUF_CONTENT_TYPE)) {
+    return decodeProtobuf(new Uint8Array(await res.arrayBuffer()));
   }
   return (await res.json()) as T;
 }
@@ -726,10 +762,13 @@ export const api = {
     if (filters.page) params.set("page", String(filters.page));
     if (filters.pageSize) params.set("pageSize", String(filters.pageSize));
     const qs = params.toString();
-    return request<WatchlistListResponse>(`/watchlist${qs ? `?${qs}` : ""}`);
+    return requestNegotiated<WatchlistListResponse>(
+      `/watchlist${qs ? `?${qs}` : ""}`,
+      decodeWatchlistList,
+    );
   },
   getWatchlistItem: (id: number) =>
-    request<{ item: WatchlistItem }>(`/watchlist/${id}`),
+    requestNegotiated<{ item: WatchlistItem }>(`/watchlist/${id}`, decodeWatchlistDetail),
   listWatchlistPlatforms: () =>
     request<{ platforms: WatchlistPlatformOption[] }>("/watchlist/platforms"),
   searchWatchlist: (q: string, type?: WatchlistMediaType | "all") => {

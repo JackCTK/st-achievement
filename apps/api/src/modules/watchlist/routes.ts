@@ -27,6 +27,12 @@ import {
   type WatchlistSource,
 } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import {
+  encodeDetailResponse,
+  encodeListResponse,
+  protobufResponse,
+  wantsProtobuf,
+} from "./protobuf";
 import { fetchAnilistAnime } from "./anilist";
 import {
   fetchTmdbMovie,
@@ -199,6 +205,21 @@ async function resolveProviders(input: {
 
 export const watchlistRoutes = new Elysia({ prefix: "/watchlist" })
   .use(authPlugin)
+  // Content negotiation: JSON by default, protobuf for list + detail when the
+  // client sends `Accept: application/x-protobuf`. Other routes are untouched.
+  .onAfterHandle(({ request, response }) => {
+    if (request.method !== "GET" || !wantsProtobuf(request.headers.get("accept"))) {
+      return;
+    }
+    if (response && typeof response === "object") {
+      if ("pageCount" in response && "items" in response) {
+        return protobufResponse(encodeListResponse(response as never));
+      }
+      if ("item" in response && "seasons" in (response as { item: object }).item) {
+        return protobufResponse(encodeDetailResponse((response as { item: never }).item));
+      }
+    }
+  })
   .onError(({ error, set }) => {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;
