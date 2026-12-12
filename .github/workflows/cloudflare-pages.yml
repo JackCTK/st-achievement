@@ -106,7 +106,7 @@ jobs:
       - name: Build
         env:
           # Override via repo Variable `VITE_API_ORIGIN` if needed.
-          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://st-achievement.ctk-playground.cc' }}
+          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://api.ctk-playground.cc' }}
           VITE_APP_VERSION: ${{ steps.version.outputs.version }}
         run: bun run build
 

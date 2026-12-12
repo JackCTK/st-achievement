@@ -37,12 +37,12 @@ Repo → **Settings → Secrets and variables → Actions**
 |------|------|---------|
 | Secret | `CLOUDFLARE_API_TOKEN` | token จากข้อ 1 |
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | `abc123...` |
-| Variable (optional) | `VITE_API_ORIGIN` | `https://st-achievement.ctk-playground.cc` |
+| Variable (optional) | `VITE_API_ORIGIN` | `https://api.ctk-playground.cc` |
 | Variable (optional) | `CLOUDFLARE_PAGES_PROJECT` | `st-achievement` |
 
 ถ้าไม่ตั้ง `VITE_API_ORIGIN` workflow ใช้ค่า default  
-`https://st-achievement.ctk-playground.cc`  
-(Tunnel ต้องชี้ `http://api:3001` โดยตรง — ไม่มี nginx `/api` prefix แล้ว)
+`https://api.ctk-playground.cc`  
+(ชื่อนี้ชี้ไปที่ API บน Fly.io; ชื่อเดิม st-achievement.ctk-playground.cc ยังใช้ได้สำหรับแอปรุ่นเก่า)
 
 ### 3. ปิด double deploy (สำคัญ)
 
@@ -70,7 +70,7 @@ git push origin main
 | Root directory | `apps/web` |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
-| Env | `VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc` |
+| Env | `VITE_API_ORIGIN=https://api.ctk-playground.cc` |
 
 ไม่ต้องใช้ทางนี้ถ้าใช้ GitHub Actions แล้ว
 
@@ -80,7 +80,7 @@ git push origin main
 
 ```bash
 cd apps/web
-echo 'VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc' > .env.production.local
+echo 'VITE_API_ORIGIN=https://api.ctk-playground.cc' > .env.production.local
 bun run build
 bun run preview
 ```
@@ -91,7 +91,7 @@ bun run preview
 
 ```bash
 cd apps/web
-export VITE_API_ORIGIN=https://st-achievement.ctk-playground.cc
+export VITE_API_ORIGIN=https://api.ctk-playground.cc
 bun run build
 npx wrangler pages deploy dist --project-name=st-achievement
 ```

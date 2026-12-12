@@ -2,7 +2,7 @@
  * Empty `VITE_API_ORIGIN` → same-origin `/api/...` (Vite dev proxy).
  * Set to API root without trailing slash, e.g.:
  * - `http://localhost:3001` (direct API)
- * - `https://st-achievement.ctk-playground.cc` (Cloudflare Tunnel → api:3001)
+ * - `https://api.ctk-playground.cc` (Fly.io; the old st-achievement.ctk-playground.cc name still works)
  */
 function rawOrigin(): string {
   return String(import.meta.env.VITE_API_ORIGIN ?? "")
