@@ -1,8 +1,8 @@
 ---
 name: deploy
 description: >-
-  Commit pending work, push the branch to origin, rebuild the API with docker
-  compose when apps/api changed, and when web changes are included bump
+  Commit pending work, push the branch to origin, deploy the API to Fly.io
+  when apps/api changed, and when web changes are included bump
   apps/web/src/version.ts (shown in Settings) and push the next web-vX.Y.Z tag.
   Use when the user says /deploy, deploy, "commit and push", or asks to
   ship/release current changes (Thai: ดีพลอย, อัปเดตขึ้นโปรด).
@@ -118,19 +118,27 @@ git push -u origin HEAD
 
 No force-push. No `--no-verify`. No amend unless normal amend rules apply.
 
-## 5. API docker compose (conditional)
+## 5. API on Fly.io (conditional)
 
-**Only if this deploy included API changes** (from step 1: `apps/api/**` or `docker-compose*.yml`), rebuild and restart the API container by running the repo script from the repo root:
+The API runs on Fly.io (app `st-achievement-api`, one machine in `sin`). Pushing to `main` does not deploy it: the GitHub workflow only deploys web.
+
+**Only if this deploy included API changes** (from step 1: `apps/api/**`), ask the user before deploying (Fly billing and secrets are theirs), then deploy from `apps/api`:
 
 ```powershell
-.\deploy-api.ps1
+$fly = "C:\Users\SFS-RTFV\AppData\Local\Microsoft\WinGet\Packages\Fly-io.flyctl_Microsoft.Winget.Source_8wekyb3d8bbwe\flyctl.exe"
+Set-Location apps\api
+& $fly deploy --ha=false --app st-achievement-api
 ```
 
-The script runs `docker compose up -d --build api`, then shows the container status and recent logs. The API container runs `apps/api/src/db/migrate.ts` on every start, so new `apps/api/drizzle/**` migrations apply automatically. Do not run `bun run db:migrate` separately.
+`flyctl` is often not on PATH in shells, hence the full path. Always pass `--ha=false` (a single machine owns the volume). The container runs `apps/api/src/db/migrate.ts` on every start, so new `apps/api/drizzle/**` migrations apply automatically. Do not run `bun run db:migrate` separately.
 
-Check the logs for `Migrations complete` and `API listening`. If the script fails (for example Docker Desktop is not running), stop, report the error, and do not tag web as if the API were live. Web and API are separate deploys, so say which one failed.
+Check `flyctl status --app st-achievement-api` shows the machine started with its check passing, and `flyctl logs --app st-achievement-api --no-tail` contains `Migrations complete` and `API listening`. Guide: `apps/api/DEPLOY_FLY.md`.
 
-If there were **no** API path changes, do not run the script. Say so briefly.
+If the deploy fails, stop, report the error, and do not tag web as if the API were live. Web and API are separate deploys, so say which one failed.
+
+Changes to `docker-compose*.yml` only affect the old local container and need no Fly deploy.
+
+If there were **no** API path changes, do not deploy it. Say so briefly.
 
 ## 6. Web release tag (conditional)
 
@@ -156,6 +164,6 @@ Return briefly:
 
 - Commit hash / message (or “nothing to commit”)
 - Branch push result
-- Whether `deploy-api.ps1` ran (API rebuilt and restarted, migrations complete), or was skipped because the API was not changed
+- Whether the API was deployed to Fly (machine healthy, migrations complete), or was skipped because the API was not changed
 - Whether `webVersion` in `apps/web/src/version.ts` was bumped (new value, and whether that was major, minor, or patch, with the reason)
 - Whether a `web-v*` tag was created and pushed
