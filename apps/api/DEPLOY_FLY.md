@@ -16,7 +16,7 @@
 | Region | `sin` (สิงคโปร์) | ใกล้ผู้ใช้ในไทย |
 | เครื่อง | `shared-cpu-1x`, RAM 1 GB | PDF split ไฟล์ใหญ่ใช้ RAM เพิ่ม ถ้าไม่พอค่อยปรับ |
 | จำนวนเครื่อง | 1 เครื่อง ไม่หยุดอัตโนมัติ | มี WebSocket, timer ล้างไฟล์รายชั่วโมง และ chunk อัปโหลดพักบนดิสก์เครื่องเดียว |
-| Volume | `uploads` 10 GB ที่ `/data` | PDF split ไฟล์ 2 GB ใช้ที่ทำงานราว 6–8 GB |
+| Volume | `uploads` 5 GB ที่ `/data` | แผน Free ของ Fly จำกัด volume ไม่เกิน 5 GB พอสำหรับ ebook ปกติ (จำกัด 300 MB ต่อไฟล์) แต่ PDF split ไฟล์ต้นฉบับเกินประมาณ 700 MB อาจดิสก์เต็ม (ไฟล์ 2 GB ต้องใช้ที่ราว 6–8 GB) ถ้าต้องการให้อัปเกรดเป็น Pay As You Go แล้ว `fly volumes extend` |
 | `UPLOAD_DIR` | `/data/uploads` | ชี้เข้า volume |
 | Health check | `GET /health` | ให้เวลา 30 วินาทีสำหรับ migration ตอนเริ่ม |
 
@@ -37,7 +37,7 @@ fly auth login
 
 ```powershell
 fly apps create <ชื่อแอป>
-fly volumes create uploads --region sin --size 10
+fly volumes create uploads --region sin --size 5
 ```
 
 > ใช้ volume เดียวและเครื่องเดียวเท่านั้น ถ้ามีหลายเครื่อง chunk อัปโหลดจะกระจายคนละเครื่อง
