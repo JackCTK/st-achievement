@@ -12,4 +12,9 @@ export const env = createEnv({
   VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? "",
   VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? "",
   VAPID_SUBJECT: process.env.VAPID_SUBJECT ?? "mailto:admin@localhost",
+  // Cloudflare R2 (optional). With all four set, uploaded files are also kept in R2.
+  R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID ?? "",
+  R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID ?? "",
+  R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY ?? "",
+  R2_BUCKET: process.env.R2_BUCKET ?? "",
 });

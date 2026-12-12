@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
-  absolutePathForKey,
+  localPathForKey,
+  mirrorToRemote,
   ensureUploadDir,
   makePdfCoverStorageKey,
 } from "../../platform/storage/ebook-storage";
@@ -41,7 +42,7 @@ async function runCommand(
  */
 export async function generatePdfCover(pdfStorageKey: string): Promise<string> {
   const coverKey = makePdfCoverStorageKey(pdfStorageKey);
-  const pdfAbs = absolutePathForKey(pdfStorageKey);
+  const pdfAbs = await localPathForKey(pdfStorageKey);
   const coverAbs = await ensureUploadDir(coverKey);
 
   const workDir = await mkdtemp(join(tmpdir(), "pdf-cover-"));
@@ -74,6 +75,7 @@ export async function generatePdfCover(pdfStorageKey: string): Promise<string> {
       .toBuffer();
 
     await writeFile(coverAbs, resized);
+    await mirrorToRemote(coverKey);
     return coverKey;
   } finally {
     await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
@@ -83,7 +85,7 @@ export async function generatePdfCover(pdfStorageKey: string): Promise<string> {
 /** Return existing cover key, or generate then return. */
 export async function ensurePdfCover(pdfStorageKey: string): Promise<string> {
   const coverKey = makePdfCoverStorageKey(pdfStorageKey);
-  if (await Bun.file(absolutePathForKey(coverKey)).exists()) {
+  if (await Bun.file(await localPathForKey(coverKey)).exists()) {
     return coverKey;
   }
   return generatePdfCover(pdfStorageKey);
@@ -109,5 +111,5 @@ export function schedulePdfCover(pdfStorageKey: string): void {
 
 export async function pdfCoverExists(pdfStorageKey: string): Promise<boolean> {
   const coverKey = makePdfCoverStorageKey(pdfStorageKey);
-  return Bun.file(absolutePathForKey(coverKey)).exists();
+  return Bun.file(await localPathForKey(coverKey)).exists();
 }

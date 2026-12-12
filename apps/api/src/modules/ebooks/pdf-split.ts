@@ -13,6 +13,7 @@ import {
 } from "./pdf-split-helpers";
 import {
   absolutePathForKey,
+  mirrorToRemote,
   assembleUploadChunks,
   deleteTmpUpload,
   deleteUploadTree,
@@ -227,6 +228,7 @@ async function importPartsToEbookLibrary(input: {
     await ensureUploadDir(storageKey);
     await copyFile(partAbs, absolutePathForKey(storageKey));
     const size = (await stat(absolutePathForKey(storageKey))).size;
+    await mirrorToRemote(storageKey);
     await db.insert(ebooks).values({
       userId: input.userId,
       folderId: input.folderId,
@@ -275,6 +277,7 @@ export async function processPdfSplitJob(input: {
     input.uploadId,
     sourceKey,
     input.chunkCount,
+    { mirror: false },
   );
 
   if (!(await fileStartsWithPdf(sourceKey))) {
@@ -318,6 +321,7 @@ export async function processPdfSplitJob(input: {
 
   const zipAbs = absolutePathForKey(zipKey);
   const zipBytes = await zipDirectoryContents(partsAbs, zipAbs);
+  await mirrorToRemote(zipKey);
 
   // Free disk: keep only the zip after success (ebook copies live under user PDF keys).
   await rm(sourceAbs, { force: true }).catch(() => undefined);

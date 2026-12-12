@@ -21,7 +21,7 @@ import { storedZip } from "./zip-store";
 import { sniffImage } from "../../platform/image/image";
 import { authPlugin, requireUser, toAuthUser, type AuthUser } from "../../platform/auth/plugin";
 import {
-  absolutePathForKey,
+  localPathForKey,
   assembleUploadChunks,
   deleteTmpUpload,
   deleteUploadFile,
@@ -552,7 +552,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         .limit(1);
       if (!image) throw new Error("NOT_FOUND");
 
-      const path = absolutePathForKey(image.storageKey);
+      const path = await localPathForKey(image.storageKey);
       const file = Bun.file(path);
       if (!(await file.exists())) {
         set.status = 404;
@@ -846,7 +846,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
           .orderBy(asc(ebookImages.sortOrder));
         const files: { name: string; data: Uint8Array }[] = [];
         for (const [index, image] of images.entries()) {
-          const file = Bun.file(absolutePathForKey(image.storageKey));
+          const file = Bun.file(await localPathForKey(image.storageKey));
           if (!(await file.exists())) continue;
           files.push({
             name: zipEntryName(image.originalFilename, index),
@@ -869,7 +869,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         });
       }
 
-      const file = Bun.file(absolutePathForKey(row.storageKey));
+      const file = Bun.file(await localPathForKey(row.storageKey));
       if (!(await file.exists())) {
         set.status = 404;
         return { error: "File missing on disk" };
@@ -925,7 +925,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
         });
       }
 
-      const file = Bun.file(absolutePathForKey(coverKey));
+      const file = Bun.file(await localPathForKey(coverKey));
       const etag = `"${coverKey}:${file.size}"`;
       const ifNoneMatch = request.headers.get("if-none-match");
       if (ifNoneMatch === etag) {
@@ -971,7 +971,7 @@ export const ebookRoutes = new Elysia({ prefix: "/ebooks" })
       if (!row) throw new Error("NOT_FOUND");
       if (row.kind === "album") throw new Error("INVALID_ALBUM");
 
-      const path = absolutePathForKey(row.storageKey);
+      const path = await localPathForKey(row.storageKey);
       const file = Bun.file(path);
       if (!(await file.exists())) {
         set.status = 404;

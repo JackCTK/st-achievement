@@ -20,7 +20,7 @@ import {
 } from "./user-config";
 import { getPlayerSummary, resolveSteamIdInput } from "../../modules/games/steam";
 import {
-  absolutePathForKey,
+  localPathForKey,
   deleteUploadFile,
   isAvatarFilename,
   isLocalAvatarUrl,
@@ -296,7 +296,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       }
 
       const storageKey = `avatars/${params.filename}`;
-      const path = absolutePathForKey(storageKey);
+      const path = await localPathForKey(storageKey);
       const file = Bun.file(path);
       if (!(await file.exists())) {
         set.status = 404;

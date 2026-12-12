@@ -1,7 +1,8 @@
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { env } from "../../env";
+import { getObjectStore } from "./object-store";
 
 export const MAX_CHUNK_BYTES = 40 * 1024 * 1024;
 
@@ -34,7 +35,7 @@ export function uploadRoot(): string {
 export function absolutePathForKey(storageKey: string): string {
   const root = uploadRoot();
   const full = resolve(root, storageKey);
-  if (!full.startsWith(root + "/") && full !== root) {
+  if (!full.startsWith(root + sep) && full !== root) {
     throw new Error("INVALID_STORAGE_KEY");
   }
   return full;
@@ -135,12 +136,39 @@ export function storageKeyFromPublicAvatarUrl(url: string): string | null {
   }
 }
 
+/**
+ * Copy a finished local file to the object store (no-op without R2). Call it once a
+ * permanent file is complete; temp chunks and intermediate files are never mirrored.
+ * Throws when the upload fails, so the caller does not report a file as saved that
+ * would be lost with the volume.
+ */
+export async function mirrorToRemote(storageKey: string): Promise<void> {
+  const store = getObjectStore();
+  if (!store) return;
+  await store.put(storageKey, absolutePathForKey(storageKey));
+}
+
+/**
+ * Local path for reading `storageKey`. With R2 configured, a file missing from the
+ * disk (fresh volume, or never cached) is downloaded first. When it is in neither
+ * place the path is returned anyway, so callers keep their existing "missing" handling.
+ */
+export async function localPathForKey(storageKey: string): Promise<string> {
+  const full = absolutePathForKey(storageKey);
+  const store = getObjectStore();
+  if (!store || (await Bun.file(full).exists())) return full;
+  await store.get(storageKey, full);
+  return full;
+}
+
 export async function writeUploadFile(storageKey: string, data: Uint8Array): Promise<void> {
   const full = await ensureUploadDir(storageKey);
   await Bun.write(full, data);
+  await mirrorToRemote(storageKey);
 }
 
 export async function deleteUploadFile(storageKey: string): Promise<void> {
+  await getObjectStore()?.delete(storageKey);
   const full = absolutePathForKey(storageKey);
   try {
     await unlink(full);
@@ -159,6 +187,11 @@ export async function deleteUploadFile(storageKey: string): Promise<void> {
 }
 
 export async function deleteUploadTree(storageKey: string): Promise<void> {
+  const store = getObjectStore();
+  if (store) {
+    await store.delete(storageKey);
+    await store.deletePrefix(`${storageKey}/`);
+  }
   try {
     await rm(absolutePathForKey(storageKey), { recursive: true, force: true });
   } catch (error) {
@@ -221,6 +254,7 @@ export async function assembleUploadChunks(
   uploadId: string,
   destKey: string,
   chunkCount: number,
+  options: { mirror?: boolean } = {},
 ): Promise<void> {
   const dest = await ensureUploadDir(destKey);
   const out = createWriteStream(dest);
@@ -247,6 +281,8 @@ export async function assembleUploadChunks(
     await unlink(dest).catch(() => undefined);
     throw error;
   }
+  // PDF split sources are throwaway working files, so they opt out.
+  if (options.mirror !== false) await mirrorToRemote(destKey);
 }
 
 export async function deleteTmpUpload(userId: number, uploadId: string): Promise<void> {

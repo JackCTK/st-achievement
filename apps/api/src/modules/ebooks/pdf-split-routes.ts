@@ -10,7 +10,7 @@ import {
 } from "./pdf-split-helpers";
 import { authPlugin, requireUser, toAuthUser, type AuthUser } from "../../platform/auth/plugin";
 import {
-  absolutePathForKey,
+  localPathForKey,
   deleteTmpUpload,
   MAX_CHUNK_BYTES,
   writeUploadChunk,
@@ -357,7 +357,7 @@ export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
         throw new Error("NOT_READY");
       }
 
-      const file = Bun.file(absolutePathForKey(job.zipStorageKey));
+      const file = Bun.file(await localPathForKey(job.zipStorageKey));
       if (!(await file.exists())) throw new Error("NOT_FOUND");
 
       const base = job.originalFilename.replace(/\.pdf$/i, "") || "document";

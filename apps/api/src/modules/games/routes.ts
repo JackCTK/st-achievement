@@ -11,7 +11,7 @@ import {
 import { sniffImage } from "../../platform/image/image";
 import { authPlugin, requireSteamId, requireUser } from "../../platform/auth/plugin";
 import {
-  absolutePathForKey,
+  localPathForKey,
   deleteUploadFile,
   isAchievementIconFilename,
   makeAchievementIconKey,
@@ -139,7 +139,7 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
       }
 
       const storageKey = `achievement-icons/${params.filename}`;
-      const path = absolutePathForKey(storageKey);
+      const path = await localPathForKey(storageKey);
       const file = Bun.file(path);
       if (!(await file.exists())) {
         set.status = 404;

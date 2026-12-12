@@ -15,6 +15,10 @@ describe("createEnv", () => {
       VAPID_PUBLIC_KEY: "",
       VAPID_PRIVATE_KEY: "",
       VAPID_SUBJECT: "mailto:admin@localhost",
+      R2_ACCOUNT_ID: "",
+      R2_ACCESS_KEY_ID: "",
+      R2_SECRET_ACCESS_KEY: "",
+      R2_BUCKET: "",
     });
     expect(env.PORT).toBe(3001);
     expect(env.JWT_SECRET).toBe("secret");
@@ -34,6 +38,10 @@ describe("createEnv", () => {
         VAPID_PUBLIC_KEY: "",
         VAPID_PRIVATE_KEY: "",
         VAPID_SUBJECT: "mailto:admin@localhost",
+        R2_ACCOUNT_ID: "",
+        R2_ACCESS_KEY_ID: "",
+        R2_SECRET_ACCESS_KEY: "",
+        R2_BUCKET: "",
       }),
     ).toThrow("JWT_SECRET is required");
   });
