@@ -126,7 +126,7 @@ docker compose -f ..\..\docker-compose.yml --profile tunnel down
 
 ## การ deploy ครั้งต่อไป
 
-แทนที่ `deploy-api.ps1`:
+ใช้แทน `deploy-api.ps1` เดิม (ลบแล้ว):
 
 ```powershell
 cd apps\api
