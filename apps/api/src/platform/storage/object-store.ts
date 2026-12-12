@@ -15,6 +15,8 @@ export interface ObjectStore {
   /** Download `key` to `localPath`. Returns false when the object does not exist. */
   get(key: string, localPath: string): Promise<boolean>;
   exists(key: string): Promise<boolean>;
+  /** Size in bytes, or null when the object is missing or cannot be read. */
+  size(key: string): Promise<number | null>;
   delete(key: string): Promise<void>;
   /** Delete every object whose key starts with `prefix` (which should end with "/"). */
   deletePrefix(prefix: string): Promise<void>;
@@ -78,6 +80,14 @@ export function createR2Store(config: R2Config): ObjectStore {
       return true;
     },
     exists: (key) => client.exists(key),
+    async size(key) {
+      try {
+        return (await client.file(key).stat()).size;
+      } catch {
+        // Missing and unreachable look the same on purpose: callers only trust a number.
+        return null;
+      }
+    },
     async delete(key) {
       await client.delete(key);
     },

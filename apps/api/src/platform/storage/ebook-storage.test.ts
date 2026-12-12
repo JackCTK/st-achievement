@@ -78,6 +78,9 @@ describe("object store mirroring", () => {
       async exists(key) {
         return objects.has(key);
       },
+      async size(key) {
+        return objects.get(key)?.length ?? null;
+      },
       async delete(key) {
         objects.delete(key);
       },
