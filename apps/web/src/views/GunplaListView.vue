@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { api, type GunplaKitSummary } from "../api/client";
+import { api, type GunplaKitStatus, type GunplaKitSummary } from "../api/client";
 import { getToken } from "../auth/token";
 import { AppShell, EmptyState, PageHeader } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
@@ -21,6 +21,24 @@ const createOpen = ref(false);
 const creating = ref(false);
 const formName = ref("");
 const formNotes = ref("");
+const statusFilter = ref<"all" | GunplaKitStatus>("all");
+
+const statusTabs = computed(() => {
+  const count = (status: GunplaKitStatus) =>
+    kits.value.filter((kit) => kit.status === status).length;
+  return [
+    { label: `${t("gunpla.filterAll")} (${kits.value.length})`, value: "all" as const },
+    { label: `${t("gunpla.statusNotStarted")} (${count("not_started")})`, value: "not_started" as const },
+    { label: `${t("gunpla.statusBuilding")} (${count("building")})`, value: "building" as const },
+    { label: `${t("gunpla.statusBuilt")} (${count("built")})`, value: "built" as const },
+  ];
+});
+
+const visibleKits = computed(() =>
+  statusFilter.value === "all"
+    ? kits.value
+    : kits.value.filter((kit) => kit.status === statusFilter.value),
+);
 
 async function load() {
   loading.value = true;
@@ -120,8 +138,22 @@ onMounted(async () => {
       </template>
     </EmptyState>
 
-    <ul v-else class="mt-8 space-y-3">
-      <li v-for="kit in kits" :key="kit.id">
+    <template v-else>
+    <SelectButton
+      v-model="statusFilter"
+      :options="statusTabs"
+      option-label="label"
+      option-value="value"
+      :allow-empty="false"
+      class="mt-6 w-full"
+    />
+
+    <p v-if="!visibleKits.length" class="mt-8 text-center text-sm text-[color:var(--color-ink-soft)]">
+      {{ t("gunpla.emptyFilter") }}
+    </p>
+
+    <ul v-else class="mt-5 space-y-3">
+      <li v-for="kit in visibleKits" :key="kit.id">
         <RouterLink
           :to="{ name: 'gunpla-detail', params: { id: String(kit.id) } }"
           class="block rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4 transition hover:-translate-y-0.5"
@@ -148,6 +180,7 @@ onMounted(async () => {
         </RouterLink>
       </li>
     </ul>
+    </template>
 
     <Dialog
       v-model:visible="createOpen"
