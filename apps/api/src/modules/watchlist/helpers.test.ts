@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   compareWatchlistTitles,
+  escapeLikePattern,
   isWatchlistMediaType,
   isWatchlistSource,
   normalizeRating,
@@ -178,5 +179,15 @@ describe("toWatchlistDto", () => {
     expect(dto.seasons).toEqual([]);
     expect(dto.providers[0]?.name).toBe("Netflix");
     expect(dto.providersRegion).toBe("TH");
+  });
+});
+
+describe("escapeLikePattern", () => {
+  test("escapes LIKE wildcards and backslashes", () => {
+    expect(escapeLikePattern("100%_match\\")).toBe("100\\%\\_match\\\\");
+  });
+
+  test("leaves ordinary text untouched", () => {
+    expect(escapeLikePattern("Dune Part Two")).toBe("Dune Part Two");
   });
 });
