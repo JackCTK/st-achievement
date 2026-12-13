@@ -16,8 +16,13 @@ export type AuthUser = {
   steamId: string | null;
   personaName: string;
   avatarUrl: string;
+  role: "user" | "admin";
   config: UserConfigDto;
 };
+
+export function toRole(value: string): "user" | "admin" {
+  return value === "admin" ? "admin" : "user";
+}
 
 const AUTH_USER_TTL_MS = 30_000;
 
@@ -44,6 +49,7 @@ export async function buildAuthUser(user: User): Promise<AuthUser> {
     steamId: user.steamId,
     personaName: user.personaName,
     avatarUrl: user.avatarUrl,
+    role: toRole(user.role),
     config: toUserConfigDto(config),
   };
 }
@@ -69,7 +75,7 @@ async function loadAuthUser(userId: number): Promise<AuthUser | null> {
     .where(eq(users.id, userId))
     .limit(1);
 
-  if (!row?.user) {
+  if (!row?.user || row.user.disabledAt) {
     return null;
   }
 
@@ -80,6 +86,7 @@ async function loadAuthUser(userId: number): Promise<AuthUser | null> {
     steamId: row.user.steamId,
     personaName: row.user.personaName,
     avatarUrl: row.user.avatarUrl,
+    role: toRole(row.user.role),
     config: toUserConfigDto(config),
   };
   authUserCache.set(userId, { at: Date.now(), user: authUser });
@@ -119,6 +126,14 @@ export function requireUser(user: AuthUser | null): AuthUser {
     throw new Error("UNAUTHORIZED");
   }
   return user;
+}
+
+export function requireAdmin(user: AuthUser | null): AuthUser {
+  const current = requireUser(user);
+  if (current.role !== "admin") {
+    throw new Error("FORBIDDEN");
+  }
+  return current;
 }
 
 export function requireSteamId(user: AuthUser): string {

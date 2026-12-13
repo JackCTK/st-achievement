@@ -16,6 +16,7 @@ message AuthUser {
   string persona_name = 4;
   string avatar_url = 5;
   UserConfig config = 6;
+  string role = 7;
 }
 
 message AuthSession {

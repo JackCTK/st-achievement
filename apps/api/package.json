@@ -11,7 +11,8 @@
     "test:integration": "bun test --concurrency=1 src/test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/db/migrate.ts",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "admin:set": "bun run src/scripts/set-admin.ts"
   },
   "dependencies": {
     "@elysiajs/cors": "^1.4.3",

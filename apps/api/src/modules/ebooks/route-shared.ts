@@ -27,7 +27,7 @@ export async function resolveDownloadUser(
   const userId = Number(payload.sub);
   if (!Number.isFinite(userId)) throw new Error("UNAUTHORIZED");
   const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  if (!row) throw new Error("UNAUTHORIZED");
+  if (!row || row.disabledAt) throw new Error("UNAUTHORIZED");
   return await toAuthUser(row);
 }
 

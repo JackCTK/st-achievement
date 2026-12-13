@@ -1,0 +1,226 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { api, ApiError, type AppLocale, type CopyPlatform } from "../../api/client";
+import { flatten, missingPlaceholders } from "../../admin/copy-utils";
+import { AppCard, AppShell, PageHeader } from "../../design-system";
+import { bundledMessages } from "../../i18n";
+import { refreshCopyNow } from "../../i18n/copy-overrides";
+import AdminTabs from "./AdminTabs.vue";
+
+const LOCALES: AppLocale[] = ["en", "th"];
+const STEP = 40;
+
+const { t } = useI18n();
+
+const platform = ref<CopyPlatform>("web");
+const search = ref("");
+const onlyOverridden = ref(false);
+const shown = ref(STEP);
+const loading = ref(false);
+const error = ref<string | null>(null);
+const busyCell = ref<string | null>(null);
+
+const bundled = reactive<Record<AppLocale, Record<string, string>>>({ en: {}, th: {} });
+const overrides = reactive<Record<AppLocale, Record<string, string>>>({ en: {}, th: {} });
+const drafts = reactive<Record<string, string>>({});
+
+const platformOptions = computed(() => [
+  { label: t("admin.platformWeb"), value: "web" as const },
+  { label: t("admin.platformAndroid"), value: "android" as const },
+]);
+
+const cell = (locale: AppLocale, key: string) => `${locale}:${key}`;
+const effective = (locale: AppLocale, key: string) =>
+  overrides[locale][key] ?? bundled[locale][key] ?? "";
+const current = (locale: AppLocale, key: string) => drafts[cell(locale, key)] ?? effective(locale, key);
+const isDirty = (locale: AppLocale, key: string) => current(locale, key) !== effective(locale, key);
+
+const allKeys = computed(() => {
+  const keys = new Set([...Object.keys(bundled.en), ...Object.keys(bundled.th)]);
+  for (const locale of LOCALES) for (const key of Object.keys(overrides[locale])) keys.add(key);
+  return [...keys].sort();
+});
+
+const filtered = computed(() => {
+  const needle = search.value.trim().toLowerCase();
+  return allKeys.value.filter((key) => {
+    if (onlyOverridden.value && !LOCALES.some((l) => key in overrides[l])) return false;
+    if (!needle) return true;
+    return (
+      key.toLowerCase().includes(needle) ||
+      LOCALES.some((l) => effective(l, key).toLowerCase().includes(needle))
+    );
+  });
+});
+
+const visible = computed(() => filtered.value.slice(0, shown.value));
+
+function message(err: unknown) {
+  return err instanceof ApiError || err instanceof Error ? err.message : t("admin.genericError");
+}
+
+async function load() {
+  loading.value = true;
+  error.value = null;
+  for (const k of Object.keys(drafts)) delete drafts[k];
+  shown.value = STEP;
+  try {
+    if (platform.value === "web") {
+      bundled.en = flatten(bundledMessages.en);
+      bundled.th = flatten(bundledMessages.th);
+    } else {
+      const [en, th] = await Promise.all([
+        import("../../admin/android-copy.en.json"),
+        import("../../admin/android-copy.th.json"),
+      ]);
+      bundled.en = { ...en.default } as Record<string, string>;
+      bundled.th = { ...th.default } as Record<string, string>;
+    }
+    const [en, th] = await Promise.all(
+      LOCALES.map((l) => api.adminListCopy(platform.value, l)),
+    );
+    overrides.en = en!.messages;
+    overrides.th = th!.messages;
+  } catch (err) {
+    error.value = message(err);
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(load);
+watch(platform, load);
+watch([search, onlyOverridden], () => (shown.value = STEP));
+
+function missing(locale: AppLocale, key: string) {
+  const base = bundled[locale][key];
+  return base ? missingPlaceholders(platform.value, base, current(locale, key)) : [];
+}
+
+async function save(locale: AppLocale, key: string) {
+  const id = cell(locale, key);
+  busyCell.value = id;
+  error.value = null;
+  try {
+    const value = current(locale, key);
+    if (value === bundled[locale][key]) {
+      // Same as bundled text: drop the override rather than store a duplicate.
+      await api.adminRevertCopy(platform.value, locale, key);
+      delete overrides[locale][key];
+    } else {
+      await api.adminSetCopy(platform.value, locale, key, value);
+      overrides[locale][key] = value;
+    }
+    delete drafts[id];
+    if (platform.value === "web") await refreshCopyNow(locale);
+  } catch (err) {
+    error.value = message(err);
+  } finally {
+    busyCell.value = null;
+  }
+}
+
+async function revert(locale: AppLocale, key: string) {
+  const id = cell(locale, key);
+  busyCell.value = id;
+  error.value = null;
+  try {
+    await api.adminRevertCopy(platform.value, locale, key);
+    delete overrides[locale][key];
+    delete drafts[id];
+    if (platform.value === "web") await refreshCopyNow(locale);
+  } catch (err) {
+    error.value = message(err);
+  } finally {
+    busyCell.value = null;
+  }
+}
+</script>
+
+<template>
+  <AppShell>
+    <PageHeader class="mb-6" :title="t('admin.title')" :subtitle="t('admin.copySubtitle')" />
+    <AdminTabs />
+
+    <AppCard>
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SelectButton
+          v-model="platform"
+          :options="platformOptions"
+          option-label="label"
+          option-value="value"
+          :allow-empty="false"
+        />
+        <InputText v-model="search" fluid :placeholder="t('admin.searchCopy')" class="sm:flex-1" />
+        <label class="flex items-center gap-2 text-sm whitespace-nowrap">
+          <input v-model="onlyOverridden" type="checkbox" />
+          {{ t("admin.onlyEdited") }}
+        </label>
+      </div>
+
+      <Message v-if="error" class="mb-3" severity="error" size="small">{{ error }}</Message>
+      <LoadingBlock v-if="loading" />
+
+      <div v-else class="flex flex-col gap-4">
+        <p v-if="!visible.length" class="py-6 text-center text-[color:var(--color-mist)]">
+          {{ t("admin.noKeys") }}
+        </p>
+        <article
+          v-for="key in visible"
+          :key="key"
+          class="border-b border-[color:var(--color-panel-ink)]/20 pb-4"
+        >
+          <code class="text-xs font-semibold break-all">{{ key }}</code>
+          <div class="mt-2 grid gap-3 md:grid-cols-2">
+            <div v-for="locale in LOCALES" :key="locale">
+              <div class="mb-1 flex items-center gap-2 text-xs uppercase">
+                {{ locale }}
+                <ctk-badge v-if="locale && key in overrides[locale]" variant="accent">{{ t("admin.edited") }}</ctk-badge>
+              </div>
+              <Textarea
+                fluid
+                auto-resize
+                rows="2"
+                :maxlength="4000"
+                :model-value="current(locale, key)"
+                @update:model-value="(v: string) => (drafts[cell(locale, key)] = v)"
+              />
+              <Message v-if="missing(locale, key).length" class="mt-1" severity="warn" size="small">
+                {{ t("admin.missingPlaceholders", { list: missing(locale, key).join(" ") }) }}
+              </Message>
+              <p v-if="key in overrides[locale] || bundled[locale][key] !== undefined" class="mt-1 text-xs text-[color:var(--color-mist)]">
+                {{ t("admin.original") }}: {{ bundled[locale][key] ?? "—" }}
+              </p>
+              <div class="mt-2 flex gap-2">
+                <Button
+                  size="small"
+                  :label="t('common.save')"
+                  :disabled="!isDirty(locale, key) || busyCell === cell(locale, key)"
+                  @click="save(locale, key)"
+                />
+                <Button
+                  v-if="key in overrides[locale]"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  :label="t('admin.revert')"
+                  :disabled="busyCell === cell(locale, key)"
+                  @click="revert(locale, key)"
+                />
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <Button
+          v-if="filtered.length > shown"
+          severity="secondary"
+          outlined
+          :label="t('admin.showMore', { shown: visible.length, total: filtered.length })"
+          @click="shown += STEP"
+        />
+      </div>
+    </AppCard>
+  </AppShell>
+</template>
