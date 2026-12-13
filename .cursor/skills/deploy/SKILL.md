@@ -120,9 +120,9 @@ No force-push. No `--no-verify`. No amend unless normal amend rules apply.
 
 ## 5. API on Fly.io (conditional)
 
-The API runs on Fly.io (app `st-achievement-api`, one machine in `sin`). Pushing to `main` does not deploy it: the GitHub workflow only deploys web.
+The API runs on Fly.io (app `st-achievement-api`, one machine in `sin`). Pushing to `main` with changes under `apps/api/**` (not `.md` files) deploys the API automatically through `.github/workflows/deploy-api.yml` (unit tests, `flyctl deploy --remote-only --ha=false`, health check). So after step 4 for a branch merged to `main`, watch that run instead of deploying by hand: `gh run list --workflow deploy-api.yml --limit 1`. Deploy manually (below) only when the workflow failed or the user asks, and ask before doing so.
 
-**Only if this deploy included API changes** (from step 1: `apps/api/**`), ask the user before deploying (Fly billing and secrets are theirs), then deploy from `apps/api`:
+**Only to deploy by hand** (the workflow failed, or the user asks) for a deploy that included API changes (from step 1: `apps/api/**`), ask the user first (Fly billing and secrets are theirs), then deploy from `apps/api`:
 
 ```powershell
 $fly = "C:\Users\SFS-RTFV\AppData\Local\Microsoft\WinGet\Packages\Fly-io.flyctl_Microsoft.Winget.Source_8wekyb3d8bbwe\flyctl.exe"
