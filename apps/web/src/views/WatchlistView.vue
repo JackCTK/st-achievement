@@ -49,9 +49,18 @@ const listQuery = ref("");
 
 function onListDraft(event: Event) {
   listDraft.value = (event as CustomEvent<{ value: string }>).detail?.value ?? "";
+  // Emptying the box (backspace) resets the list without needing another submit.
+  if (!listDraft.value.trim()) listQuery.value = "";
 }
 
-function submitListSearch() {
+function onListClear() {
+  listDraft.value = "";
+  listQuery.value = "";
+}
+
+function submitListSearch(event?: Event) {
+  const fromEvent = (event as CustomEvent<{ value?: string }> | undefined)?.detail?.value;
+  if (typeof fromEvent === "string") listDraft.value = fromEvent;
   const next = listDraft.value.trim();
   if (next === listQuery.value) return;
   listQuery.value = next;
@@ -463,6 +472,7 @@ onMounted(async () => {
           :placeholder="t('watchlist.searchPlaceholder')"
           :label="t('watchlist.search')"
           @ctk-input="onListDraft"
+          @ctk-clear="onListClear"
           @ctk-search="submitListSearch"
         />
         <Button
