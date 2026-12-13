@@ -422,6 +422,7 @@
     "offerRent": "เช่า",
     "offerBuy": "ซื้อ",
     "pageOf": "หน้า {page} จาก {pageCount}",
+    "pageSummary": "แสดง {from}–{to} จาก {total} รายการ · หน้า {page} จาก {pageCount}",
     "showingFiltered": "แสดง {shown} จาก {filtered}",
     "prevPage": "หน้าก่อน",
     "nextPage": "หน้าถัดไป"
@@ -547,6 +548,7 @@
     "failed": "ผูก Steam ID ไม่สำเร็จ"
   },
   "ebooks": {
+    "pageSummary": "แสดง {from}–{to} จาก {total} เล่ม · หน้า {page} จาก {pageCount}",
     "title": "คลังอีบุ๊ก",
     "subtitle": "อัปโหลด PDF หรืออัลบั้มรูป จัดโฟลเดอร์ และอ่านต่อจากหน้าที่ค้างไว้",
     "clearCache": "ล้างแคชออฟไลน์",

@@ -80,9 +80,16 @@ const emptyHint = computed(() => {
   return t("watchlist.emptyFilter");
 });
 
-const pageLabel = computed(() =>
-  t("watchlist.pageOf", { page: page.value, pageCount: pageCount.value }),
-);
+const pageSummary = computed(() => {
+  const from = filteredCount.value === 0 ? 0 : (page.value - 1) * pageSize.value + 1;
+  return t("watchlist.pageSummary", {
+    from,
+    to: from === 0 ? 0 : from + items.value.length - 1,
+    total: filteredCount.value,
+    page: page.value,
+    pageCount: pageCount.value,
+  });
+});
 
 function mediaLabel(type: WatchlistMediaType): string {
   if (type === "movie") return t("watchlist.movie");
@@ -379,14 +386,11 @@ function closeSearch() {
   searchError.value = null;
 }
 
-function goPrevPage() {
-  if (page.value <= 1) return;
-  page.value -= 1;
-}
-
-function goNextPage() {
-  if (page.value >= pageCount.value) return;
-  page.value += 1;
+function onPagination(event: Event) {
+  const next = (event as CustomEvent<{ page: number }>).detail?.page;
+  if (!next || next === page.value) return;
+  page.value = next;
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 watch([mediaFilter, watchedFilter, sort], () => {
@@ -592,34 +596,15 @@ onMounted(async () => {
 
     <div
       v-if="!loading && filteredCount > 0"
-      class="mt-6 flex flex-col items-center justify-between gap-3 sm:flex-row"
+      class="mt-6 flex flex-col items-center gap-3"
     >
-      <p class="text-xs text-[color:var(--color-mist)]">
-        {{ t("watchlist.showingFiltered", { shown: items.length, filtered: filteredCount }) }}
-        · {{ pageLabel }}
-      </p>
-      <div class="flex gap-2">
-        <Button
-          type="button"
-          size="small"
-          severity="secondary"
-          outlined
-          icon="pi pi-chevron-left"
-          :disabled="page <= 1"
-          :aria-label="t('watchlist.prevPage')"
-          @click="goPrevPage"
-        />
-        <Button
-          type="button"
-          size="small"
-          severity="secondary"
-          outlined
-          icon="pi pi-chevron-right"
-          :disabled="page >= pageCount"
-          :aria-label="t('watchlist.nextPage')"
-          @click="goNextPage"
-        />
-      </div>
+      <p class="text-xs text-[color:var(--color-mist)]">{{ pageSummary }}</p>
+      <ctk-pagination
+        v-if="pageCount > 1"
+        :page.prop="page"
+        :total-pages.prop="pageCount"
+        @ctk-page-change="onPagination"
+      />
     </div>
 
     <p class="mt-8 text-center text-[11px] text-[color:var(--color-mist)]/80">
