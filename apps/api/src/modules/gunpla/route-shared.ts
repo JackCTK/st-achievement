@@ -1,0 +1,343 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { Elysia, t } from "elysia";
+import { db } from "../../db";
+import { gunplaKits, gunplaParts, gunplaRunners, gunplaSectionParts, gunplaSections } from "../../db/schema";
+import { iso, nextAppendPartNumbers, sortPartsForCountSync, summarizeParts, summarizeSections, uniqueRunnerCodes } from "./helpers";
+
+export const runnerDto = t.Object({
+  id: t.Number(),
+  kitId: t.Number(),
+  code: t.String(),
+  colors: t.String(),
+  plateCount: t.Number(),
+  pieceCountEstimate: t.Number(),
+  partCount: t.Number(),
+  linkedCount: t.Number(),
+  sortOrder: t.Number(),
+  createdAt: t.String(),
+});
+
+export const partDto = t.Object({
+  id: t.Number(),
+  kitId: t.Number(),
+  runnerId: t.Number(),
+  sectionIds: t.Array(t.Number()),
+  sectionNames: t.Array(t.String()),
+  partNumber: t.String(),
+  runnerCode: t.String(),
+  runnerColors: t.String(),
+  label: t.String(),
+  isCut: t.Boolean(),
+  cutAt: t.Union([t.String(), t.Null()]),
+  createdAt: t.String(),
+});
+
+export const sectionDto = t.Object({
+  id: t.Number(),
+  kitId: t.Number(),
+  name: t.String(),
+  sortOrder: t.Number(),
+  createdAt: t.String(),
+  partCount: t.Number(),
+  cutCount: t.Number(),
+  isComplete: t.Boolean(),
+  runnerCodes: t.Array(t.String()),
+  parts: t.Array(partDto),
+});
+
+export const kitSummaryDto = t.Object({
+  id: t.Number(),
+  userId: t.Number(),
+  name: t.String(),
+  notes: t.String(),
+  createdAt: t.String(),
+  updatedAt: t.String(),
+  partCount: t.Number(),
+  cutCount: t.Number(),
+  sectionCount: t.Number(),
+  completeSectionCount: t.Number(),
+});
+
+export const kitDetailDto = t.Object({
+  id: t.Number(),
+  userId: t.Number(),
+  name: t.String(),
+  notes: t.String(),
+  createdAt: t.String(),
+  updatedAt: t.String(),
+  partCount: t.Number(),
+  cutCount: t.Number(),
+  sectionCount: t.Number(),
+  completeSectionCount: t.Number(),
+  runners: t.Array(runnerDto),
+  sections: t.Array(sectionDto),
+  parts: t.Array(partDto),
+});
+
+export function toPartDto(
+  row: typeof gunplaParts.$inferSelect,
+  runner: { code: string; colors: string },
+  sectionIds: number[],
+  sectionNames: string[],
+) {
+  return {
+    id: row.id,
+    kitId: row.kitId,
+    runnerId: row.runnerId,
+    sectionIds,
+    sectionNames,
+    partNumber: row.partNumber,
+    runnerCode: runner.code,
+    runnerColors: runner.colors,
+    label: `${runner.code}-${row.partNumber}`,
+    isCut: row.isCut,
+    cutAt: iso(row.cutAt),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function requireOwnedKit(userId: number, kitId: number) {
+  if (!Number.isFinite(kitId) || kitId <= 0) throw new Error("NOT_FOUND");
+  const [kit] = await db
+    .select()
+    .from(gunplaKits)
+    .where(and(eq(gunplaKits.id, kitId), eq(gunplaKits.userId, userId)))
+    .limit(1);
+  if (!kit) throw new Error("NOT_FOUND");
+  return kit;
+}
+
+export async function touchKit(kitId: number) {
+  await db
+    .update(gunplaKits)
+    .set({ updatedAt: new Date() })
+    .where(eq(gunplaKits.id, kitId));
+}
+
+export async function linkedPartIds(partIds: number[]): Promise<Set<number>> {
+  if (!partIds.length) return new Set();
+  const rows = await db
+    .select({ partId: gunplaSectionParts.partId })
+    .from(gunplaSectionParts)
+    .where(inArray(gunplaSectionParts.partId, partIds));
+  return new Set(rows.map((row) => row.partId));
+}
+
+export async function syncRunnerParts(
+  kitId: number,
+  runnerId: number,
+  targetCount: number,
+) {
+  const existing = await db
+    .select()
+    .from(gunplaParts)
+    .where(and(eq(gunplaParts.kitId, kitId), eq(gunplaParts.runnerId, runnerId)));
+
+  const sorted = sortPartsForCountSync(existing);
+  if (targetCount < sorted.length) {
+    const keep = sorted.slice(0, targetCount);
+    const remove = sorted.slice(targetCount);
+    const linked = await linkedPartIds(remove.map((part) => part.id));
+    if (linked.size > 0) throw new Error("PARTS_LINKED");
+    if (remove.length) {
+      await db.delete(gunplaParts).where(
+        inArray(
+          gunplaParts.id,
+          remove.map((part) => part.id),
+        ),
+      );
+    }
+    return keep.length;
+  }
+
+  if (targetCount > sorted.length) {
+    const numbers = nextAppendPartNumbers(
+      sorted.map((part) => part.partNumber),
+      targetCount - sorted.length,
+    );
+    if (numbers.length) {
+      await db.insert(gunplaParts).values(
+        numbers.map((partNumber) => ({
+          kitId,
+          runnerId,
+          partNumber,
+        })),
+      );
+    }
+  }
+  return targetCount;
+}
+
+export async function loadKitDetail(userId: number, kitId: number) {
+  const kit = await requireOwnedKit(userId, kitId);
+  const runners = await db
+    .select()
+    .from(gunplaRunners)
+    .where(eq(gunplaRunners.kitId, kit.id))
+    .orderBy(asc(gunplaRunners.code), asc(gunplaRunners.id));
+  const sections = await db
+    .select()
+    .from(gunplaSections)
+    .where(eq(gunplaSections.kitId, kit.id))
+    .orderBy(asc(gunplaSections.sortOrder), asc(gunplaSections.id));
+  const parts = await db
+    .select()
+    .from(gunplaParts)
+    .where(eq(gunplaParts.kitId, kit.id))
+    .orderBy(asc(gunplaParts.id));
+
+  const memberships = parts.length
+    ? await db
+        .select()
+        .from(gunplaSectionParts)
+        .where(
+          inArray(
+            gunplaSectionParts.partId,
+            parts.map((part) => part.id),
+          ),
+        )
+    : [];
+
+  const runnerById = new Map(runners.map((runner) => [runner.id, runner]));
+  const sectionNameById = new Map(sections.map((section) => [section.id, section.name]));
+  const sectionIdsByPart = new Map<number, number[]>();
+  for (const row of memberships) {
+    const list = sectionIdsByPart.get(row.partId) ?? [];
+    list.push(row.sectionId);
+    sectionIdsByPart.set(row.partId, list);
+  }
+
+  const partDtos = parts.map((part) => {
+    const runner = runnerById.get(part.runnerId);
+    const sectionIds = (sectionIdsByPart.get(part.id) ?? [])
+      .slice()
+      .sort((a, b) => a - b);
+    const sectionNames = sectionIds
+      .map((id) => sectionNameById.get(id))
+      .filter((name): name is string => Boolean(name));
+    return toPartDto(
+      part,
+      { code: runner?.code ?? "?", colors: runner?.colors ?? "" },
+      sectionIds,
+      sectionNames,
+    );
+  });
+
+  const partsBySection = new Map<number, typeof partDtos>();
+  for (const section of sections) partsBySection.set(section.id, []);
+  for (const part of partDtos) {
+    for (const sectionId of part.sectionIds) {
+      const list = partsBySection.get(sectionId) ?? [];
+      list.push(part);
+      partsBySection.set(sectionId, list);
+    }
+  }
+
+  const partsByRunner = new Map<number, typeof partDtos>();
+  for (const runner of runners) partsByRunner.set(runner.id, []);
+  for (const part of partDtos) {
+    const list = partsByRunner.get(part.runnerId) ?? [];
+    list.push(part);
+    partsByRunner.set(part.runnerId, list);
+  }
+
+  const sectionDtos = sections.map((section) => {
+    const sectionParts = partsBySection.get(section.id) ?? [];
+    const summary = summarizeParts(sectionParts);
+    return {
+      id: section.id,
+      kitId: section.kitId,
+      name: section.name,
+      sortOrder: section.sortOrder,
+      createdAt: section.createdAt.toISOString(),
+      partCount: summary.partCount,
+      cutCount: summary.cutCount,
+      isComplete: summary.isComplete,
+      runnerCodes: uniqueRunnerCodes(sectionParts),
+      parts: sectionParts,
+    };
+  });
+
+  const sectionTotals = summarizeSections(
+    sectionDtos.map((section) => ({ id: section.id, parts: section.parts })),
+  );
+  const kitPartsSummary = summarizeParts(partDtos);
+
+  return {
+    id: kit.id,
+    userId: kit.userId,
+    name: kit.name,
+    notes: kit.notes,
+    createdAt: kit.createdAt.toISOString(),
+    updatedAt: kit.updatedAt.toISOString(),
+    partCount: kitPartsSummary.partCount,
+    cutCount: kitPartsSummary.cutCount,
+    sectionCount: sectionTotals.sectionCount,
+    completeSectionCount: sectionTotals.completeSectionCount,
+    runners: runners.map((runner) => {
+      const runnerParts = partsByRunner.get(runner.id) ?? [];
+      return {
+        id: runner.id,
+        kitId: runner.kitId,
+        code: runner.code,
+        colors: runner.colors,
+        plateCount: runner.plateCount,
+        pieceCountEstimate: runner.pieceCountEstimate,
+        partCount: runnerParts.length,
+        linkedCount: runnerParts.filter((part) => part.sectionIds.length > 0).length,
+        sortOrder: runner.sortOrder,
+        createdAt: runner.createdAt.toISOString(),
+      };
+    }),
+    sections: sectionDtos,
+    parts: partDtos,
+  };
+}
+
+export const gunplaErrors = new Elysia({ name: "gunpla-errors" })
+  .onError({ as: "scoped" }, ({ error, set }) => {
+    if (error instanceof Error && error.message === "UNAUTHORIZED") {
+      set.status = 401;
+      return { error: "Unauthorized" };
+    }
+    if (error instanceof Error && error.message === "NOT_FOUND") {
+      set.status = 404;
+      return { error: "Not found" };
+    }
+    if (error instanceof Error && error.message === "INVALID_NAME") {
+      set.status = 400;
+      return { error: "Name is required" };
+    }
+    if (error instanceof Error && error.message === "INVALID_RUNNER") {
+      set.status = 400;
+      return { error: "Runner code is required" };
+    }
+    if (error instanceof Error && error.message === "INVALID_PART") {
+      set.status = 400;
+      return { error: "Part number is required" };
+    }
+    if (error instanceof Error && error.message === "INVALID_AMOUNT") {
+      set.status = 400;
+      return { error: "Piece count must be a non-negative integer" };
+    }
+    if (error instanceof Error && error.message === "INVALID_PLATE_COUNT") {
+      set.status = 400;
+      return { error: "Plate count must be an integer of at least 1" };
+    }
+    if (error instanceof Error && error.message === "DUPLICATE_RUNNER") {
+      set.status = 409;
+      return { error: "Runner code already exists on this kit" };
+    }
+    if (error instanceof Error && error.message === "DUPLICATE_PART") {
+      set.status = 409;
+      return { error: "That runner part number is already used" };
+    }
+    if (error instanceof Error && error.message === "PARTS_LINKED") {
+      set.status = 409;
+      return { error: "Unlink parts from sections before reducing the piece count" };
+    }
+    if (error instanceof Error && error.message === "RUNNER_HAS_LINKS") {
+      set.status = 409;
+      return { error: "Unlink all parts from sections before deleting this runner" };
+    }
+  });
