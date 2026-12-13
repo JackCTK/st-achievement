@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package admin;
+
+// Admin user management responses. Error bodies are never protobuf.
+
+message AdminUser {
+  int32 id = 1;
+  string username = 2;
+  optional string steam_id = 3;
+  string persona_name = 4;
+  string role = 5;
+  bool disabled = 6;
+  string created_at = 7;
+}
+
+message UsersResponse {
+  repeated AdminUser users = 1;
+  int32 total = 2;
+}
+
+message UserResponse {
+  AdminUser user = 1;
+}

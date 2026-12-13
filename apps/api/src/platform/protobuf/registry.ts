@@ -1,3 +1,4 @@
+import { adminProtobufRoutes } from "../../modules/admin/protobuf-routes";
 import { ebooksProtobufRoutes } from "../../modules/ebooks/protobuf-routes";
 import { gamesProtobufRoutes } from "../../modules/games/protobuf-routes";
 import { gunplaProtobufRoutes } from "../../modules/gunpla/protobuf-routes";
@@ -8,6 +9,7 @@ import { platformProtobufRoutes } from "../protobuf-routes";
 /** Every route that can answer in protobuf: "METHOD /pattern" → message full name. */
 export const protobufRoutes: Record<string, string> = {
   ...platformProtobufRoutes,
+  ...adminProtobufRoutes,
   ...gamesProtobufRoutes,
   ...ebooksProtobufRoutes,
   ...gunplaProtobufRoutes,

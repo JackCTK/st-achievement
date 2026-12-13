@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { copyOverrides, users } from "../db/schema";
 import { invalidateAuthUserCache } from "../platform/auth/plugin";
-import { deleteUser, ensureDb, json, registerUser, type AuthSession } from "./helpers";
+import { PROTOBUF_CONTENT_TYPE, getMessageType } from "../platform/protobuf/codec";
+import { deleteUser, ensureDb, getApp, json, registerUser, type AuthSession } from "./helpers";
 
 const created: AuthSession[] = [];
 
@@ -30,6 +31,24 @@ describe("admin api", () => {
     expect((await json("/admin/users", { token: normal.token })).status).toBe(403);
     const me = await json<{ role: string }>("/auth/me", { token: normal.token });
     expect(me.body.role).toBe("user");
+  });
+
+  test("lists users as protobuf when asked", async () => {
+    expect(await ensureDb()).toBe(true);
+    const admin = await makeUser("adm_p", "admin");
+    const res = await getApp().handle(
+      new Request(`http://localhost/admin/users?q=${encodeURIComponent(admin.username)}`, {
+        headers: { authorization: `Bearer ${admin.token}`, accept: PROTOBUF_CONTENT_TYPE },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("admin.UsersResponse");
+    const type = getMessageType("admin.UsersResponse");
+    const decoded = type.toObject(type.decode(new Uint8Array(await res.arrayBuffer())), {
+      defaults: true,
+    }) as { users: { id: number; username: string; role: string }[]; total: number };
+    expect(decoded.total).toBe(1);
+    expect(decoded.users[0]).toMatchObject({ id: admin.userId, username: admin.username, role: "admin" });
   });
 
   test("list, search, role, suspend, reset password, delete", async () => {
