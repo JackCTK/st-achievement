@@ -46,13 +46,13 @@ const unitSuggestions = ["pcs", "bottle", "roll", "box", "bag", "ml", "g", "pack
 
 const statusOptions = computed(() => [
   { label: t("supplies.filterLow"), value: "low" as const },
-  { label: t("supplies.filterAll"), value: "all" as const },
+  { label: t("common.all"), value: "all" as const },
   { label: t("supplies.filterOk"), value: "ok" as const },
 ]);
 
 const sortOptions = computed(() => [
   { label: t("supplies.sortLowFirst"), value: "low-first" as const },
-  { label: t("supplies.sortName"), value: "name" as const },
+  { label: t("common.name"), value: "name" as const },
   { label: t("supplies.sortRecent"), value: "recent" as const },
 ]);
 
@@ -412,7 +412,7 @@ onMounted(async () => {
     >
       <div class="flex flex-col gap-3">
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-name">{{ t("supplies.name") }}</label>
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-name">{{ t("common.name") }}</label>
           <InputText id="supply-name" v-model="formName" class="mt-2 w-full" maxlength="120" :placeholder="t('supplies.namePlaceholder')" />
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -445,7 +445,7 @@ onMounted(async () => {
           />
         </div>
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-notes">{{ t("supplies.notes") }}</label>
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-notes">{{ t("common.notes") }}</label>
           <Textarea id="supply-notes" v-model="formNotes" class="mt-2 w-full" rows="2" maxlength="2000" auto-resize />
         </div>
       </div>

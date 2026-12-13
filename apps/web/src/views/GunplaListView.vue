@@ -27,7 +27,7 @@ const statusTabs = computed(() => {
   const count = (status: GunplaKitStatus) =>
     kits.value.filter((kit) => kit.status === status).length;
   return [
-    { label: `${t("gunpla.filterAll")} (${kits.value.length})`, value: "all" as const },
+    { label: `${t("common.all")} (${kits.value.length})`, value: "all" as const },
     { label: `${t("gunpla.statusNotStarted")} (${count("not_started")})`, value: "not_started" as const },
     { label: `${t("gunpla.statusBuilding")} (${count("building")})`, value: "building" as const },
     { label: `${t("gunpla.statusBuilt")} (${count("built")})`, value: "built" as const },
@@ -193,7 +193,7 @@ onMounted(async () => {
       </label>
       <InputText id="gunpla-kit-name" v-model="formName" class="w-full" :placeholder="t('gunpla.kitNamePlaceholder')" />
       <label class="mb-1 mt-4 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]" for="gunpla-kit-notes">
-        {{ t("gunpla.notes") }}
+        {{ t("common.notes") }}
       </label>
       <Textarea id="gunpla-kit-notes" v-model="formNotes" class="w-full" rows="3" auto-resize />
       <p class="mt-3 text-xs text-[color:var(--color-mist)]">{{ t("gunpla.seedHint") }}</p>

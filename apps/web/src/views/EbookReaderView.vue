@@ -908,13 +908,13 @@ onUnmounted(() => {
         class="mb-4 block"
         :value.prop="loadPercent"
         :max.prop="100"
-        :label="t('ebookReader.loading')"
+        :label="t('common.loading')"
       />
       <LoadingBlock
         :label="
           loadPercent != null && !isAlbum && !loadFromCache
-            ? `${t('ebookReader.loading')} ${loadPercent}%`
-            : t('ebookReader.loading')
+            ? `${t('common.loading')} ${loadPercent}%`
+            : t('common.loading')
         "
       />
     </div>

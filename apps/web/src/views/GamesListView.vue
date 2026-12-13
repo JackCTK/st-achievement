@@ -71,7 +71,7 @@ const sortKey = ref<SortKey>(readSortKey());
 const sortDir = ref<SortDir>(readSortDir());
 const sortKeyOptions = computed(() => [
   { label: t("games.sortProgress"), value: "progress" as const },
-  { label: t("games.sortName"), value: "name" as const },
+  { label: t("common.name"), value: "name" as const },
   { label: t("games.sortPlaytime"), value: "playtime" as const },
   { label: t("games.sortLastPlayed"), value: "lastPlayed" as const },
 ]);
@@ -485,7 +485,7 @@ onMounted(async () => {
                 size="small"
                 severity="secondary"
                 outlined
-                :label="t('games.details')"
+                :label="t('common.details')"
               />
               <Button
                 type="button"
@@ -493,7 +493,7 @@ onMounted(async () => {
                 size="small"
                 severity="danger"
                 outlined
-                :label="t('games.remove')"
+                :label="t('common.remove')"
                 :disabled="busyAppId === game.appId"
                 @click="askRemoveGame(game)"
               />

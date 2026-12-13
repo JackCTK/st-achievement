@@ -38,7 +38,7 @@ const statusFilter = ref<"all" | "locked" | "unlocked">("all");
 const rareOnly = ref(false);
 const hiddenOnly = ref(false);
 const statusOptions = computed(() => [
-  { label: t("gameDetail.filterAll"), value: "all" as const },
+  { label: t("common.all"), value: "all" as const },
   { label: t("gameDetail.filterUnlocked"), value: "unlocked" as const },
   { label: t("gameDetail.filterLocked"), value: "locked" as const },
 ]);

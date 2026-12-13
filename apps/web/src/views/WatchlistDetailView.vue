@@ -328,12 +328,12 @@ onMounted(async () => {
       class="mb-4"
       :items="[
         { label: t('nav.watchlist'), to: { name: 'watchlist' } },
-        { label: item?.title || t('watchlist.loading') },
+        { label: item?.title || t('common.loading') },
       ]"
     />
 
     <Message v-if="error" severity="error" size="small">{{ error }}</Message>
-    <LoadingBlock v-else-if="authLoading || loading" :label="t('watchlist.loading')" />
+    <LoadingBlock v-else-if="authLoading || loading" :label="t('common.loading')" />
 
     <template v-else-if="item">
       <div
@@ -413,7 +413,7 @@ onMounted(async () => {
                 severity="danger"
                 outlined
                 icon="pi pi-trash"
-                :label="t('watchlist.remove')"
+                :label="t('common.remove')"
                 :disabled="busy"
                 @click="deleteOpen = true"
               />
@@ -433,7 +433,7 @@ onMounted(async () => {
 
       <section class="mt-8">
         <h2 class="font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)]">
-          {{ t("watchlist.details") }}
+          {{ t("common.details") }}
         </h2>
         <dl class="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <div class="rounded-xl border border-[color:var(--color-line)] px-3 py-2">
@@ -679,7 +679,7 @@ onMounted(async () => {
 
       <section class="mt-8">
         <h2 class="font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)]">
-          {{ t("watchlist.notes") }}
+          {{ t("common.notes") }}
         </h2>
         <Textarea v-model="notesDraft" class="mt-3 w-full" rows="4" auto-resize maxlength="2000" />
         <div class="mt-3">
@@ -715,7 +715,7 @@ onMounted(async () => {
         />
         <Button
           type="button"
-          :label="t('watchlist.remove')"
+          :label="t('common.remove')"
           severity="danger"
           :loading="busy"
           @click="confirmDelete"

@@ -81,13 +81,13 @@ const addingKey = ref<string | null>(null);
 const deleteTarget = ref<WatchlistListItem | null>(null);
 
 const mediaOptions = computed(() => [
-  { label: t("watchlist.filterAll"), value: "all" as const },
+  { label: t("common.all"), value: "all" as const },
   { label: t("watchlist.filterMovies"), value: "movie" as const },
   { label: t("watchlist.filterTv"), value: "tv" as const },
 ]);
 
 const watchedOptions = computed(() => [
-  { label: t("watchlist.filterAll"), value: "all" as const },
+  { label: t("common.all"), value: "all" as const },
   { label: t("watchlist.filterToWatch"), value: "unwatched" as const },
   { label: t("watchlist.filterWatched"), value: "watched" as const },
 ]);
@@ -462,7 +462,7 @@ onMounted(async () => {
       <template #actions>
         <Button
           type="button"
-          :label="t('watchlist.add')"
+          :label="t('common.add')"
           icon="pi pi-search"
           class="w-full sm:w-auto"
           @click="openSearch"
@@ -477,7 +477,7 @@ onMounted(async () => {
           class="min-w-0 flex-1"
           :value="listDraft"
           :placeholder="t('watchlist.searchPlaceholder')"
-          :label="t('watchlist.search')"
+          :label="t('common.search')"
           @ctk-input="onListDraft"
           @ctk-clear="onListClear"
           @ctk-search="submitListSearch"
@@ -485,7 +485,7 @@ onMounted(async () => {
         <Button
           type="submit"
           icon="pi pi-search"
-          :aria-label="t('watchlist.search')"
+          :aria-label="t('common.search')"
         />
       </form>
       <SelectButton
@@ -518,7 +518,7 @@ onMounted(async () => {
     </div>
 
     <Message v-if="error" class="mt-4" severity="error" size="small">{{ error }}</Message>
-    <LoadingBlock v-else-if="authLoading || loading" class="mt-6" :label="t('watchlist.loading')" />
+    <LoadingBlock v-else-if="authLoading || loading" class="mt-6" :label="t('common.loading')" />
 
     <EmptyState v-else-if="!items.length" class="mt-10" :title="emptyHint" />
 
@@ -636,7 +636,7 @@ onMounted(async () => {
               outlined
               icon="pi pi-trash"
               :disabled="busyId === item.id"
-              :aria-label="t('watchlist.remove')"
+              :aria-label="t('common.remove')"
               @click.stop="deleteTarget = item"
             />
           </div>
@@ -688,7 +688,7 @@ onMounted(async () => {
             class="min-w-0 flex-1"
             :value="searchQ"
             :placeholder="t('watchlist.searchPlaceholder')"
-            :label="t('watchlist.search')"
+            :label="t('common.search')"
             @ctk-input="onWatchSearch"
             @ctk-search="runSearch"
           />
@@ -696,7 +696,7 @@ onMounted(async () => {
             type="button"
             icon="pi pi-search"
             :loading="searchLoading"
-            :aria-label="t('watchlist.search')"
+            :aria-label="t('common.search')"
             @click="runSearch"
           />
         </div>
@@ -741,7 +741,7 @@ onMounted(async () => {
               icon="pi pi-plus"
               :loading="addingKey === resultKey(result)"
               :disabled="addingKey === resultKey(result)"
-              :aria-label="t('watchlist.add')"
+              :aria-label="t('common.add')"
               @click="addFromSearch(result)"
             />
           </li>
@@ -764,7 +764,7 @@ onMounted(async () => {
         <Button type="button" :label="t('common.cancel')" severity="secondary" text @click="deleteTarget = null" />
         <Button
           type="button"
-          :label="t('watchlist.remove')"
+          :label="t('common.remove')"
           severity="danger"
           :loading="busyId === deleteTarget?.id"
           @click="confirmDelete"
