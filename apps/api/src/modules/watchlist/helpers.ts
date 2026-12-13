@@ -24,6 +24,39 @@ export function compareWatchlistTitles(
   return (a.id ?? 0) - (b.id ?? 0);
 }
 
+/** Newest release year first; items without a year go last, ties fall back to title. */
+export function compareWatchlistYears(
+  a: { id?: number; title?: string | null; year?: number | null },
+  b: { id?: number; title?: string | null; year?: number | null },
+): number {
+  const ay = a.year ?? null;
+  const by = b.year ?? null;
+  if (ay === null && by !== null) return 1;
+  if (ay !== null && by === null) return -1;
+  if (ay !== null && by !== null && ay !== by) return by - ay;
+  return compareWatchlistTitles(a, b);
+}
+
+export const MAX_WATCHLIST_SEARCH_LENGTH = 100;
+
+/** Trim and cap a user search term; returns null when nothing is left to search for. */
+export function normalizeWatchlistSearch(raw: string | null | undefined): string | null {
+  const term = (raw ?? "").trim().slice(0, MAX_WATCHLIST_SEARCH_LENGTH).trim();
+  return term === "" ? null : term;
+}
+
+export type WatchlistSort = "recent" | "title" | "year";
+
+/** Order rows for the list endpoint; "recent" (default) keeps the database order. */
+export function sortWatchlistRows<T extends { id?: number; title?: string | null; year?: number | null }>(
+  rows: T[],
+  sort: WatchlistSort | string | null | undefined,
+): T[] {
+  if (sort === "title") return [...rows].sort(compareWatchlistTitles);
+  if (sort === "year") return [...rows].sort(compareWatchlistYears);
+  return rows;
+}
+
 export function stripHtml(input: string): string {
   return input
     .replace(/<br\s*\/?>/gi, "\n")

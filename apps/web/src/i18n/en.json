@@ -379,6 +379,7 @@
     "filterWatched": "Watched",
     "sortNewest": "Newest",
     "sortTitle": "Title",
+    "sortYear": "Release year (newest)",
     "emptyAdd": "Search TMDB to add your first title.",
     "emptyFilter": "Nothing matches these filters.",
     "emptySearch": "No titles match \"{q}\".",

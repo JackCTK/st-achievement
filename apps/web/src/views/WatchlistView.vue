@@ -38,7 +38,7 @@ const pageSize = ref(PAGE_SIZE);
 
 const mediaFilter = ref<MediaFilter>("all");
 const watchedFilter = ref<WatchedFilter>("unwatched");
-const sort = ref<"recent" | "title">("recent");
+const sort = ref<"recent" | "title" | "year">("recent");
 
 const loading = ref(true);
 const error = ref<string | null>(null);
@@ -49,9 +49,18 @@ const listQuery = ref("");
 
 function onListDraft(event: Event) {
   listDraft.value = (event as CustomEvent<{ value: string }>).detail?.value ?? "";
+  // Emptying the box (backspace) resets the list without needing another submit.
+  if (!listDraft.value.trim()) listQuery.value = "";
 }
 
-function submitListSearch() {
+function onListClear() {
+  listDraft.value = "";
+  listQuery.value = "";
+}
+
+function submitListSearch(event?: Event) {
+  const fromEvent = (event as CustomEvent<{ value?: string }> | undefined)?.detail?.value;
+  if (typeof fromEvent === "string") listDraft.value = fromEvent;
   const next = listDraft.value.trim();
   if (next === listQuery.value) return;
   listQuery.value = next;
@@ -86,6 +95,7 @@ const watchedOptions = computed(() => [
 const sortOptions = computed(() => [
   { label: t("watchlist.sortNewest"), value: "recent" as const },
   { label: t("watchlist.sortTitle"), value: "title" as const },
+  { label: t("watchlist.sortYear"), value: "year" as const },
 ]);
 
 const emptyHint = computed(() => {
@@ -463,6 +473,7 @@ onMounted(async () => {
           :placeholder="t('watchlist.searchPlaceholder')"
           :label="t('watchlist.search')"
           @ctk-input="onListDraft"
+          @ctk-clear="onListClear"
           @ctk-search="submitListSearch"
         />
         <Button
