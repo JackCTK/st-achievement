@@ -151,6 +151,10 @@
   },
   "gunpla": {
     "eyebrow": "ประกอบ",
+    "status": "สถานะ",
+    "statusNotStarted": "ยังไม่ต่อ",
+    "statusBuilding": "กำลังต่อ",
+    "statusBuilt": "ต่อเสร็จแล้ว",
     "title": "แผงกันพลา",
     "subtitle": "บันทึกแผง runner แล้วติ๊กชิ้นเมื่อตัดออกตามส่วนตัวโมเดล",
     "newKit": "ชุดใหม่",

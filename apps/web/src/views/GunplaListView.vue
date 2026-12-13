@@ -98,6 +98,7 @@ onMounted(async () => {
       :eyebrow="t('gunpla.eyebrow')"
       :title="t('gunpla.title')"
       :subtitle="t('gunpla.subtitle')"
+      full-width
     >
       <template #actions>
         <Button

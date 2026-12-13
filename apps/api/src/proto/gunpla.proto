@@ -57,6 +57,8 @@ message GunplaKitSummary {
   int32 cut_count = 8;
   int32 section_count = 9;
   int32 complete_section_count = 10;
+  // "not_started" | "building" | "built"
+  string status = 11;
 }
 
 message GunplaKitDetail {
@@ -73,6 +75,7 @@ message GunplaKitDetail {
   repeated GunplaRunner runners = 11;
   repeated GunplaSection sections = 12;
   repeated GunplaPart parts = 13;
+  string status = 14;
 }
 
 message GunplaKitsResponse {

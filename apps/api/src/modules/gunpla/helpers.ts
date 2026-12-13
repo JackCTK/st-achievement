@@ -122,3 +122,11 @@ export const DEFAULT_SECTION_NAMES = [
   "Right leg",
   "Weapons / extras",
 ] as const;
+
+export const GUNPLA_KIT_STATUSES = ["not_started", "building", "built"] as const;
+export type GunplaKitStatus = (typeof GUNPLA_KIT_STATUSES)[number];
+export const DEFAULT_GUNPLA_KIT_STATUS: GunplaKitStatus = "not_started";
+
+export function isGunplaKitStatus(value: unknown): value is GunplaKitStatus {
+  return typeof value === "string" && (GUNPLA_KIT_STATUSES as readonly string[]).includes(value);
+}

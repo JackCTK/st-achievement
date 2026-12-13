@@ -151,6 +151,10 @@
   },
   "gunpla": {
     "eyebrow": "Build",
+    "status": "Status",
+    "statusNotStarted": "Not started",
+    "statusBuilding": "Building",
+    "statusBuilt": "Built",
     "title": "Gunpla runners",
     "subtitle": "Track runners and tick parts as you cut them for each body section.",
     "newKit": "New kit",
