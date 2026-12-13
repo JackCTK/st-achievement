@@ -152,6 +152,8 @@
   "gunpla": {
     "eyebrow": "ประกอบ",
     "status": "สถานะ",
+    "runnerColorsSelect": "เลือกสี",
+    "runnerColorsNoMore": "เพิ่มครบทุกสีแล้ว",
     "statusNotStarted": "ยังไม่ต่อ",
     "statusBuilding": "กำลังต่อ",
     "statusBuilt": "ต่อเสร็จแล้ว",

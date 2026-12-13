@@ -60,14 +60,9 @@ function emitIfChanged() {
   }
 }
 
-function togglePreset(id: string) {
+function removePreset(id: string) {
   if (props.disabled) return;
-  const index = selectedIds.value.indexOf(id);
-  if (index >= 0) {
-    selectedIds.value = selectedIds.value.filter((item) => item !== id);
-  } else {
-    selectedIds.value = [...selectedIds.value, id];
-  }
+  selectedIds.value = selectedIds.value.filter((item) => item !== id);
   emitIfChanged();
 }
 
@@ -89,16 +84,40 @@ function isSavedSelected(saved: { name: string; hex: string }): boolean {
   return customs.value.some((custom) => sameColor(custom, saved));
 }
 
-function toggleSaved(saved: { name: string; hex: string }) {
-  if (props.disabled) return;
-  const index = customs.value.findIndex((custom) => sameColor(custom, saved));
-  if (index >= 0) {
-    customs.value = customs.value.filter((_, i) => i !== index);
-  } else {
-    customs.value = [...customs.value, { name: saved.name, hex: saved.hex }];
+/** Existing colors (presets and saved ones) that are not on the runner yet. */
+const availableOptions = computed(() => [
+  ...GUNPLA_COLOR_PRESETS.filter((preset) => !selectedIds.value.includes(preset.id)).map((preset) => ({
+    value: `p:${preset.id}`,
+    label: presetLabel(preset.id),
+  })),
+  ...savedColors.value
+    .filter((saved) => !isSavedSelected(saved))
+    .map((saved) => ({ value: `s:${saved.id}`, label: saved.name })),
+]);
+
+// The dropdown only adds; bumping the key resets it to the placeholder after each pick.
+const pickerKey = ref(0);
+
+function onPick(value: unknown) {
+  if (props.disabled || typeof value !== "string" || !value) return;
+  if (value.startsWith("p:")) {
+    const id = value.slice(2);
+    if (!selectedIds.value.includes(id)) selectedIds.value = [...selectedIds.value, id];
+  } else if (value.startsWith("s:")) {
+    const saved = savedColors.value.find((item) => item.id === Number(value.slice(2)));
+    if (saved && !isSavedSelected(saved)) {
+      customs.value = [...customs.value, { name: saved.name, hex: saved.hex }];
+    }
   }
+  pickerKey.value += 1;
   emitIfChanged();
 }
+
+const presetChips = computed(() =>
+  selectedIds.value
+    .map((id) => GUNPLA_COLOR_PRESETS.find((preset) => preset.id === id))
+    .filter((preset): preset is (typeof GUNPLA_COLOR_PRESETS)[number] => preset !== undefined),
+);
 
 async function addCustom() {
   if (props.disabled) return;
@@ -134,20 +153,21 @@ function presetLabel(id: string) {
 
 <template>
   <div class="space-y-2">
-    <div class="flex flex-wrap gap-2">
-      <button
-        v-for="preset in GUNPLA_COLOR_PRESETS"
-        :key="preset.id"
-        type="button"
-        class="inline-flex items-center gap-1.5 rounded-full border-[2px] px-2.5 py-1 text-xs font-semibold"
-        :class="
-          selectedIds.includes(preset.id)
-            ? 'border-[color:var(--color-gunpla)] bg-[color:var(--color-gunpla-soft)] text-[color:var(--color-ink)]'
-            : 'border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] text-[color:var(--color-ink-soft)]'
-        "
-        :disabled="disabled"
-        :aria-pressed="selectedIds.includes(preset.id)"
-        @click="togglePreset(preset.id)"
+    <Select
+      :key="pickerKey"
+      :model-value="''"
+      :options="availableOptions"
+      :placeholder="availableOptions.length ? t('gunpla.runnerColorsSelect') : t('gunpla.runnerColorsNoMore')"
+      :disabled="disabled || !availableOptions.length"
+      class="w-full"
+      @update:model-value="onPick"
+    />
+
+    <div v-if="presetChips.length || customs.length" class="flex flex-wrap gap-2">
+      <span
+        v-for="preset in presetChips"
+        :key="`preset-${preset.id}`"
+        class="inline-flex items-center gap-1.5 rounded-full border-[2px] border-[color:var(--color-gunpla)] bg-[color:var(--color-gunpla-soft)] py-1 pl-2.5 pr-1 text-xs font-semibold text-[color:var(--color-ink)]"
       >
         <span
           class="inline-block h-2.5 w-2.5 rounded-full"
@@ -156,34 +176,16 @@ function presetLabel(id: string) {
           aria-hidden="true"
         />
         {{ presetLabel(preset.id) }}
-      </button>
-    </div>
-
-    <div v-if="savedColors.length" class="flex flex-wrap gap-2">
-      <button
-        v-for="saved in savedColors"
-        :key="`saved-${saved.id}`"
-        type="button"
-        class="inline-flex items-center gap-1.5 rounded-full border-[2px] px-2.5 py-1 text-xs font-semibold"
-        :class="
-          isSavedSelected(saved)
-            ? 'border-[color:var(--color-gunpla)] bg-[color:var(--color-gunpla-soft)] text-[color:var(--color-ink)]'
-            : 'border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] text-[color:var(--color-ink-soft)]'
-        "
-        :disabled="disabled"
-        :aria-pressed="isSavedSelected(saved)"
-        @click="toggleSaved(saved)"
-      >
-        <span
-          class="inline-block h-2.5 w-2.5 rounded-full border border-[color:var(--color-panel-ink)]"
-          :style="{ background: saved.hex }"
-          aria-hidden="true"
-        />
-        {{ saved.name }}
-      </button>
-    </div>
-
-    <div v-if="customs.length" class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="rounded-full px-1.5 text-[color:var(--color-mist)] hover:text-[color:var(--color-ink)]"
+          :disabled="disabled"
+          :aria-label="t('gunpla.runnerColorsRemove')"
+          @click="removePreset(preset.id)"
+        >
+          ×
+        </button>
+      </span>
       <span
         v-for="(custom, index) in customs"
         :key="`${index}-${custom.name}-${custom.hex}`"

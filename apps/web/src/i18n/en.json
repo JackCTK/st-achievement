@@ -152,6 +152,8 @@
   "gunpla": {
     "eyebrow": "Build",
     "status": "Status",
+    "runnerColorsSelect": "Choose a color",
+    "runnerColorsNoMore": "All colors added",
     "statusNotStarted": "Not started",
     "statusBuilding": "Building",
     "statusBuilt": "Built",
