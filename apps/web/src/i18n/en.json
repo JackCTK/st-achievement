@@ -380,6 +380,7 @@
     "sortTitle": "Title",
     "emptyAdd": "Search TMDB to add your first title.",
     "emptyFilter": "Nothing matches these filters.",
+    "emptySearch": "No titles match \"{q}\".",
     "noPoster": "No poster",
     "movie": "Movie",
     "tv": "TV",

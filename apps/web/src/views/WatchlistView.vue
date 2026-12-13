@@ -44,6 +44,19 @@ const loading = ref(true);
 const error = ref<string | null>(null);
 const busyId = ref<number | null>(null);
 
+const listDraft = ref("");
+const listQuery = ref("");
+
+function onListDraft(event: Event) {
+  listDraft.value = (event as CustomEvent<{ value: string }>).detail?.value ?? "";
+}
+
+function submitListSearch() {
+  const next = listDraft.value.trim();
+  if (next === listQuery.value) return;
+  listQuery.value = next;
+}
+
 const searchOpen = ref(false);
 const searchQ = ref("");
 
@@ -77,6 +90,7 @@ const sortOptions = computed(() => [
 
 const emptyHint = computed(() => {
   if (totalCount.value === 0) return t("watchlist.emptyAdd");
+  if (listQuery.value) return t("watchlist.emptySearch", { q: listQuery.value });
   return t("watchlist.emptyFilter");
 });
 
@@ -162,6 +176,7 @@ async function loadList(opts: { refreshMissing?: boolean; silent?: boolean } = {
         watchedFilter.value === "all"
           ? undefined
           : watchedFilter.value === "watched",
+      q: listQuery.value || undefined,
       sort: sort.value,
       page: page.value,
       pageSize: PAGE_SIZE,
@@ -393,7 +408,7 @@ function onPagination(event: Event) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-watch([mediaFilter, watchedFilter, sort], () => {
+watch([mediaFilter, watchedFilter, sort, listQuery], () => {
   if (page.value !== 1) {
     page.value = 1;
     return;
@@ -441,6 +456,21 @@ onMounted(async () => {
     </PageHeader>
 
     <div class="mt-6 flex flex-col gap-3 sm:mt-8">
+      <form class="flex gap-2" role="search" @submit.prevent="submitListSearch">
+        <ctk-input-search
+          class="min-w-0 flex-1"
+          :value="listDraft"
+          :placeholder="t('watchlist.searchPlaceholder')"
+          :label="t('watchlist.search')"
+          @ctk-input="onListDraft"
+          @ctk-search="submitListSearch"
+        />
+        <Button
+          type="submit"
+          icon="pi pi-search"
+          :aria-label="t('watchlist.search')"
+        />
+      </form>
       <SelectButton
         v-model="mediaFilter"
         :options="mediaTabOptions"

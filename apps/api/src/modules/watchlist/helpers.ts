@@ -463,3 +463,8 @@ export type WatchlistSearchResult = {
   rating: number | null;
   ratingCount: number | null;
 };
+
+/** Escape `%`, `_` and `\` so user input is matched literally inside a LIKE pattern. */
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}

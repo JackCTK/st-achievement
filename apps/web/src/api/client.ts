@@ -268,6 +268,8 @@ export type WatchlistSearchResult = {
 export type WatchlistFilters = {
   mediaType?: WatchlistMediaType;
   watched?: boolean;
+  /** Case-insensitive title search. */
+  q?: string;
   sort?: "recent" | "title";
   page?: number;
   pageSize?: number;
@@ -758,6 +760,7 @@ export const api = {
     if (filters.mediaType) params.set("mediaType", filters.mediaType);
     if (filters.watched === true) params.set("watched", "true");
     if (filters.watched === false) params.set("watched", "false");
+    if (filters.q) params.set("q", filters.q);
     if (filters.sort) params.set("sort", filters.sort);
     if (filters.page) params.set("page", String(filters.page));
     if (filters.pageSize) params.set("pageSize", String(filters.pageSize));
