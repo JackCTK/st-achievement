@@ -129,3 +129,28 @@ describe("gunpla kit status protobuf", () => {
     expect(decoded.kits[0]!.status).toBe("building");
   });
 });
+
+describe("gunpla saved colors usage protobuf", () => {
+  test("carries per-color and per-preset usage counts", () => {
+    const type = getMessageType("gunpla.GunplaSavedColorsResponse");
+    const bytes = encodeMessage("gunpla.GunplaSavedColorsResponse", {
+      colors: [
+        {
+          id: 1,
+          name: "Pearl",
+          hex: "#E8E0D0",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          useCount: 4,
+        },
+      ],
+      presetUsage: [{ id: "red", count: 7 }],
+    });
+    const decoded = type.toObject(type.decode(bytes), { defaults: false }) as {
+      colors: Array<{ useCount: number }>;
+      presetUsage: Array<{ id: string; count: number }>;
+    };
+    expect(decoded.colors[0]!.useCount).toBe(4);
+    expect(decoded.presetUsage[0]).toEqual({ id: "red", count: 7 });
+  });
+});

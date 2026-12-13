@@ -153,6 +153,7 @@
     "eyebrow": "ประกอบ",
     "status": "สถานะ",
     "runnerColorsSelect": "เลือกสี",
+    "runnerColorsUsed": "ใช้ {count} ครั้ง",
     "runnerColorsNoMore": "เพิ่มครบทุกสีแล้ว",
     "statusNotStarted": "ยังไม่ต่อ",
     "statusBuilding": "กำลังต่อ",
