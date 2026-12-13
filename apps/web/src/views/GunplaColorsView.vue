@@ -122,13 +122,14 @@ onMounted(load);
       class="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-[color:var(--color-line)] p-4"
       @submit.prevent="addColor"
     >
-      <label class="block min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+      <label class="block min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]" for="saved-color-new-name">
         {{ t("savedColors.name") }}
-        <InputText v-model="newName" class="mt-1 w-full" :placeholder="t('gunpla.runnerColorsCustomPlaceholder')" />
+        <InputText id="saved-color-new-name" v-model="newName" class="mt-1 w-full" :placeholder="t('gunpla.runnerColorsCustomPlaceholder')" />
       </label>
-      <label class="m-auto flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+      <label class="m-auto flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]" for="saved-color-new-hex">
         {{ t("savedColors.hex") }}
         <input
+          id="saved-color-new-hex"
           v-model="newHex"
           type="color"
           class="mt-1 h-9 w-12 cursor-pointer rounded border border-[color:var(--color-panel-ink)] bg-transparent p-0.5"
@@ -153,14 +154,15 @@ onMounted(load);
           :style="{ background: drafts[color.id]?.hex ?? color.hex }"
           aria-hidden="true"
         />
-        <label class="block min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+        <label class="block min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]" :for="`saved-color-name-${color.id}`">
           {{ t("savedColors.name") }}
-          <InputText v-if="drafts[color.id]" v-model="drafts[color.id]!.name" class="mt-1 w-full" />
+          <InputText v-if="drafts[color.id]" :id="`saved-color-name-${color.id}`" v-model="drafts[color.id]!.name" class="mt-1 w-full" />
         </label>
-        <label class="m-auto flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+        <label class="m-auto flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]" :for="`saved-color-hex-${color.id}`">
           {{ t("savedColors.hex") }}
           <input
             v-if="drafts[color.id]"
+            :id="`saved-color-hex-${color.id}`"
             v-model="drafts[color.id]!.hex"
             type="color"
             class="mt-1 h-9 w-12 cursor-pointer rounded border border-[color:var(--color-panel-ink)] bg-transparent p-0.5"

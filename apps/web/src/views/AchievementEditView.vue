@@ -252,7 +252,7 @@ onMounted(async () => {
           </div>
 
           <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            <label class="block cursor-pointer">
+            <label class="block cursor-pointer" :for="`icon-file-${item.apiName}`">
               <span class="mb-2 block text-xs uppercase tracking-wide text-[color:var(--color-mist)]">
                 Unlocked image
               </span>
@@ -262,6 +262,7 @@ onMounted(async () => {
                 class="mb-3 h-14 w-14 rounded-lg object-cover"
               />
               <ctk-file-upload
+                :id="`icon-file-${item.apiName}`"
                 class="mt-2 block"
                 accept="image/png,image/jpeg,image/webp,image/gif"
                 :label="isSaving(item.apiName) ? t('achievementEdit.saving') : t('achievementEdit.uploadIcon')"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   type CustomColor,
@@ -10,6 +10,10 @@ import {
   splitCustomColor,
 } from "../../lib/gunpla-colors";
 import { useSavedColors } from "../../lib/gunpla-saved-colors";
+
+const uid = useId();
+const nameId = `${uid}-name`;
+const hexId = `${uid}-hex`;
 
 const props = withDefaults(
   defineProps<{
@@ -224,9 +228,10 @@ function presetLabel(id: string) {
     </div>
 
     <div class="flex flex-wrap items-end gap-2">
-      <label class="block min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+      <label :for="nameId" class="block min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
         {{ t("gunpla.runnerColorsOther") }}
         <InputText
+          :id="nameId"
           v-model="draftName"
           class="mt-1 w-full"
           :disabled="disabled"
@@ -234,9 +239,10 @@ function presetLabel(id: string) {
           @keyup.enter="addCustom"
         />
       </label>
-      <label class="flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+      <label :for="hexId" class="flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
         {{ t("gunpla.runnerColorsPickColor") }}
         <input
+          :id="hexId"
           v-model="draftHex"
           type="color"
           class="mt-1 h-9 w-12 cursor-pointer rounded border border-[color:var(--color-panel-ink)] bg-transparent p-0.5 disabled:cursor-not-allowed"

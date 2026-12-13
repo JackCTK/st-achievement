@@ -869,9 +869,10 @@ onMounted(async () => {
                   @update:model-value="(value: string) => updateRunnerColors(runner, value)"
                 />
               </div>
-              <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+              <label :for="`runner-plate-count-${runner.id}`" class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
                 {{ t("gunpla.plateCount") }}
                 <InputNumber
+                  :id="`runner-plate-count-${runner.id}`"
                   class="mt-1 w-full"
                   :model-value="runner.plateCount"
                   :min="1"
@@ -879,9 +880,10 @@ onMounted(async () => {
                   @update:model-value="(value: number | null) => updateRunnerPlateCount(runner, value)"
                 />
               </label>
-              <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+              <label :for="`runner-piece-count-${runner.id}`" class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
                 {{ t("gunpla.pieceCount") }}
                 <InputNumber
+                  :id="`runner-piece-count-${runner.id}`"
                   class="mt-1 w-full"
                   :model-value="runner.pieceCountEstimate"
                   :min="0"
@@ -902,10 +904,11 @@ onMounted(async () => {
                     @update:model-value="(value: boolean) => setCut(part, value)"
                   />
                   <template v-if="editingPartId === part.id">
-                    <label class="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+                    <label :for="`runner-part-number-${part.id}`" class="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
                       {{ t("gunpla.partNumber") }}
                       <span class="flex gap-2">
                         <InputText
+                          :id="`runner-part-number-${part.id}`"
                           v-model="editingPartNumber"
                           class="min-w-0 flex-1"
                           :placeholder="t('gunpla.partNumberPlaceholder')"
@@ -950,9 +953,10 @@ onMounted(async () => {
 
         <div class="mt-4 space-y-3 rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4">
           <p class="m-0 text-sm font-semibold text-[color:var(--color-ink)]">{{ t("gunpla.addRunner") }}</p>
-          <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+          <label for="add-runner-code" class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
             {{ t("gunpla.runnerCode") }}
             <InputText
+              id="add-runner-code"
               v-model="runnerCode"
               class="mt-1 w-full"
               :placeholder="t('gunpla.runnerCodePlaceholder')"
@@ -964,18 +968,20 @@ onMounted(async () => {
             </p>
             <RunnerColorPicker v-model="runnerColors" class="mt-1" :disabled="busy" />
           </div>
-          <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+          <label for="add-runner-plate-count" class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
             {{ t("gunpla.plateCount") }}
             <InputNumber
+              id="add-runner-plate-count"
               v-model="runnerPlateCount"
               :min="1"
               class="mt-1 w-full"
               :placeholder="t('gunpla.plateCountPlaceholder')"
             />
           </label>
-          <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+          <label for="add-runner-piece-count" class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
             {{ t("gunpla.pieceCount") }}
             <InputNumber
+              id="add-runner-piece-count"
               v-model="runnerCount"
               :min="0"
               class="mt-1 w-full"
@@ -1045,10 +1051,11 @@ onMounted(async () => {
           </ul>
 
           <div class="mt-4 space-y-2">
-            <label class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+            <label for="add-section-name" class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
               {{ t("gunpla.sectionName") }}
               <span class="mt-1 flex gap-2">
                 <InputText
+                  id="add-section-name"
                   v-model="sectionName"
                   class="min-w-0 flex-1"
                   :placeholder="t('gunpla.sectionNamePlaceholder')"
@@ -1179,10 +1186,11 @@ onMounted(async () => {
               />
               <div class="min-w-0 flex-1">
                 <template v-if="editingPartId === part.id">
-                  <label class="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+                  <label :for="`section-part-number-${part.id}`" class="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
                     {{ t("gunpla.partNumber") }}
                     <span class="flex gap-2">
                       <InputText
+                        :id="`section-part-number-${part.id}`"
                         v-model="editingPartNumber"
                         class="min-w-0 flex-1"
                         :placeholder="t('gunpla.partNumberPlaceholder')"
@@ -1282,8 +1290,9 @@ onMounted(async () => {
                   </p>
                   <ul class="m-0 mt-2 flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
                     <li v-for="part in runner.parts" :key="part.id">
-                      <label class="flex items-center gap-1.5 text-sm text-[color:var(--color-ink)]">
+                      <label :for="`summary-part-cut-${part.id}`" class="flex items-center gap-1.5 text-sm text-[color:var(--color-ink)]">
                         <Checkbox
+                          :inputId="`summary-part-cut-${part.id}`"
                           binary
                           :model-value="part.isCut"
                           :aria-label="t('gunpla.summaryPartCut', { number: part.partNumber })"
@@ -1349,9 +1358,10 @@ onMounted(async () => {
       <p class="m-0 text-sm text-[color:var(--color-mist)]">
         {{ t("gunpla.duplicateSectionBody", { name: duplicateSectionTarget?.name }) }}
       </p>
-      <label class="mt-3 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+      <label for="duplicate-section-name" class="mt-3 block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
         {{ t("gunpla.sectionName") }}
         <InputText
+          id="duplicate-section-name"
           v-model="duplicateSectionName"
           class="mt-1 w-full"
           maxlength="80"

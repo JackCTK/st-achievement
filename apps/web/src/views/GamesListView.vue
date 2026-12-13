@@ -341,7 +341,10 @@ onMounted(async () => {
       </ul>
 
       <div class="mt-6 border-t border-[color:var(--color-line)] pt-5 sm:mt-8 sm:pt-6">
-        <label class="block font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg">
+        <label
+          for="games-app-id"
+          class="block font-[family-name:var(--font-display)] text-base text-[color:var(--color-foam)] sm:text-lg"
+        >
           {{ t("games.addByAppId") }}
         </label>
         <p class="mt-1 text-sm text-[color:var(--color-mist)]">
@@ -349,6 +352,7 @@ onMounted(async () => {
         </p>
         <form class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-stretch" @submit.prevent="addByAppId">
           <InputText
+            id="games-app-id"
             v-model="appIdInput"
             inputmode="numeric"
             :placeholder="t('games.appIdPlaceholder')"
