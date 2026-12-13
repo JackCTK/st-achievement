@@ -63,7 +63,7 @@ function onVisible(value: boolean) {
         @click="emit('cancel')"
       />
       <Button
-        :label="loading ? t('games.removing') : t('games.removeConfirm')"
+        :label="loading ? t('games.removing') : t('common.remove')"
         severity="danger"
         :loading="loading"
         @click="emit('confirm')"

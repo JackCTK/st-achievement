@@ -171,14 +171,14 @@ onMounted(load);
         <div class="flex gap-2">
           <Button
             type="button"
-            :label="t('savedColors.save')"
+            :label="t('common.save')"
             size="small"
             :disabled="saving || !isDirty(color.id, color.name, color.hex)"
             @click="saveRow(color.id)"
           />
           <Button
             type="button"
-            :label="t('savedColors.delete')"
+            :label="t('common.delete')"
             severity="danger"
             size="small"
             outlined
@@ -214,14 +214,14 @@ onMounted(load);
 
       <template #footer>
         <Button
-          :label="t('savedColors.cancel')"
+          :label="t('common.cancel')"
           severity="secondary"
           outlined
           :disabled="saving"
           @click="pendingDelete = null"
         />
         <Button
-          :label="t('savedColors.delete')"
+          :label="t('common.delete')"
           severity="danger"
           :loading="saving"
           :disabled="saving"

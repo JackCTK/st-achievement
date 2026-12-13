@@ -94,7 +94,7 @@ async function withSaving(item: AchievementItem, work: () => Promise<void>) {
   try {
     await work();
   } catch (err) {
-    const message = errorMessage(err, t("achievementEdit.saveFailed"));
+    const message = errorMessage(err, t("common.saveFailed"));
     error.value = message;
     showError(message);
   } finally {
@@ -206,7 +206,7 @@ onMounted(async () => {
       ]"
     />
 
-    <LoadingBlock v-if="loading" :label="t('achievementEdit.loading')" />
+    <LoadingBlock v-if="loading" :label="t('common.loading')" />
     <Message v-else-if="error && !game" severity="error">{{ error }}</Message>
 
     <template v-else-if="game">
@@ -265,7 +265,7 @@ onMounted(async () => {
                 :id="`icon-file-${item.apiName}`"
                 class="mt-2 block"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                :label="isSaving(item.apiName) ? t('achievementEdit.saving') : t('achievementEdit.uploadIcon')"
+                :label="isSaving(item.apiName) ? t('common.saving') : t('achievementEdit.uploadIcon')"
                 :disabled.prop="isSaving(item.apiName)"
                 @ctk-files="onIconFile(item, $event)"
               />
@@ -352,7 +352,7 @@ onMounted(async () => {
             <Button
               type="button"
               size="small"
-              :label="t('achievementEdit.saveText')"
+              :label="t('common.save')"
               :disabled="!isDirty(item)"
               :loading="isSaving(item.apiName)"
               @click="saveText(item)"

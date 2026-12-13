@@ -87,7 +87,7 @@ const moveOptions = computed(() => [
 ]);
 
 const folderTabOptions = computed(() => [
-  { label: `${t("ebooks.all")} · ${totalCount.value}`, value: "all" as const },
+  { label: `${t("common.all")} · ${totalCount.value}`, value: "all" as const },
   { label: `${t("ebooks.unfiled")} · ${unfiledCount.value}`, value: "unfiled" as const },
   ...folders.value.map((folder) => ({
     label: `${folder.name} · ${folder.ebookCount}`,
@@ -899,7 +899,7 @@ onUnmounted(() => {
                   size="small"
                   severity="danger"
                   outlined
-                  :label="t('ebooks.removeBook')"
+                  :label="t('common.remove')"
                   icon="pi pi-trash"
                   :disabled="busyId === ebook.id"
                   @click="deleteTarget = ebook"
@@ -1055,7 +1055,7 @@ onUnmounted(() => {
           :modelValue="allCacheSelected"
           @update:modelValue="toggleSelectAllCache"
         />
-        <label for="cache-select-all">{{ t("ebooks.all") }}</label>
+        <label for="cache-select-all">{{ t("common.all") }}</label>
       </div>
 
       <ul v-if="cacheEntries.length" class="mt-3 max-h-64 space-y-2 overflow-auto p-0">

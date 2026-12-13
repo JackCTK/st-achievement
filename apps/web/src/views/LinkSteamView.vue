@@ -106,7 +106,7 @@ function onLogout() {
           <Button
             type="button"
             class="w-full sm:w-auto"
-            :label="t('linkSteam.logout')"
+            :label="t('common.logOut')"
             severity="secondary"
             outlined
             @click="onLogout"

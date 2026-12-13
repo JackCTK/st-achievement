@@ -231,7 +231,7 @@ onUnmounted(() => {
             </RouterLink>
             <div class="app-nav-drawer__sep" role="separator" />
             <button type="button" class="app-nav-drawer__link is-danger" @click="onLogout">
-              {{ t("nav.logout") }}
+              {{ t("common.logOut") }}
             </button>
           </div>
         </ctk-hamburger>

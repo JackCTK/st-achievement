@@ -221,7 +221,7 @@ async function onKitStatusChange(status: GunplaKitStatus) {
       request: () => api.updateGunplaKit(current.id, { status }),
     });
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   }
 }
 
@@ -329,7 +329,7 @@ async function addRunner() {
     runnerCount.value = 0;
     showSuccess(t("gunpla.runnerAdded"));
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -345,7 +345,7 @@ async function updateRunnerCount(runner: GunplaRunner, value: number | null) {
     });
     applyKit(next);
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -361,7 +361,7 @@ async function updateRunnerPlateCount(runner: GunplaRunner, value: number | null
     });
     applyKit(next);
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -374,7 +374,7 @@ async function updateRunnerColors(runner: GunplaRunner, colors: string) {
     const { kit: next } = await api.updateGunplaRunner(runner.id, { colors });
     applyKit(next);
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -398,7 +398,7 @@ async function addSection() {
     openSection(sectionId);
     sectionName.value = "";
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -435,7 +435,7 @@ async function setCut(part: GunplaPart, isCut: boolean) {
       onSuccess: ({ kit: next }) => applyKit(next),
     });
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   }
 }
 
@@ -479,7 +479,7 @@ async function setSectionRunnerCut(
       onSuccess: ({ kit: next }) => applyKit(next),
     });
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   }
 }
 
@@ -521,7 +521,7 @@ async function setPartLinked(part: GunplaPart, linked: boolean) {
       onSuccess: ({ kit: next }) => applyKit(next),
     });
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   }
 }
 
@@ -536,7 +536,7 @@ async function linkAllEmpty() {
     applyKit(next);
     showSuccess(t("gunpla.linkedEmpty"));
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -568,7 +568,7 @@ async function confirmDuplicateSection() {
     openSection(sectionId);
     showSuccess(t("gunpla.sectionDuplicated"));
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -595,7 +595,7 @@ async function savePartNumber(part: GunplaPart) {
     applyKit(next);
     editingPartId.value = null;
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -611,7 +611,7 @@ async function confirmDeleteSection() {
     if (activeSectionId.value === target.id) backToSectionList();
     await load();
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -627,7 +627,7 @@ async function confirmDeleteRunner() {
     if (expandedRunnerId.value === id) expandedRunnerId.value = null;
     await load();
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
   }
@@ -639,7 +639,7 @@ async function confirmDeleteKit() {
     await api.deleteGunplaKit(kitId.value);
     await router.replace({ name: "gunpla" });
   } catch (e) {
-    showError(errorMessage(e, t("gunpla.saveFailed")));
+    showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
     deleteKitOpen.value = false;

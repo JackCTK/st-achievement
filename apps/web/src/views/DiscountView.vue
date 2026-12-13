@@ -82,7 +82,7 @@ const billRows = computed(() =>
 );
 
 const peopleColumns = computed(() => [
-  { key: "name", label: t("discount.name") },
+  { key: "name", label: t("common.name") },
   { key: "pay", label: t("discount.pay") },
 ]);
 
@@ -302,7 +302,7 @@ async function copySummary() {
       <p class="mt-1 text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.peopleHint") }}</p>
       <ul class="mt-3 space-y-2">
         <li v-for="person in people" :key="person.id" class="flex items-center gap-2">
-          <InputText v-model="person.name" :placeholder="t('discount.name')" class="text-base" fluid />
+          <InputText v-model="person.name" :placeholder="t('common.name')" class="text-base" fluid />
           <Button type="button" icon="pi pi-times" severity="danger" outlined :aria-label="t('discount.removePerson')" @click="removePerson(person.id)" />
         </li>
       </ul>
