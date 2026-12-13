@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
@@ -211,9 +211,14 @@ async function loadList(opts: { refreshMissing?: boolean; silent?: boolean } = {
   }
 
   if (opts.refreshMissing) {
-    void refreshMissingInBackground();
+    // Let posters finish loading first; this call can take seconds and competes for bandwidth.
+    refreshTimer = window.setTimeout(() => void refreshMissingInBackground(), REFRESH_META_DELAY_MS);
   }
 }
+
+const REFRESH_META_DELAY_MS = 3000;
+let refreshTimer: number | undefined;
+onBeforeUnmount(() => window.clearTimeout(refreshTimer));
 
 async function refreshMissingInBackground() {
   try {
@@ -519,7 +524,7 @@ onMounted(async () => {
 
     <ul v-else class="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-3">
       <li
-        v-for="item in items"
+        v-for="(item, index) in items"
         :key="item.id"
         class="relative flex gap-3 overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-3 transition hover:border-[color:var(--color-signal)]/40"
       >
@@ -537,7 +542,8 @@ onMounted(async () => {
             :src="item.posterUrl"
             :alt="item.title"
             class="h-full w-full object-cover"
-            loading="lazy"
+            :loading="index < 3 ? 'eager' : 'lazy'"
+            :fetchpriority="index === 0 ? 'high' : undefined"
           />
           <div
             v-else

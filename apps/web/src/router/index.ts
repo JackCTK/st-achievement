@@ -124,6 +124,15 @@ export const router = createRouter({
 
 router.beforeEach(async (to) => {
   const { bootstrap, user, isAuthenticated, hasSteamId } = useAuth();
+  // Start downloading lazy route chunks now so they load in parallel with the
+  // /me request below instead of waiting for it. import() is cached, so the
+  // router's own resolve step later reuses the same promise.
+  for (const record of to.matched) {
+    const component = record.components?.default;
+    if (typeof component === "function") {
+      void (component as () => Promise<unknown>)().catch(() => undefined);
+    }
+  }
   await bootstrap();
 
   if (to.meta.requiresAuth && !getToken()) {
