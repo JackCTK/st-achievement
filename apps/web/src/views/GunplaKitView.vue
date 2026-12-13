@@ -5,6 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import {
   api,
   type GunplaKitDetail,
+  type GunplaKitStatus,
   type GunplaPart,
   type GunplaRunner,
   type GunplaSection,
@@ -197,6 +198,31 @@ const summaryBySection = computed(() => {
     };
   });
 });
+
+const kitStatusOptions = computed(() => [
+  { label: t("gunpla.statusNotStarted"), value: "not_started" as const },
+  { label: t("gunpla.statusBuilding"), value: "building" as const },
+  { label: t("gunpla.statusBuilt"), value: "built" as const },
+]);
+
+async function onKitStatusChange(status: GunplaKitStatus) {
+  const current = kit.value;
+  if (!current || current.status === status) return;
+  const previous = current.status;
+  try {
+    await runOptimistic({
+      apply: () => {
+        if (kit.value) kit.value = { ...kit.value, status };
+      },
+      rollback: () => {
+        if (kit.value) kit.value = { ...kit.value, status: previous };
+      },
+      request: () => api.updateGunplaKit(current.id, { status }),
+    });
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.saveFailed")));
+  }
+}
 
 function applyKit(next: GunplaKitDetail) {
   kit.value = next;
@@ -651,6 +677,7 @@ onMounted(async () => {
       :eyebrow="t('gunpla.eyebrow')"
       :title="kit.name"
       :subtitle="overviewLabel"
+      full-width
     >
       <template #actions>
         <Button
@@ -704,6 +731,24 @@ onMounted(async () => {
             :style="{
               width: `${kit.partCount ? Math.min(100, (kit.cutCount / kit.partCount) * 100) : 0}%`,
             }"
+          />
+        </div>
+
+        <div class="mt-4 flex flex-col gap-1">
+          <label
+            for="kit-status"
+            class="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--color-gunpla)]"
+          >
+            {{ t("gunpla.status") }}
+          </label>
+          <Select
+            inputId="kit-status"
+            :modelValue="kit.status"
+            :options="kitStatusOptions"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full sm:w-56"
+            @update:modelValue="onKitStatusChange"
           />
         </div>
 

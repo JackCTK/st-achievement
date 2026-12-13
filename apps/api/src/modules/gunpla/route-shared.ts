@@ -45,6 +45,13 @@ export const sectionDto = t.Object({
   parts: t.Array(partDto),
 });
 
+/** Build status accepted by the create/update bodies. */
+export const kitStatusDto = t.Union([
+  t.Literal("not_started"),
+  t.Literal("building"),
+  t.Literal("built"),
+]);
+
 export const kitSummaryDto = t.Object({
   id: t.Number(),
   userId: t.Number(),
@@ -56,6 +63,7 @@ export const kitSummaryDto = t.Object({
   cutCount: t.Number(),
   sectionCount: t.Number(),
   completeSectionCount: t.Number(),
+  status: t.String(),
 });
 
 export const kitDetailDto = t.Object({
@@ -69,6 +77,7 @@ export const kitDetailDto = t.Object({
   cutCount: t.Number(),
   sectionCount: t.Number(),
   completeSectionCount: t.Number(),
+  status: t.String(),
   runners: t.Array(runnerDto),
   sections: t.Array(sectionDto),
   parts: t.Array(partDto),
@@ -274,6 +283,7 @@ export async function loadKitDetail(userId: number, kitId: number) {
     cutCount: kitPartsSummary.cutCount,
     sectionCount: sectionTotals.sectionCount,
     completeSectionCount: sectionTotals.completeSectionCount,
+    status: kit.status,
     runners: runners.map((runner) => {
       const runnerParts = partsByRunner.get(runner.id) ?? [];
       return {

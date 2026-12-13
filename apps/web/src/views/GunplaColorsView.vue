@@ -115,6 +115,7 @@ onMounted(load);
       :eyebrow="t('savedColors.eyebrow')"
       :title="t('savedColors.title')"
       :subtitle="t('savedColors.subtitle')"
+      full-width
     />
 
     <form

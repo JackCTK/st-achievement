@@ -347,11 +347,14 @@ export type GunplaSection = {
   parts: GunplaPart[];
 };
 
+export type GunplaKitStatus = "not_started" | "building" | "built";
+
 export type GunplaKitSummary = {
   id: number;
   userId: number;
   name: string;
   notes: string;
+  status: GunplaKitStatus;
   createdAt: string;
   updatedAt: string;
   partCount: number;
@@ -888,7 +891,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  updateGunplaKit: (id: number, patch: { name?: string; notes?: string }) =>
+  updateGunplaKit: (
+    id: number,
+    patch: { name?: string; notes?: string; status?: GunplaKitStatus },
+  ) =>
     request<{ kit: GunplaKitDetail }>(`/gunpla/kits/${id}`, {
       method: "PATCH",
       body: JSON.stringify(patch),

@@ -105,3 +105,27 @@ describe("gunpla protobuf", () => {
     });
   });
 });
+
+describe("gunpla kit status protobuf", () => {
+  test("kit summary list carries the build status", () => {
+    const summary = {
+      id: 1,
+      userId: 2,
+      name: "HG Aerial",
+      notes: "",
+      status: "building",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+      partCount: 0,
+      cutCount: 0,
+      sectionCount: 0,
+      completeSectionCount: 0,
+    };
+    const type = getMessageType("gunpla.GunplaKitsResponse");
+    const bytes = encodeMessage("gunpla.GunplaKitsResponse", { kits: [summary] });
+    const decoded = type.toObject(type.decode(bytes), { defaults: false }) as {
+      kits: Array<{ status: string }>;
+    };
+    expect(decoded.kits[0]!.status).toBe("building");
+  });
+});

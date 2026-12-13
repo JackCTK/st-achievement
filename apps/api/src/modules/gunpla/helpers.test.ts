@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  DEFAULT_GUNPLA_KIT_STATUS,
+  isGunplaKitStatus,
   nextAppendPartNumbers,
   normalizePartNumber,
   normalizeRunnerCode,
@@ -50,5 +52,20 @@ describe("gunpla-helpers", () => {
     expect(parsePlateCount(undefined)).toBe(1);
     expect(parsePlateCount(2)).toBe(2);
     expect(parsePlateCount(0)).toBe(null);
+  });
+});
+
+describe("gunpla kit status", () => {
+  test("accepts the three build states and defaults to not started", () => {
+    expect(DEFAULT_GUNPLA_KIT_STATUS).toBe("not_started");
+    for (const status of ["not_started", "building", "built"]) {
+      expect(isGunplaKitStatus(status)).toBe(true);
+    }
+  });
+
+  test("rejects anything else", () => {
+    expect(isGunplaKitStatus("done")).toBe(false);
+    expect(isGunplaKitStatus("")).toBe(false);
+    expect(isGunplaKitStatus(null)).toBe(false);
   });
 });

@@ -2,9 +2,9 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { gunplaKits, gunplaParts, gunplaSectionParts, gunplaSections } from "../../db/schema";
-import { DEFAULT_SECTION_NAMES, normalizeKitName, normalizeSectionName, summarizeParts, summarizeSections } from "./helpers";
+import { DEFAULT_GUNPLA_KIT_STATUS, DEFAULT_SECTION_NAMES, normalizeKitName, normalizeSectionName, summarizeParts, summarizeSections } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
-import { kitSummaryDto, kitDetailDto, requireOwnedKit, loadKitDetail, gunplaErrors } from "./route-shared";
+import { kitStatusDto, kitSummaryDto, kitDetailDto, requireOwnedKit, loadKitDetail, gunplaErrors } from "./route-shared";
 
 export const gunplaKitRoutes = new Elysia({ prefix: "/gunpla" })
   .use(authPlugin)
@@ -77,6 +77,7 @@ export const gunplaKitRoutes = new Elysia({ prefix: "/gunpla" })
             userId: kit.userId,
             name: kit.name,
             notes: kit.notes,
+            status: kit.status,
             createdAt: kit.createdAt.toISOString(),
             updatedAt: kit.updatedAt.toISOString(),
             partCount: kitParts.partCount,
@@ -111,6 +112,7 @@ export const gunplaKitRoutes = new Elysia({ prefix: "/gunpla" })
           userId: current.id,
           name,
           notes: body.notes?.trim() ?? "",
+          status: body.status ?? DEFAULT_GUNPLA_KIT_STATUS,
           updatedAt: new Date(),
         })
         .returning();
@@ -144,6 +146,7 @@ export const gunplaKitRoutes = new Elysia({ prefix: "/gunpla" })
       body: t.Object({
         name: t.String({ minLength: 1, maxLength: 160 }),
         notes: t.Optional(t.String({ maxLength: 2000 })),
+        status: t.Optional(kitStatusDto),
         seedDefaultSections: t.Optional(t.Boolean()),
         sectionNames: t.Optional(t.Array(t.String({ maxLength: 80 }))),
       }),
@@ -184,19 +187,21 @@ export const gunplaKitRoutes = new Elysia({ prefix: "/gunpla" })
         updates.name = name;
       }
       if (body.notes !== undefined) updates.notes = body.notes.trim();
+      if (body.status !== undefined) updates.status = body.status;
       await db.update(gunplaKits).set(updates).where(eq(gunplaKits.id, existing.id));
       return { kit: await loadKitDetail(current.id, existing.id) };
     },
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Rename kit or update notes",
+        summary: "Rename kit, update notes or change build status",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
       body: t.Object({
         name: t.Optional(t.String({ minLength: 1, maxLength: 160 })),
         notes: t.Optional(t.String({ maxLength: 2000 })),
+        status: t.Optional(kitStatusDto),
       }),
       response: {
         200: t.Object({ kit: kitDetailDto }),

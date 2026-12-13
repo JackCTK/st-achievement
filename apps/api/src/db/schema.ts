@@ -345,6 +345,8 @@ export const gunplaKits = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     notes: text("notes").notNull().default(""),
+    /** Build status: "not_started" | "building" | "built". */
+    status: varchar("status", { length: 16 }).notNull().default("not_started"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
