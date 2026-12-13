@@ -28,6 +28,17 @@ const totalCount = ref(0);
 const PAGE_SIZE = 24;
 const listPage = ref(1);
 const listTotalPages = ref(1);
+const listTotal = ref(0);
+const listSummary = computed(() => {
+  const from = listTotal.value === 0 ? 0 : (listPage.value - 1) * PAGE_SIZE + 1;
+  return t("ebooks.pageSummary", {
+    from,
+    to: from === 0 ? 0 : from + ebooks.value.length - 1,
+    total: listTotal.value,
+    page: listPage.value,
+    pageCount: listTotalPages.value,
+  });
+});
 const unfiledCount = ref(0);
 const folderFilter = ref<FolderFilter>("all");
 const loading = ref(true);
@@ -181,6 +192,7 @@ async function loadEbooks() {
     data = await request();
   }
   listTotalPages.value = data.totalPages;
+  listTotal.value = data.total;
   revokeCovers();
   ebooks.value = data.ebooks;
   void Promise.all(data.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
@@ -899,8 +911,13 @@ onUnmounted(() => {
       </li>
     </ul>
 
-    <div v-if="!loading && !error && listTotalPages > 1" class="mt-6 flex justify-center">
+    <div
+      v-if="!loading && !error && listTotal > 0"
+      class="mt-6 flex flex-col items-center gap-3"
+    >
+      <p class="text-xs text-[color:var(--color-mist)]">{{ listSummary }}</p>
       <ctk-pagination
+        v-if="listTotalPages > 1"
         :page.prop="listPage"
         :total-pages.prop="listTotalPages"
         @ctk-page-change="onListPagination"
