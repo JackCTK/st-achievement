@@ -2,7 +2,15 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { ebooks } from "../../db/schema";
-import { clampPage, compareEbookTitles, percentForPage, progressPersistFields, toEbookDto } from "./helpers";
+import {
+  clampPage,
+  compareEbookTitles,
+  parseEbookPaging,
+  percentForPage,
+  progressPersistFields,
+  sliceEbookPage,
+  toEbookDto,
+} from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { deleteUploadFile, deleteUploadTree, makePdfCoverStorageKey } from "../../platform/storage/ebook-storage";
 import { resolveOwnedFolderId, ebookErrors } from "./route-shared";
@@ -32,17 +40,46 @@ export const ebookLibraryRoutes = new Elysia({ prefix: "/ebooks" })
         .where(and(...conditions))
         .orderBy(asc(ebooks.title), asc(ebooks.id));
       const sorted = [...rows].sort(compareEbookTitles);
-      return { ebooks: sorted.map(toEbookDto) };
+      const slice = sliceEbookPage(sorted, parseEbookPaging(query));
+      return {
+        ebooks: slice.items.map(toEbookDto),
+        total: slice.total,
+        page: slice.page,
+        pageSize: slice.pageSize,
+        totalPages: slice.totalPages,
+      };
     },
     {
       detail: {
         tags: ["Ebooks"],
         summary: "List uploaded ebooks",
+        description:
+          "Without page/pageSize the whole library is returned (older clients). With them the list is paged: pageSize defaults to 24 and is capped at 100.",
         security: [{ bearerAuth: [] }],
       },
       query: t.Object({
         folderId: t.Optional(t.String()),
+        page: t.Optional(t.String()),
+        pageSize: t.Optional(t.String()),
       }),
+    },
+  )
+  .get(
+    "/ids",
+    async ({ user }) => {
+      const current = requireUser(user);
+      const rows = await db
+        .select({ id: ebooks.id })
+        .from(ebooks)
+        .where(eq(ebooks.userId, current.id));
+      return { ids: rows.map((row) => row.id).sort((a, b) => a - b) };
+    },
+    {
+      detail: {
+        tags: ["Ebooks"],
+        summary: "List the ids of every ebook (for offline cache cleanup)",
+        security: [{ bearerAuth: [] }],
+      },
     },
   )
   .get(

@@ -120,6 +120,15 @@ export type AchievementPatchResponse = {
   achievement: AchievementItem;
 };
 
+export type EbooksPage = {
+  ebooks: Ebook[];
+  /** Ebooks matching the folder filter across all pages. */
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
 export type Ebook = {
   id: number;
   userId: number;
@@ -517,12 +526,19 @@ export const api = {
       body: form,
     });
   },
-  listEbooks: (folderId?: number | "unfiled") => {
+  listEbooks: (
+    folderId?: number | "unfiled",
+    paging?: { page: number; pageSize: number },
+  ) => {
     const params = new URLSearchParams();
     if (folderId === "unfiled") params.set("folderId", "unfiled");
     else if (typeof folderId === "number") params.set("folderId", String(folderId));
+    if (paging) {
+      params.set("page", String(paging.page));
+      params.set("pageSize", String(paging.pageSize));
+    }
     const qs = params.toString();
-    return request<{ ebooks: Ebook[] }>(`/ebooks${qs ? `?${qs}` : ""}`);
+    return request<EbooksPage>(`/ebooks${qs ? `?${qs}` : ""}`);
   },
   listEbookFolders: () =>
     request<{ folders: EbookFolder[]; totalCount: number; unfiledCount: number }>(

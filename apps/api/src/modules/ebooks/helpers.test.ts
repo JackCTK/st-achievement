@@ -6,8 +6,10 @@ import {
   downloadFilename,
   isPdfFile,
   normalizeFolderName,
+  parseEbookPaging,
   percentForPage,
   progressPersistFields,
+  sliceEbookPage,
   titleFromFilename,
   toEbookDto,
   toFolderDto,
@@ -148,6 +150,55 @@ describe("dto mappers", () => {
       sortOrder: 0,
       ebookCount: 4,
       createdAt: createdAt.toISOString(),
+    });
+  });
+});
+
+describe("parseEbookPaging", () => {
+  test("returns null when no paging params are sent (older clients get everything)", () => {
+    expect(parseEbookPaging({})).toBeNull();
+  });
+
+  test("uses defaults for the missing param", () => {
+    expect(parseEbookPaging({ page: "3" })).toEqual({ page: 3, pageSize: 24 });
+    expect(parseEbookPaging({ pageSize: "10" })).toEqual({ page: 1, pageSize: 10 });
+  });
+
+  test("falls back on bad values and caps the page size", () => {
+    expect(parseEbookPaging({ page: "0", pageSize: "abc" })).toEqual({ page: 1, pageSize: 24 });
+    expect(parseEbookPaging({ page: "-2", pageSize: "" })).toEqual({ page: 1, pageSize: 24 });
+    expect(parseEbookPaging({ page: "2.9", pageSize: "100000" })).toEqual({ page: 2, pageSize: 100 });
+  });
+});
+
+describe("sliceEbookPage", () => {
+  const items = Array.from({ length: 25 }, (_, i) => i + 1);
+
+  test("returns everything as one page without paging", () => {
+    expect(sliceEbookPage(items, null)).toEqual({ items, total: 25, page: 1, pageSize: 25, totalPages: 1 });
+    expect(sliceEbookPage([], null)).toEqual({ items: [], total: 0, page: 1, pageSize: 0, totalPages: 1 });
+  });
+
+  test("slices pages and reports totals", () => {
+    const first = sliceEbookPage(items, { page: 1, pageSize: 10 });
+    expect(first.items).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(first).toMatchObject({ total: 25, page: 1, pageSize: 10, totalPages: 3 });
+    expect(sliceEbookPage(items, { page: 3, pageSize: 10 }).items).toEqual([21, 22, 23, 24, 25]);
+  });
+
+  test("a page past the end is empty but keeps the totals", () => {
+    const out = sliceEbookPage(items, { page: 9, pageSize: 10 });
+    expect(out.items).toEqual([]);
+    expect(out).toMatchObject({ total: 25, page: 9, totalPages: 3 });
+  });
+
+  test("an empty library has one empty page", () => {
+    expect(sliceEbookPage([], { page: 1, pageSize: 10 })).toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
     });
   });
 });

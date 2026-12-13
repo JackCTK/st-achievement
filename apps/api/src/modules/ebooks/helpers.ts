@@ -140,3 +140,49 @@ export function toFolderDto(
     createdAt: row.createdAt.toISOString(),
   };
 }
+
+export const DEFAULT_EBOOK_PAGE_SIZE = 24;
+export const MAX_EBOOK_PAGE_SIZE = 100;
+
+export type EbookPaging = { page: number; pageSize: number };
+
+export type EbookPageSlice<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+function positiveInt(value: string | undefined): number | null {
+  if (value === undefined || value.trim() === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null;
+}
+
+/**
+ * Reads `page` / `pageSize` from the query. Returns null when neither is given so
+ * clients that predate pagination keep receiving the whole library. Bad values fall
+ * back to page 1 / the default size; the size is capped at MAX_EBOOK_PAGE_SIZE.
+ */
+export function parseEbookPaging(query: { page?: string; pageSize?: string }): EbookPaging | null {
+  if (query.page === undefined && query.pageSize === undefined) return null;
+  const page = positiveInt(query.page) ?? 1;
+  const pageSize = Math.min(MAX_EBOOK_PAGE_SIZE, positiveInt(query.pageSize) ?? DEFAULT_EBOOK_PAGE_SIZE);
+  return { page, pageSize };
+}
+
+/** Slices one page out of `items` (already sorted). `paging` null returns everything as one page. */
+export function sliceEbookPage<T>(items: T[], paging: EbookPaging | null): EbookPageSlice<T> {
+  const total = items.length;
+  if (!paging) return { items, total, page: 1, pageSize: total, totalPages: 1 };
+  const totalPages = Math.max(1, Math.ceil(total / paging.pageSize));
+  const start = (paging.page - 1) * paging.pageSize;
+  return {
+    items: items.slice(start, start + paging.pageSize),
+    total,
+    page: paging.page,
+    pageSize: paging.pageSize,
+    totalPages,
+  };
+}

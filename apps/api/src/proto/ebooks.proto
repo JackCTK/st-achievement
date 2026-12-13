@@ -30,6 +30,15 @@ message Ebook {
 
 message EbooksResponse {
   repeated Ebook ebooks = 1;
+  // Paging info. Without page/pageSize in the request everything is one page.
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+  int32 total_pages = 5;
+}
+
+message EbookIdsResponse {
+  repeated int32 ids = 1;
 }
 
 message EbookResponse {

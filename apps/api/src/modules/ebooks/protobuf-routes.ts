@@ -9,6 +9,7 @@
  */
 export const ebooksProtobufRoutes: Record<string, string> = {
   "GET /ebooks": "ebooks.EbooksResponse",
+  "GET /ebooks/ids": "ebooks.EbookIdsResponse",
   "GET /ebooks/folders": "ebooks.EbookFoldersResponse",
   "POST /ebooks/folders": "ebooks.EbookFolderResponse",
   "PATCH /ebooks/folders/:id": "ebooks.EbookFolderResponse",
