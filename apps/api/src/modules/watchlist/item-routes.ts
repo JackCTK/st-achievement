@@ -2,7 +2,7 @@ import { and, asc, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { watchlistItems } from "../../db/schema";
-import { clampWatchlistPage, escapeLikePattern,clampWatchlistPageSize, compareWatchlistTitles, compareWatchlistYears, isWatchlistMediaType, isWatchlistSource, normalizeAiringStatus, serializeProviders, toWatchlistDto, toWatchlistListDto, WATCH_PROVIDERS_REGION, type WatchlistAiringStatus, type WatchlistMediaType, type WatchlistProvider, type WatchlistSource } from "./helpers";
+import { clampWatchlistPage, escapeLikePattern,clampWatchlistPageSize, normalizeWatchlistSearch, sortWatchlistRows, isWatchlistMediaType, isWatchlistSource, normalizeAiringStatus, serializeProviders, toWatchlistDto, toWatchlistListDto, WATCH_PROVIDERS_REGION, type WatchlistAiringStatus, type WatchlistMediaType, type WatchlistProvider, type WatchlistSource } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { listSeasonsForItem, setSeasonWatched, syncSeasonsFromTmdb } from "./seasons";
 import { listItemDto, airingStatusDto, seasonDto, itemDto, resolveMeta, resolveProviders, watchlistErrors } from "./route-shared";
@@ -33,7 +33,7 @@ export const watchlistItemRoutes = new Elysia({ prefix: "/watchlist" })
         conditions.push(eq(watchlistItems.isWatched, false));
       }
 
-      const search = (query.q ?? "").trim().slice(0, 100);
+      const search = normalizeWatchlistSearch(query.q);
       if (search) {
         const pattern = `%${escapeLikePattern(search)}%`;
         conditions.push(
@@ -71,12 +71,7 @@ export const watchlistItemRoutes = new Elysia({ prefix: "/watchlist" })
           .where(countScope),
       ]);
 
-      const sorted =
-        query.sort === "title"
-          ? [...rows].sort(compareWatchlistTitles)
-          : query.sort === "year"
-            ? [...rows].sort(compareWatchlistYears)
-            : rows;
+      const sorted = sortWatchlistRows(rows, query.sort);
 
       const filteredCount = sorted.length;
       const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize) || 1);

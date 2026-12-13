@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import {
   compareWatchlistTitles,
   compareWatchlistYears,
+  MAX_WATCHLIST_SEARCH_LENGTH,
+  normalizeWatchlistSearch,
+  sortWatchlistRows,
   escapeLikePattern,
   isWatchlistMediaType,
   isWatchlistSource,
@@ -202,5 +205,86 @@ describe("compareWatchlistYears", () => {
       { id: 4, title: "A", year: 2010 },
     ];
     expect([...rows].sort(compareWatchlistYears).map((r) => r.id)).toEqual([3, 4, 1, 2]);
+  });
+});
+
+describe("compareWatchlistYears edge cases", () => {
+  test("is stable for equal year and title (falls back to id)", () => {
+    const a = { id: 1, title: "Same", year: 2000 };
+    const b = { id: 2, title: "Same", year: 2000 };
+    expect(compareWatchlistYears(a, b)).toBeLessThan(0);
+    expect(compareWatchlistYears(b, a)).toBeGreaterThan(0);
+  });
+
+  test("two items without a year fall back to title", () => {
+    expect(compareWatchlistYears({ id: 1, title: "B", year: null }, { id: 2, title: "A" })).toBeGreaterThan(0);
+  });
+
+  test("a dated item always precedes an undated one", () => {
+    expect(compareWatchlistYears({ id: 1, title: "Z", year: 1950 }, { id: 2, title: "A", year: null })).toBeLessThan(0);
+    expect(compareWatchlistYears({ id: 2, title: "A", year: null }, { id: 1, title: "Z", year: 1950 })).toBeGreaterThan(0);
+  });
+});
+
+describe("escapeLikePattern more", () => {
+  test("handles empty string and repeated wildcards", () => {
+    expect(escapeLikePattern("")).toBe("");
+    expect(escapeLikePattern("%%__")).toBe("\\%\\%\\_\\_");
+  });
+
+  test("does not touch regex or quote characters", () => {
+    expect(escapeLikePattern("a.b*c'd\"")).toBe("a.b*c'd\"");
+  });
+});
+
+describe("normalizeWatchlistSearch", () => {
+  test("returns null for missing or blank input", () => {
+    expect(normalizeWatchlistSearch(undefined)).toBeNull();
+    expect(normalizeWatchlistSearch(null)).toBeNull();
+    expect(normalizeWatchlistSearch("")).toBeNull();
+    expect(normalizeWatchlistSearch("   \t ")).toBeNull();
+  });
+
+  test("trims surrounding whitespace but keeps inner spaces", () => {
+    expect(normalizeWatchlistSearch("  Dune  Part Two ")).toBe("Dune  Part Two");
+  });
+
+  test("caps the length", () => {
+    const out = normalizeWatchlistSearch("x".repeat(MAX_WATCHLIST_SEARCH_LENGTH + 50));
+    expect(out?.length).toBe(MAX_WATCHLIST_SEARCH_LENGTH);
+  });
+
+  test("keeps Thai text", () => {
+    expect(normalizeWatchlistSearch(" ดูน ")).toBe("ดูน");
+  });
+});
+
+describe("sortWatchlistRows", () => {
+  const rows = [
+    { id: 1, title: "Banana", year: 2005 },
+    { id: 2, title: "apple", year: null },
+    { id: 3, title: "Cherry", year: 2021 },
+  ];
+
+  test("recent / unknown / missing sort keeps the incoming order and array", () => {
+    expect(sortWatchlistRows(rows, "recent")).toBe(rows);
+    expect(sortWatchlistRows(rows, undefined)).toBe(rows);
+    expect(sortWatchlistRows(rows, "bogus")).toBe(rows);
+  });
+
+  test("title sorts alphabetically without mutating the input", () => {
+    const out = sortWatchlistRows(rows, "title");
+    expect(out.map((r) => r.id)).toEqual([2, 1, 3]);
+    expect(rows.map((r) => r.id)).toEqual([1, 2, 3]);
+  });
+
+  test("year sorts newest first with undated last, without mutating the input", () => {
+    const out = sortWatchlistRows(rows, "year");
+    expect(out.map((r) => r.id)).toEqual([3, 1, 2]);
+    expect(rows.map((r) => r.id)).toEqual([1, 2, 3]);
+  });
+
+  test("handles an empty list", () => {
+    expect(sortWatchlistRows([], "year")).toEqual([]);
   });
 });
