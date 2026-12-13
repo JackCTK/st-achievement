@@ -412,31 +412,32 @@ onMounted(async () => {
     >
       <div class="flex flex-col gap-3">
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">{{ t("supplies.name") }}</label>
-          <InputText v-model="formName" class="mt-2 w-full" maxlength="120" :placeholder="t('supplies.namePlaceholder')" />
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-name">{{ t("supplies.name") }}</label>
+          <InputText id="supply-name" v-model="formName" class="mt-2 w-full" maxlength="120" :placeholder="t('supplies.namePlaceholder')" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
+            <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-quantity"
               >{{ t("supplies.quantityLeft") }}</label
             >
-            <InputNumber v-model="formQuantity" class="mt-2 w-full" :min="0" :max-fraction-digits="2" />
+            <InputNumber id="supply-quantity" v-model="formQuantity" class="mt-2 w-full" :min="0" :max-fraction-digits="2" />
           </div>
           <div>
-            <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
+            <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-unit"
               >{{ t("supplies.unit") }}</label
             >
-            <InputText v-model="formUnit" class="mt-2 w-full" maxlength="32" list="supply-units" />
+            <InputText id="supply-unit" v-model="formUnit" class="mt-2 w-full" maxlength="32" list="supply-units" />
             <datalist id="supply-units">
               <option v-for="unit in unitSuggestions" :key="unit" :value="unit" />
             </datalist>
           </div>
         </div>
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-low-threshold"
             >{{ t("supplies.alertWhen") }}</label
           >
           <InputNumber
+            id="supply-low-threshold"
             v-model="formLowThreshold"
             class="mt-2 w-full"
             :min="0"
@@ -444,8 +445,8 @@ onMounted(async () => {
           />
         </div>
         <div>
-          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">{{ t("supplies.notes") }}</label>
-          <Textarea v-model="formNotes" class="mt-2 w-full" rows="2" maxlength="2000" auto-resize />
+          <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]" for="supply-notes">{{ t("supplies.notes") }}</label>
+          <Textarea id="supply-notes" v-model="formNotes" class="mt-2 w-full" rows="2" maxlength="2000" auto-resize />
         </div>
       </div>
       <template #footer>

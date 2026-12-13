@@ -222,10 +222,14 @@ onMounted(async () => {
 
         <div v-if="saveToLibrary" class="flex flex-col gap-3 rounded-xl border border-[color:var(--color-line)] bg-black/15 p-3">
           <div v-if="folderOptions.length">
-            <label class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]">
+            <label
+              class="text-xs uppercase tracking-[0.18em] text-[color:var(--color-mist)]"
+              for="existing-folder"
+            >
               {{ t("pdfSplit.existingFolder") }}
             </label>
             <Select
+              inputId="existing-folder"
               v-model="selectedFolderId"
               class="mt-2 w-full"
               :options="folderOptions"

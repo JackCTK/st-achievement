@@ -186,12 +186,13 @@ async function copySummary() {
           :key="item.id"
           class="rounded-xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-paper-wash)] p-3"
         >
-          <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.itemName") }}</label>
-          <InputText v-model="item.name" class="mt-1 text-base" fluid />
+          <label class="text-sm text-[color:var(--color-paper-muted)]" :for="`discount-item-name-${item.id}`">{{ t("discount.itemName") }}</label>
+          <InputText :id="`discount-item-name-${item.id}`" v-model="item.name" class="mt-1 text-base" fluid />
           <div class="mt-3 grid grid-cols-2 gap-3">
             <div>
-              <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.paidPrice") }}</label>
+              <label class="text-sm text-[color:var(--color-paper-muted)]" :for="`discount-item-price-${item.id}`">{{ t("discount.paidPrice") }}</label>
               <InputNumber
+                :id="`discount-item-price-${item.id}`"
                 v-model="item.price"
                 :min="0"
                 :minFractionDigits="0"
@@ -202,8 +203,9 @@ async function copySummary() {
               />
             </div>
             <div>
-              <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.qty") }}</label>
+              <label class="text-sm text-[color:var(--color-paper-muted)]" :for="`discount-item-qty-${item.id}`">{{ t("discount.qty") }}</label>
               <InputNumber
+                :id="`discount-item-qty-${item.id}`"
                 v-model="item.qty"
                 :min="1"
                 :maxFractionDigits="0"
@@ -247,12 +249,12 @@ async function copySummary() {
       <SectionTitle tone="light">{{ t("discount.delivery") }}</SectionTitle>
       <div class="mt-3 grid grid-cols-2 gap-3">
         <div>
-          <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.deliveryFee") }}</label>
-          <InputNumber v-model="deliveryFee" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
+          <label class="text-sm text-[color:var(--color-paper-muted)]" for="discount-delivery-fee">{{ t("discount.deliveryFee") }}</label>
+          <InputNumber id="discount-delivery-fee" v-model="deliveryFee" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
         </div>
         <div>
-          <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.deliveryDiscount") }}</label>
-          <InputNumber v-model="deliveryDiscount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
+          <label class="text-sm text-[color:var(--color-paper-muted)]" for="discount-delivery-discount">{{ t("discount.deliveryDiscount") }}</label>
+          <InputNumber id="discount-delivery-discount" v-model="deliveryDiscount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
         </div>
       </div>
       <p class="mt-3 text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.splitNet") }}</p>
@@ -274,18 +276,18 @@ async function copySummary() {
           <template v-if="discount.kind === 'percent'">
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.percent") }}</label>
-                <InputNumber v-model="discount.percent" :min="0" :maxFractionDigits="2" suffix="%" class="mt-1" inputClass="text-base" fluid />
+                <label class="text-sm text-[color:var(--color-paper-muted)]" :for="`discount-percent-${discount.id}`">{{ t("discount.percent") }}</label>
+                <InputNumber :id="`discount-percent-${discount.id}`" v-model="discount.percent" :min="0" :maxFractionDigits="2" suffix="%" class="mt-1" inputClass="text-base" fluid />
               </div>
               <div>
-                <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.cap") }}</label>
-                <InputNumber v-model="discount.cap" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
+                <label class="text-sm text-[color:var(--color-paper-muted)]" :for="`discount-cap-${discount.id}`">{{ t("discount.cap") }}</label>
+                <InputNumber :id="`discount-cap-${discount.id}`" v-model="discount.cap" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
               </div>
             </div>
           </template>
           <template v-else>
-            <label class="text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.fixedDiscount") }}</label>
-            <InputNumber v-model="discount.amount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
+            <label class="text-sm text-[color:var(--color-paper-muted)]" :for="`discount-amount-${discount.id}`">{{ t("discount.fixedDiscount") }}</label>
+            <InputNumber :id="`discount-amount-${discount.id}`" v-model="discount.amount" :min="0" :maxFractionDigits="2" class="mt-1" inputClass="text-base" fluid />
           </template>
           <Button type="button" :label="t('discount.removeDiscount')" severity="danger" text class="mt-2" @click="removeDiscount(discount.id)" />
         </li>
@@ -309,8 +311,8 @@ async function copySummary() {
     <AppCard variant="light" padding="sm" class="mt-4 !p-4">
       <SectionTitle tone="light">{{ t("discount.rounding") }}</SectionTitle>
       <SelectButton v-model="round" :options="roundOptions" optionLabel="label" optionValue="value" class="mt-3" :allowEmpty="false" />
-      <label class="mt-4 block text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.appTotal") }}</label>
-      <InputText v-model="appTotalText" inputmode="decimal" class="mt-1 text-base" fluid :placeholder="t('discount.leaveBlank')" />
+      <label for="discount-app-total" class="mt-4 block text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.appTotal") }}</label>
+      <InputText id="discount-app-total" v-model="appTotalText" inputmode="decimal" class="mt-1 text-base" fluid :placeholder="t('discount.leaveBlank')" />
     </AppCard>
 
     <AppCard variant="ink" padding="sm" class="mt-4 !p-4">

@@ -558,10 +558,11 @@ onMounted(async () => {
         >
           <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div class="min-w-0 flex-1">
-              <label class="text-[10px] uppercase tracking-wide text-[color:var(--color-mist)]">
+              <label for="watchlist-platform" class="text-[10px] uppercase tracking-wide text-[color:var(--color-mist)]">
                 {{ t("watchlist.addPlatform") }}
               </label>
               <Select
+                inputId="watchlist-platform"
                 v-model="selectedPlatform"
                 class="mt-1 w-full"
                 :options="availablePlatforms"
@@ -624,10 +625,11 @@ onMounted(async () => {
             />
           </div>
           <div>
-            <label class="text-[10px] uppercase tracking-wide text-[color:var(--color-mist)]">
+            <label for="watchlist-platform-link" class="text-[10px] uppercase tracking-wide text-[color:var(--color-mist)]">
               {{ t("watchlist.platformLink") }}
             </label>
             <InputText
+              id="watchlist-platform-link"
               v-model="providerUrl"
               class="mt-1 w-full"
               type="url"

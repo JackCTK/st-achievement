@@ -468,6 +468,7 @@ onMounted(async () => {
     <div class="mt-6 flex flex-col gap-3 sm:mt-8">
       <form class="flex gap-2" role="search" @submit.prevent="submitListSearch">
         <ctk-input-search
+          id="watchlist-list-search"
           class="min-w-0 flex-1"
           :value="listDraft"
           :placeholder="t('watchlist.searchPlaceholder')"
@@ -483,6 +484,7 @@ onMounted(async () => {
         />
       </form>
       <SelectButton
+        id="watchlist-media-filter"
         v-model="mediaFilter"
         :options="mediaTabOptions"
         optionLabel="label"
@@ -491,6 +493,7 @@ onMounted(async () => {
       />
       <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <SelectButton
+          id="watchlist-watched-filter"
           v-model="watchedFilter"
           :options="watchedOptions"
           optionLabel="label"
@@ -498,6 +501,7 @@ onMounted(async () => {
           :allowEmpty="false"
         />
         <Select
+          id="watchlist-sort"
           v-model="sort"
           :options="sortOptions"
           option-label="label"
@@ -674,6 +678,7 @@ onMounted(async () => {
         </div>
         <div class="flex gap-2">
           <ctk-input-search
+            id="watchlist-add-search"
             class="min-w-0 flex-1"
             :value="searchQ"
             :placeholder="t('watchlist.searchPlaceholder')"
