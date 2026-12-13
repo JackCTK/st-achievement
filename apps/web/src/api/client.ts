@@ -270,7 +270,7 @@ export type WatchlistFilters = {
   watched?: boolean;
   /** Case-insensitive title search. */
   q?: string;
-  sort?: "recent" | "title";
+  sort?: "recent" | "title" | "year";
   page?: number;
   pageSize?: number;
 };

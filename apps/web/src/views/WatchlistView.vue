@@ -38,7 +38,7 @@ const pageSize = ref(PAGE_SIZE);
 
 const mediaFilter = ref<MediaFilter>("all");
 const watchedFilter = ref<WatchedFilter>("unwatched");
-const sort = ref<"recent" | "title">("recent");
+const sort = ref<"recent" | "title" | "year">("recent");
 
 const loading = ref(true);
 const error = ref<string | null>(null);
@@ -95,6 +95,7 @@ const watchedOptions = computed(() => [
 const sortOptions = computed(() => [
   { label: t("watchlist.sortNewest"), value: "recent" as const },
   { label: t("watchlist.sortTitle"), value: "title" as const },
+  { label: t("watchlist.sortYear"), value: "year" as const },
 ]);
 
 const emptyHint = computed(() => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   compareWatchlistTitles,
+  compareWatchlistYears,
   escapeLikePattern,
   isWatchlistMediaType,
   isWatchlistSource,
@@ -189,5 +190,17 @@ describe("escapeLikePattern", () => {
 
   test("leaves ordinary text untouched", () => {
     expect(escapeLikePattern("Dune Part Two")).toBe("Dune Part Two");
+  });
+});
+
+describe("compareWatchlistYears", () => {
+  test("sorts newest year first, missing years last, ties by title", () => {
+    const rows = [
+      { id: 1, title: "B", year: 2010 },
+      { id: 2, title: "A", year: null },
+      { id: 3, title: "C", year: 2022 },
+      { id: 4, title: "A", year: 2010 },
+    ];
+    expect([...rows].sort(compareWatchlistYears).map((r) => r.id)).toEqual([3, 4, 1, 2]);
   });
 });

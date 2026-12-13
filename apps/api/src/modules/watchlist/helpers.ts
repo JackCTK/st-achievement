@@ -24,6 +24,19 @@ export function compareWatchlistTitles(
   return (a.id ?? 0) - (b.id ?? 0);
 }
 
+/** Newest release year first; items without a year go last, ties fall back to title. */
+export function compareWatchlistYears(
+  a: { id?: number; title?: string | null; year?: number | null },
+  b: { id?: number; title?: string | null; year?: number | null },
+): number {
+  const ay = a.year ?? null;
+  const by = b.year ?? null;
+  if (ay === null && by !== null) return 1;
+  if (ay !== null && by === null) return -1;
+  if (ay !== null && by !== null && ay !== by) return by - ay;
+  return compareWatchlistTitles(a, b);
+}
+
 export function stripHtml(input: string): string {
   return input
     .replace(/<br\s*\/?>/gi, "\n")

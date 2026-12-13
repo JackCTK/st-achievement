@@ -379,6 +379,7 @@
     "filterWatched": "ดูแล้ว",
     "sortNewest": "ใหม่สุด",
     "sortTitle": "ชื่อ",
+    "sortYear": "ปีที่ออก (ใหม่สุด)",
     "emptyAdd": "ค้นหา TMDB เพื่อเพิ่มเรื่องแรก",
     "emptyFilter": "ไม่มีรายการที่ตรงตัวกรอง",
     "emptySearch": "ไม่พบชื่อที่ตรงกับ \"{q}\"",
