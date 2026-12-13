@@ -104,3 +104,18 @@ describe("ebooks protobuf", () => {
     expect(images.images[0].mimeType).toBe("image/png");
   });
 });
+
+describe("ebooks list paging protobuf", () => {
+  test("EbooksResponse carries the paging fields", () => {
+    const out = decode(
+      "ebooks.EbooksResponse",
+      encodeMessage("ebooks.EbooksResponse", { ebooks: [], total: 25, page: 2, pageSize: 10, totalPages: 3 }),
+    );
+    expect(out).toMatchObject({ total: 25, page: 2, pageSize: 10, totalPages: 3 });
+  });
+
+  test("EbookIdsResponse round-trips packed ids", () => {
+    const out = decode("ebooks.EbookIdsResponse", encodeMessage("ebooks.EbookIdsResponse", { ids: [3, 9, 400] }));
+    expect(out.ids).toEqual([3, 9, 400]);
+  });
+});

@@ -25,6 +25,9 @@ const { showError } = useAppToast();
 const ebooks = ref<Ebook[]>([]);
 const folders = ref<EbookFolder[]>([]);
 const totalCount = ref(0);
+const PAGE_SIZE = 24;
+const listPage = ref(1);
+const listTotalPages = ref(1);
 const unfiledCount = ref(0);
 const folderFilter = ref<FolderFilter>("all");
 const loading = ref(true);
@@ -170,7 +173,14 @@ async function loadFolders() {
 }
 
 async function loadEbooks() {
-  const data = await api.listEbooks(folderQuery());
+  const request = () => api.listEbooks(folderQuery(), { page: listPage.value, pageSize: PAGE_SIZE });
+  let data = await request();
+  // The last item of the last page was removed (or the filter shrank): step back to the new last page.
+  if (data.ebooks.length === 0 && data.total > 0 && listPage.value > data.totalPages) {
+    listPage.value = data.totalPages;
+    data = await request();
+  }
+  listTotalPages.value = data.totalPages;
   revokeCovers();
   ebooks.value = data.ebooks;
   void Promise.all(data.ebooks.filter(isAlbum).map((item) => loadAlbumCover(item)));
@@ -252,6 +262,7 @@ async function confirmDeleteFolder() {
     ebooks.value = ebooks.value.filter((item) => item.folderId !== target.id);
     folders.value = folders.value.filter((item) => item.id !== target.id);
     if (folderFilter.value === target.id) folderFilter.value = "all";
+    else await loadEbooks();
     deleteFolderTarget.value = null;
     await refreshCacheCount();
   } catch (err) {
@@ -304,6 +315,7 @@ async function moveEbook(ebook: Ebook, folderId: number | null) {
       },
       request: () => api.moveEbook(ebook.id, folderId),
     });
+    if (leavingCurrentFilter) await loadEbooks();
   } catch (err) {
     showError(errorMessage(err, "Failed to move book"));
   } finally {
@@ -472,7 +484,8 @@ async function confirmDelete() {
       },
       request: () => api.deleteEbook(target.id),
       onSuccess: async () => {
-        await refreshCacheCount();
+        // Pages shift after a delete, so refetch the current one.
+        await Promise.all([refreshCacheCount(), loadEbooks()]);
       },
     });
   } catch (err) {
@@ -540,7 +553,28 @@ watch(folders, (list) => {
   }
 });
 
+async function goToListPage(next: number) {
+  if (next === listPage.value || next < 1) return;
+  listPage.value = next;
+  loading.value = true;
+  error.value = null;
+  try {
+    await loadEbooks();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : t("ebooks.loadFailed");
+  } finally {
+    loading.value = false;
+  }
+}
+
+function onListPagination(event: Event) {
+  const next = (event as CustomEvent<{ page: number }>).detail?.page;
+  if (next) void goToListPage(next);
+}
+
 watch(folderFilter, async () => {
+  listPage.value = 1;
   loading.value = true;
   error.value = null;
   try {
@@ -864,6 +898,14 @@ onUnmounted(() => {
         </div>
       </li>
     </ul>
+
+    <div v-if="!loading && !error && listTotalPages > 1" class="mt-6 flex justify-center">
+      <ctk-pagination
+        :page.prop="listPage"
+        :total-pages.prop="listTotalPages"
+        @ctk-page-change="onListPagination"
+      />
+    </div>
 
     <Dialog
       v-model:visible="newFolderOpen"
