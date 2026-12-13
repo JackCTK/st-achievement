@@ -13,6 +13,7 @@ declare module "vue-router" {
   interface RouteMeta {
     requiresAuth?: boolean;
     requiresSteam?: boolean;
+    requiresAdmin?: boolean;
   }
 }
 
@@ -114,6 +115,22 @@ export const router = createRouter({
       meta: { requiresAuth: true, requiresSteam: true },
     },
     {
+      path: "/admin",
+      redirect: { name: "admin-users" },
+    },
+    {
+      path: "/admin/users",
+      name: "admin-users",
+      component: () => import("../views/admin/AdminUsersView.vue"),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: "/admin/copy",
+      name: "admin-copy",
+      component: () => import("../views/admin/AdminCopyView.vue"),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
       path: "/discount",
       name: "discount",
       component: () => import("../views/DiscountView.vue"),
@@ -137,6 +154,10 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresAuth && !getToken()) {
     return { name: "login" };
+  }
+
+  if (to.meta.requiresAdmin && user.value?.role !== "admin") {
+    return { name: "home" };
   }
 
   if (to.name === "login" && isAuthenticated.value) {

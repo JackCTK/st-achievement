@@ -83,6 +83,16 @@ const tabs = computed<NavTab[]>(() => [
     label: t("nav.billSplit"),
     match: ["discount"],
   },
+  ...(user.value?.role === "admin"
+    ? [
+        {
+          id: "admin",
+          to: { name: "admin-users" },
+          label: t("nav.admin"),
+          match: ["admin-users", "admin-copy"],
+        },
+      ]
+    : []),
   {
     id: "settings",
     to: { name: "settings" },

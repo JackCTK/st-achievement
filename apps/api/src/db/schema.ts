@@ -21,11 +21,38 @@ export const users = pgTable(
     steamId: varchar("steam_id", { length: 32 }),
     personaName: text("persona_name").notNull().default(""),
     avatarUrl: text("avatar_url").notNull().default(""),
+    /** user | admin */
+    role: varchar("role", { length: 16 }).notNull().default("user"),
+    /** Set when an admin suspends the account; login and tokens are rejected. */
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     unique("users_username_unique").on(table.username),
     unique("users_steam_id_unique").on(table.steamId),
+  ],
+);
+
+/** Admin-edited copy overrides; bundled en/th.json and strings.xml are the fallback. */
+export const copyOverrides = pgTable(
+  "copy_overrides",
+  {
+    id: serial("id").primaryKey(),
+    /** web | android */
+    platform: varchar("platform", { length: 16 }).notNull(),
+    /** en | th */
+    locale: varchar("locale", { length: 8 }).notNull(),
+    key: varchar("key", { length: 256 }).notNull(),
+    value: text("value").notNull(),
+    updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("copy_overrides_platform_locale_key_unique").on(
+      table.platform,
+      table.locale,
+      table.key,
+    ),
   ],
 );
 

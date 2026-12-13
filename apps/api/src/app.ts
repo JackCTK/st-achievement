@@ -2,6 +2,8 @@ import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { Elysia, t } from "elysia";
 import { env } from "./env";
+import { adminRoutes } from "./modules/admin/routes";
+import { copyRoutes } from "./modules/copy/routes";
 import { authRoutes } from "./platform/auth/routes";
 import { dashboardRoutes } from "./modules/games/dashboard";
 import { ebookLiveRoutes } from "./modules/ebooks/live-routes";
@@ -31,6 +33,8 @@ function apiRoutes() {
       },
     )
     .use(authRoutes)
+    .use(adminRoutes)
+    .use(copyRoutes)
     .use(gamesRoutes)
     .use(dashboardRoutes)
     .use(ebookLiveRoutes)
@@ -55,6 +59,7 @@ export function createApp() {
       cors({
         origin: true,
         credentials: true,
+        exposeHeaders: ["ETag"],
       }),
     )
     .use(
@@ -71,6 +76,8 @@ export function createApp() {
           tags: [
             { name: "Health", description: "Service health" },
             { name: "Auth", description: "Username/password + Steam ID linking" },
+            { name: "Admin", description: "Admin-only user management + copy overrides" },
+            { name: "Copy", description: "Public copywriting overrides for web and Android" },
             { name: "Dashboard", description: "Overview stats" },
             { name: "Games", description: "Tracked games + sync + achievements" },
             { name: "Ebooks", description: "PDF upload + reading progress" },

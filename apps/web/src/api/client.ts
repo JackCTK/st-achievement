@@ -35,8 +35,21 @@ export type AuthUser = {
   steamId: string | null;
   personaName: string;
   avatarUrl: string;
+  role: "user" | "admin";
   config: UserConfig;
 };
+
+export type AdminUser = {
+  id: number;
+  username: string;
+  steamId: string | null;
+  personaName: string;
+  role: "user" | "admin";
+  disabled: boolean;
+  createdAt: string;
+};
+
+export type CopyPlatform = "web" | "android";
 
 export type AuthSession = {
   token: string;
@@ -481,6 +494,37 @@ export const api = {
       method: "DELETE",
     }),
   me: () => request<AuthUser>("/auth/me"),
+  adminListUsers: (q: string, limit: number, offset: number) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (q.trim()) params.set("q", q.trim());
+    return request<{ users: AdminUser[]; total: number }>(`/admin/users?${params}`);
+  },
+  adminPatchUser: (id: number, patch: { role?: "user" | "admin"; disabled?: boolean }) =>
+    request<{ user: AdminUser }>(`/admin/users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  adminResetPassword: (id: number) =>
+    request<{ temporaryPassword: string }>(`/admin/users/${id}/reset-password`, {
+      method: "POST",
+    }),
+  adminDeleteUser: (id: number, confirmUsername: string) =>
+    request<{ ok: boolean }>(`/admin/users/${id}`, {
+      method: "DELETE",
+      body: JSON.stringify({ confirmUsername }),
+    }),
+  adminListCopy: (platform: CopyPlatform, locale: AppLocale) =>
+    request<{ messages: Record<string, string> }>(`/admin/copy/${platform}/${locale}`),
+  adminSetCopy: (platform: CopyPlatform, locale: AppLocale, key: string, value: string) =>
+    request<{ ok: boolean }>(`/admin/copy/${platform}/${locale}`, {
+      method: "PUT",
+      body: JSON.stringify({ key, value }),
+    }),
+  adminRevertCopy: (platform: CopyPlatform, locale: AppLocale, key: string) =>
+    request<{ ok: boolean }>(
+      `/admin/copy/${platform}/${locale}?key=${encodeURIComponent(key)}`,
+      { method: "DELETE" },
+    ),
   dashboard: () => request<DashboardSummary>("/dashboard"),
   listGames: () => request<{ games: TrackedGame[] }>("/games"),
   searchGames: (q: string) =>

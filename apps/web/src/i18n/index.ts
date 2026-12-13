@@ -11,6 +11,8 @@ import {
 export type { AppLocale } from "./locales";
 export { isAppLocale, readStoredLocale, storeLocale, SUPPORTED_LOCALES } from "./locales";
 
+export const bundledMessages = { en, th };
+
 export const i18n = createI18n({
   legacy: false,
   locale: readStoredLocale("en"),

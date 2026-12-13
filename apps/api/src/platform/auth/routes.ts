@@ -43,6 +43,7 @@ const userResponse = t.Object({
   steamId: t.Union([t.String(), t.Null()]),
   personaName: t.String(),
   avatarUrl: t.String(),
+  role: t.Union([t.Literal("user"), t.Literal("admin")]),
   config: configResponse,
 });
 
@@ -152,6 +153,11 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         return { error: "Invalid username or password" };
       }
 
+      if (user.disabledAt) {
+        set.status = 403;
+        return { error: "This account has been suspended" };
+      }
+
       const token = await jwt.sign({ sub: String(user.id) });
       return { token, user: await toAuthUser(user) };
     },
@@ -164,6 +170,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       response: {
         200: t.Object({ token: t.String(), user: userResponse }),
         401: t.Object({ error: t.String() }),
+        403: t.Object({ error: t.String() }),
       },
     },
   )
