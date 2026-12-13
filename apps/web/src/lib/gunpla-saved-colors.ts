@@ -3,6 +3,8 @@ import { api, type GunplaSavedColor } from "../api/client";
 
 /** Shared across the picker and the color list page, so both see the same saved colors. */
 const colors = ref<GunplaSavedColor[]>([]);
+/** Runners using each preset color id, for ordering the picker. */
+const presetUsage = ref<Record<string, number>>({});
 const loaded = ref(false);
 let inflight: Promise<void> | null = null;
 
@@ -18,6 +20,9 @@ export function useSavedColors() {
         .listGunplaSavedColors()
         .then((res) => {
           colors.value = res.colors;
+          presetUsage.value = Object.fromEntries(
+            (res.presetUsage ?? []).map((item) => [item.id, item.count]),
+          );
           loaded.value = true;
         })
         .finally(() => {
@@ -49,6 +54,7 @@ export function useSavedColors() {
 
   return {
     colors: computed(() => byName(colors.value)),
+    presetUsage: computed(() => presetUsage.value),
     loaded: computed(() => loaded.value),
     load,
     create,

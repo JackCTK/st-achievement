@@ -153,6 +153,7 @@
     "eyebrow": "Build",
     "status": "Status",
     "runnerColorsSelect": "Choose a color",
+    "runnerColorsUsed": "used {count}×",
     "runnerColorsNoMore": "All colors added",
     "statusNotStarted": "Not started",
     "statusBuilding": "Building",

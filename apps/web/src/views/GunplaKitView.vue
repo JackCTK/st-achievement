@@ -14,6 +14,7 @@ import { getToken } from "../auth/token";
 import { AppShell, Breadcrumb, PageHeader, RunnerColorDots, RunnerColorPicker } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
+import { useSavedColors } from "../lib/gunpla-saved-colors";
 import { withPatchedParts, withSectionMembership } from "../lib/gunpla-kit";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
 
@@ -658,6 +659,10 @@ onMounted(async () => {
     await router.replace({ name: "login" });
     return;
   }
+  // Fresh usage counts, so the runner color dropdown lists the most used colors first.
+  useSavedColors()
+    .load(true)
+    .catch(() => {});
   await load();
 });
 </script>

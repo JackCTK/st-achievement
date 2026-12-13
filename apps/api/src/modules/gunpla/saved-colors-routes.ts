@@ -1,8 +1,9 @@
 import { and, asc, eq, ne } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
-import { gunplaSavedColors } from "../../db/schema";
+import { gunplaKits, gunplaRunners, gunplaSavedColors } from "../../db/schema";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { countColorUsage, presetUsageList, savedColorUseCount, type ColorUsage } from "./color-usage";
 import { iso } from "./helpers";
 
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -15,18 +16,33 @@ const savedColorDto = t.Object({
   hex: t.String(),
   createdAt: t.String(),
   updatedAt: t.String(),
+  /** Runners using this color. Only filled in by the list and update routes. */
+  useCount: t.Number(),
 });
+
+const presetUsageDto = t.Object({ id: t.String(), count: t.Number() });
 
 type SavedColorRow = typeof gunplaSavedColors.$inferSelect;
 
-function toDto(row: SavedColorRow) {
+function toDto(row: SavedColorRow, usage?: ColorUsage) {
   return {
     id: row.id,
     name: row.name,
     hex: row.hex,
     createdAt: iso(row.createdAt) ?? "",
     updatedAt: iso(row.updatedAt) ?? "",
+    useCount: usage ? savedColorUseCount(usage, row) : 0,
   };
+}
+
+/** Reads every runner color text of the account once; the data is small. */
+async function loadColorUsage(userId: number): Promise<ColorUsage> {
+  const rows = await db
+    .select({ colors: gunplaRunners.colors })
+    .from(gunplaRunners)
+    .innerJoin(gunplaKits, eq(gunplaRunners.kitId, gunplaKits.id))
+    .where(eq(gunplaKits.userId, userId));
+  return countColorUsage(rows.map((row) => row.colors));
 }
 
 function normalizeHex(raw: string): string {
@@ -96,16 +112,23 @@ export const savedColorRoutes = new Elysia({ prefix: "/gunpla" })
         .from(gunplaSavedColors)
         .where(eq(gunplaSavedColors.userId, current.id))
         .orderBy(asc(gunplaSavedColors.createdAt), asc(gunplaSavedColors.id));
-      return { colors: rows.map(toDto) };
+      const usage = await loadColorUsage(current.id);
+      return {
+        colors: rows.map((row) => toDto(row, usage)),
+        presetUsage: presetUsageList(usage),
+      };
     },
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "List the colors this account saved for runners",
+        summary: "List the colors this account saved for runners, with how often each is used",
         security: [{ bearerAuth: [] }],
       },
       response: {
-        200: t.Object({ colors: t.Array(savedColorDto) }),
+        200: t.Object({
+          colors: t.Array(savedColorDto),
+          presetUsage: t.Array(presetUsageDto),
+        }),
       },
     },
   )
@@ -155,7 +178,7 @@ export const savedColorRoutes = new Elysia({ prefix: "/gunpla" })
         .set({ name, hex, updatedAt: new Date() })
         .where(eq(gunplaSavedColors.id, existing.id))
         .returning();
-      return { color: toDto(row) };
+      return { color: toDto(row, await loadColorUsage(current.id)) };
     },
     {
       detail: {

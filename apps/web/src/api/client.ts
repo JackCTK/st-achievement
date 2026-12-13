@@ -304,6 +304,8 @@ export type GunplaSavedColor = {
   hex: string;
   createdAt: string;
   updatedAt: string;
+  /** Runners using this color (set by the list and update routes). */
+  useCount?: number;
 };
 
 export type GunplaRunner = {
@@ -905,7 +907,9 @@ export const api = {
   deleteGunplaKit: (id: number) =>
     request<void>(`/gunpla/kits/${id}`, { method: "DELETE" }),
   listGunplaSavedColors: () =>
-    request<{ colors: GunplaSavedColor[] }>("/gunpla/colors"),
+    request<{ colors: GunplaSavedColor[]; presetUsage?: { id: string; count: number }[] }>(
+      "/gunpla/colors",
+    ),
   createGunplaSavedColor: (body: { name: string; hex: string }) =>
     request<{ color: GunplaSavedColor }>("/gunpla/colors", {
       method: "POST",
