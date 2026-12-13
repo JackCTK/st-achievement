@@ -104,10 +104,18 @@ message GunplaSavedColor {
   string hex = 3;
   string created_at = 4;
   string updated_at = 5;
+  // Runners using this color; filled in by the list and update routes only.
+  int32 use_count = 6;
+}
+
+message GunplaPresetUsage {
+  string id = 1;
+  int32 count = 2;
 }
 
 message GunplaSavedColorsResponse {
   repeated GunplaSavedColor colors = 1;
+  repeated GunplaPresetUsage preset_usage = 2;
 }
 
 message GunplaSavedColorResponse {

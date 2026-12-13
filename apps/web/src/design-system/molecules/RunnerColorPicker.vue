@@ -68,6 +68,7 @@ function removePreset(id: string) {
 
 const savedStore = useSavedColors();
 const savedColors = savedStore.colors;
+const presetUsage = savedStore.presetUsage;
 const saveError = ref("");
 
 onMounted(() => {
@@ -84,16 +85,29 @@ function isSavedSelected(saved: { name: string; hex: string }): boolean {
   return customs.value.some((custom) => sameColor(custom, saved));
 }
 
-/** Existing colors (presets and saved ones) that are not on the runner yet. */
-const availableOptions = computed(() => [
-  ...GUNPLA_COLOR_PRESETS.filter((preset) => !selectedIds.value.includes(preset.id)).map((preset) => ({
-    value: `p:${preset.id}`,
-    label: presetLabel(preset.id),
-  })),
-  ...savedColors.value
-    .filter((saved) => !isSavedSelected(saved))
-    .map((saved) => ({ value: `s:${saved.id}`, label: saved.name })),
-]);
+/**
+ * Existing colors (presets and saved ones) that are not on the runner yet, most used first.
+ * Ties keep the presets' fixed order, then saved colors by name.
+ */
+const availableOptions = computed(() => {
+  const entries = [
+    ...GUNPLA_COLOR_PRESETS.filter((preset) => !selectedIds.value.includes(preset.id)).map((preset) => ({
+      value: `p:${preset.id}`,
+      name: presetLabel(preset.id),
+      count: presetUsage.value[preset.id] ?? 0,
+    })),
+    ...savedColors.value
+      .filter((saved) => !isSavedSelected(saved))
+      .map((saved) => ({ value: `s:${saved.id}`, name: saved.name, count: saved.useCount ?? 0 })),
+  ];
+  // Array.sort is stable, so equal counts keep the order built above.
+  return entries
+    .sort((a, b) => b.count - a.count)
+    .map((entry) => ({
+      value: entry.value,
+      label: entry.count > 0 ? `${entry.name} · ${t("gunpla.runnerColorsUsed", { count: entry.count })}` : entry.name,
+    }));
+});
 
 // The dropdown only adds; bumping the key resets it to the placeholder after each pick.
 const pickerKey = ref(0);
