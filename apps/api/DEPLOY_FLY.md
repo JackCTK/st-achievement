@@ -146,5 +146,7 @@ fly deploy
 - ไม่มีการล้างสำเนาเก่าบน volume อัตโนมัติ ถ้าดิสก์ใกล้เต็มให้รัน
   `fly ssh console -C "sh -c 'cd /app && bun src/scripts/r2-uploads.ts prune --dry-run'"` แล้วรันจริงโดยไม่มี `--dry-run`
 - ถ้า RAM ไม่พอตอน PDF split ไฟล์ใหญ่ ปรับ `memory` ใน `fly.toml` แล้ว `fly deploy`
-- ยังไม่มี GitHub Action สำหรับ deploy อัตโนมัติ ถ้าต้องการจะต้องสร้าง token (`fly tokens create deploy`)
-  และเก็บเป็น secret ใน GitHub
+- deploy อัตโนมัติ: push เข้า `main` ที่แก้ `apps/api/**` (ไม่นับไฟล์ `.md`) จะรัน `.github/workflows/deploy-api.yml`
+  ซึ่งรัน unit test แล้ว `flyctl deploy --remote-only --ha=false` และเช็ค `/health` ใช้ secret `FLY_API_TOKEN` ใน GitHub
+  (สร้างด้วย `fly tokens create deploy --app st-achievement-api`) สั่งรันเองได้จากแท็บ Actions (workflow_dispatch)
+- ถ้า deploy พัง ย้อนกลับด้วย `fly releases` แล้ว `fly deploy --image <image ของ release ก่อนหน้า>`
