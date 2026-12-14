@@ -225,3 +225,17 @@ export function docxFileName(recipientName: string): string {
   const safe = recipientName.replace(/[\\/:*?"<>|]/g, "").trim() || "parcel";
   return `parcel-label_${safe}.docx`;
 }
+
+/** The label itself (preview, print, .docx) is always Thai, whatever the UI language. */
+export const THAI_LABEL_TEXT: ParcelLabelText = {
+  title: "จ่าหน้าซองพัสดุ",
+  sender: "ผู้ส่ง",
+  recipient: "ผู้รับ",
+  name: "ชื่อ-นามสกุล",
+  address: "ที่อยู่",
+  subdistrict: "แขวง/ตำบล",
+  district: "เขต/อำเภอ",
+  province: "จังหวัด",
+  postalCode: "รหัสไปรษณีย์",
+  phone: "โทรศัพท์",
+};
