@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { api, type ParcelAddressSuggestion, type ParcelContact } from "../api/client";
@@ -7,7 +7,7 @@ import { getToken } from "../auth/token";
 import { AppShell, EmptyState, PageHeader } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
-import { buildParcelDocx, docxFileName, type ParcelLabelText, type ParcelParty } from "../lib/parcel-docx";
+import { buildParcelDocx, docxFileName, THAI_LABEL_TEXT, type ParcelParty } from "../lib/parcel-docx";
 import { errorMessage } from "../lib/optimistic";
 
 type Role = "sender" | "recipient";
@@ -55,18 +55,7 @@ let suggestSeq = 0;
 const areaFields = ["subdistrict", "district", "province", "postalCode"] as const;
 const textFields = ["name", "address", ...areaFields, "phone"] as const;
 
-const labelText = computed<ParcelLabelText>(() => ({
-  title: t("parcels.docTitle"),
-  sender: t("parcels.sender"),
-  recipient: t("parcels.recipient"),
-  name: t("parcels.name"),
-  address: t("parcels.address"),
-  subdistrict: t("parcels.subdistrict"),
-  district: t("parcels.district"),
-  province: t("parcels.province"),
-  postalCode: t("parcels.postalCode"),
-  phone: t("parcels.phone"),
-}));
+const labelText = THAI_LABEL_TEXT;
 
 function partyOf(role: Role): ParcelParty {
   const { name, address, subdistrict, district, province, postalCode, phone } = forms[role];
@@ -245,7 +234,7 @@ function restoreDraft(): boolean {
 // ---- export / print ----
 function exportWord() {
   try {
-    const bytes = buildParcelDocx(partyOf("sender"), partyOf("recipient"), labelText.value);
+    const bytes = buildParcelDocx(partyOf("sender"), partyOf("recipient"), labelText);
     const blob = new Blob([bytes as BlobPart], {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
@@ -268,16 +257,16 @@ function printLabel() {
   window.print();
 }
 
-const previewRows = computed(() => (role: Role) => {
+function previewRows(role: Role) {
   const p = forms[role];
   return [
-    { label: t("parcels.name"), value: p.name },
-    { label: t("parcels.address"), value: p.address },
-    { label: t("parcels.subdistrict"), value: p.subdistrict, label2: t("parcels.district"), value2: p.district },
-    { label: t("parcels.province"), value: p.province, label2: t("parcels.postalCode"), value2: p.postalCode },
-    { label: t("parcels.phone"), value: p.phone },
+    { label: labelText.name, value: p.name },
+    { label: labelText.address, value: p.address },
+    { label: labelText.subdistrict, value: p.subdistrict, label2: labelText.district, value2: p.district },
+    { label: labelText.province, value: p.province, label2: labelText.postalCode, value2: p.postalCode },
+    { label: labelText.phone, value: p.phone },
   ];
-});
+}
 
 onMounted(async () => {
   await bootstrap();
@@ -452,7 +441,7 @@ onUnmounted(() => {
         <table v-for="role in (['sender', 'recipient'] as const)" :key="role" :class="role">
           <tbody>
             <tr>
-              <td class="lbl">{{ t(`parcels.${role}`) }}</td>
+              <td class="lbl">{{ labelText[role] }}</td>
               <td>
                 <div v-for="(row, i) in previewRows(role)" :key="i" class="line">
                   <b>{{ row.label }}:</b> {{ row.value }}
