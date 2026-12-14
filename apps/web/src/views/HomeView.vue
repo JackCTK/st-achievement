@@ -65,7 +65,7 @@ const destinations = computed(() => [
     title: t("home.parcelsTitle"),
     body: t("home.parcelsBody"),
     cta: t("home.parcelsCta"),
-    image: "/landing/stock.png",
+    image: "/landing/parcel.png",
     tone: "ember" as const,
   },
   {
