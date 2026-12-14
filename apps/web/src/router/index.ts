@@ -132,6 +132,12 @@ export const router = createRouter({
       meta: { requiresAuth: true, requiresAdmin: true },
     },
     {
+      path: "/admin/users/:id",
+      name: "admin-user-detail",
+      component: () => import("../views/admin/AdminUserDetailView.vue"),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
       path: "/admin/copy",
       name: "admin-copy",
       component: () => import("../views/admin/AdminCopyView.vue"),

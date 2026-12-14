@@ -5,5 +5,6 @@
  */
 export const adminProtobufRoutes: Record<string, string> = {
   "GET /admin/users": "admin.UsersResponse",
+  "GET /admin/users/:id": "admin.UserResponse",
   "PATCH /admin/users/:id": "admin.UserResponse",
 };

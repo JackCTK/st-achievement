@@ -129,6 +129,31 @@ export const adminRoutes = new Elysia({ prefix: "/admin" })
       },
     },
   )
+  .get(
+    "/users/:id",
+    async ({ user, params, set }) => {
+      requireAdmin(user);
+      const id = Number(params.id);
+      const [target] = Number.isFinite(id)
+        ? await db.select().from(users).where(eq(users.id, id)).limit(1)
+        : [];
+      if (!target) {
+        set.status = 404;
+        return { error: "User not found" };
+      }
+      return { user: toAdminUser(target) };
+    },
+    {
+      detail: { tags: ["Admin"], summary: "One user", security: [{ bearerAuth: [] }] },
+      params: t.Object({ id: t.String() }),
+      response: {
+        200: t.Object({ user: adminUserDto }),
+        401: errorBody,
+        403: errorBody,
+        404: errorBody,
+      },
+    },
+  )
   .patch(
     "/users/:id",
     async ({ user, params, body, set }) => {

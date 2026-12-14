@@ -16,7 +16,7 @@ const route = useRoute();
       :key="tab.name"
       :to="{ name: tab.name }"
       class="rounded-[6px] border-2 border-[color:var(--color-panel-ink)] px-3 py-1.5 text-sm font-semibold"
-      :class="route.name === tab.name ? 'bg-[color:var(--color-panel-ink)] text-[color:var(--color-bg-soft)]' : ''"
+      :class="route.name === tab.name || (tab.name === 'admin-users' && route.name === 'admin-user-detail') ? 'bg-[color:var(--color-panel-ink)] text-[color:var(--color-bg-soft)]' : ''"
     >
       {{ tab.label }}
     </RouterLink>

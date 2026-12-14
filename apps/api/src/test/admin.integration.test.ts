@@ -62,6 +62,15 @@ describe("admin api", () => {
     expect(list.status).toBe(200);
     expect(list.body.users.map((u) => u.id)).toEqual([target.userId]);
 
+    const one = await json<{ user: { id: number; username: string } }>(
+      `/admin/users/${target.userId}`,
+      { token: admin.token },
+    );
+    expect(one.status).toBe(200);
+    expect(one.body.user).toMatchObject({ id: target.userId, username: target.username });
+    expect((await json(`/admin/users/${target.userId}`, { token: target.token })).status).toBe(403);
+    expect((await json("/admin/users/999999999", { token: admin.token })).status).toBe(404);
+
     const promote = await json<{ user: { role: string } }>(`/admin/users/${target.userId}`, {
       method: "PATCH",
       token: admin.token,
