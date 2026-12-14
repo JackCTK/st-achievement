@@ -30,7 +30,8 @@
     "settings": "Settings",
     "openMenu": "Open menu",
     "brand": "CTK Apps",
-    "admin": "Admin"
+    "admin": "Admin",
+    "parcels": "Parcel labels"
   },
   "common": {
     "loading": "Loading…",
@@ -64,7 +65,8 @@
     "pdfSplit": "Split PDF",
     "billSplit": "Bill split",
     "ebookReader": "E-book Reader",
-    "steamTracker": "Steam Achievement Tracker"
+    "steamTracker": "Steam Achievement Tracker",
+    "parcels": "Parcel labels"
   },
   "login": {
     "eyebrow": "Apps",
@@ -112,7 +114,11 @@
     "billEyebrow": "Food delivery",
     "billTitle": "Bill split",
     "billBody": "Enter totals from Grab or LINE MAN and see what each item or person should pay.",
-    "billCta": "Open calculator"
+    "billCta": "Open calculator",
+    "parcelsEyebrow": "Tools",
+    "parcelsTitle": "Parcel labels",
+    "parcelsBody": "Save sender and recipient addresses, then print or export a Word label.",
+    "parcelsCta": "Make a label"
   },
   "settings": {
     "title": "Account settings",
@@ -663,5 +669,48 @@
     "revert": "Revert",
     "missingPlaceholders": "Missing placeholder: {list}",
     "showMore": "Show more ({shown} of {total})"
+  },
+  "parcels": {
+    "eyebrow": "Tools",
+    "title": "Parcel labels",
+    "sub": "Fill in sender and recipient, then print or export to Word (A4).",
+    "sender": "Sender",
+    "recipient": "Recipient",
+    "preview": "Preview",
+    "previewHint": "The preview matches the exported Word file (A4).",
+    "name": "Full name",
+    "address": "Address",
+    "subdistrict": "Sub-district",
+    "district": "District",
+    "province": "Province",
+    "postalCode": "Postal code",
+    "phone": "Phone",
+    "addressPlaceholder": "House no., moo, soi, road",
+    "pickSaved": "Pick a saved contact",
+    "searchSaved": "Search saved contacts…",
+    "noSaved": "No saved contacts yet",
+    "saveContact": "Save this person",
+    "saved": "Saved {name}",
+    "saveFailed": "Could not save the contact",
+    "nameRequired": "Enter a name before saving",
+    "defaultSender": "Use as default sender",
+    "defaultSenderOn": "Default sender",
+    "setDefault": "Make default sender",
+    "areaSuggestions": "Suggested areas from your saved contacts",
+    "exportWord": "Export Word (.docx)",
+    "print": "Print",
+    "clear": "Clear form",
+    "swap": "Swap sender / recipient",
+    "contacts": "Saved contacts",
+    "manage": "Manage contacts",
+    "use": "Use",
+    "useAsSender": "Use as sender",
+    "useAsRecipient": "Use as recipient",
+    "deleteTitle": "Delete contact?",
+    "deleteBody": "Remove {name} from your saved contacts?",
+    "deleteFailed": "Failed to delete",
+    "loadFailed": "Failed to load contacts",
+    "docTitle": "Parcel label",
+    "exportFailed": "Could not create the file"
   }
 }

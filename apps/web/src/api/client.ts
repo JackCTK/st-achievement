@@ -302,6 +302,36 @@ export type SupplyItem = {
   updatedAt: string;
 };
 
+export type ParcelContact = {
+  id: number;
+  userId: number;
+  name: string;
+  address: string;
+  subdistrict: string;
+  district: string;
+  province: string;
+  postalCode: string;
+  phone: string;
+  isDefaultSender: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ParcelContactInput = Partial<
+  Pick<
+    ParcelContact,
+    "address" | "subdistrict" | "district" | "province" | "postalCode" | "phone" | "isDefaultSender"
+  >
+> & { name: string };
+
+export type ParcelAddressSuggestion = {
+  subdistrict: string;
+  district: string;
+  province: string;
+  postalCode: string;
+  count: number;
+};
+
 export type SuppliesListResponse = {
   items: SupplyItem[];
   totalCount: number;
@@ -927,6 +957,27 @@ export const api = {
     }),
   deleteSupply: (id: number) =>
     request<void>(`/supplies/${id}`, { method: "DELETE" }),
+
+  listParcelContacts: (q?: string) =>
+    request<{ items: ParcelContact[]; totalCount: number }>(
+      `/parcels/contacts${q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`,
+    ),
+  createParcelContact: (body: ParcelContactInput) =>
+    request<{ item: ParcelContact }>("/parcels/contacts", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateParcelContact: (id: number, patch: Partial<ParcelContactInput>) =>
+    request<{ item: ParcelContact }>(`/parcels/contacts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteParcelContact: (id: number) =>
+    request<void>(`/parcels/contacts/${id}`, { method: "DELETE" }),
+  suggestParcelAddresses: (q: string) =>
+    request<{ suggestions: ParcelAddressSuggestion[] }>(
+      `/parcels/address-suggestions?q=${encodeURIComponent(q)}`,
+    ),
 
   listGunplaKits: () => request<{ kits: GunplaKitSummary[] }>("/gunpla/kits"),
   getGunplaKit: (id: number) => request<{ kit: GunplaKitDetail }>(`/gunpla/kits/${id}`),

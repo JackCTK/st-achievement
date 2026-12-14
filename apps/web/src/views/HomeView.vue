@@ -60,6 +60,15 @@ const destinations = computed(() => [
     tone: "gunpla" as const,
   },
   {
+    name: "parcels" as const,
+    eyebrow: t("home.parcelsEyebrow"),
+    title: t("home.parcelsTitle"),
+    body: t("home.parcelsBody"),
+    cta: t("home.parcelsCta"),
+    image: "/landing/stock.png",
+    tone: "ember" as const,
+  },
+  {
     name: "pdf-split" as const,
     eyebrow: t("home.toolsEyebrow"),
     title: t("home.pdfTitle"),

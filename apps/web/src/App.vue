@@ -14,6 +14,7 @@ watch(
       watchlist: t("titles.watchlist"),
       "watchlist-detail": t("titles.watchlist"),
       supplies: t("titles.supplies"),
+      parcels: t("titles.parcels"),
       gunpla: t("titles.gunpla"),
       "gunpla-detail": t("titles.gunpla"),
       "pdf-split": t("titles.pdfSplit"),

@@ -15,6 +15,7 @@ import { protobufPlugin } from "./platform/protobuf/plugin";
 import { pushRoutes } from "./platform/push/routes";
 import { gunplaRoutes } from "./modules/gunpla/routes";
 import { savedColorRoutes } from "./modules/gunpla/saved-colors-routes";
+import { parcelsRoutes } from "./modules/parcels/routes";
 import { suppliesRoutes } from "./modules/supplies/routes";
 import { watchlistRoutes } from "./modules/watchlist/routes";
 
@@ -41,6 +42,7 @@ function apiRoutes() {
     .use(ebookRoutes)
     .use(watchlistRoutes)
     .use(suppliesRoutes)
+    .use(parcelsRoutes)
     .use(gunplaRoutes)
     .use(savedColorRoutes)
     .use(pdfSplitRoutes)
@@ -83,6 +85,7 @@ export function createApp() {
             { name: "Ebooks", description: "PDF upload + reading progress" },
             { name: "Watchlist", description: "Movie / TV / anime watchlist + metadata search" },
             { name: "Supplies", description: "Household supplies quantity + low-stock alerts" },
+            { name: "Parcels", description: "Saved sender/recipient addresses for parcel labels" },
             { name: "Gunpla", description: "Gunpla/plamo runners + body-section cut checklist" },
             { name: "PdfSplit", description: "Chunked large PDF split into part_N.zip" },
             { name: "Push", description: "Web Push subscriptions + upload notifications" },

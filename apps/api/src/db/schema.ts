@@ -333,6 +333,29 @@ export const supplyItems = pgTable(
   ],
 );
 
+/** Saved people/addresses for parcel labels — usable as sender or recipient. */
+export const parcelContacts = pgTable(
+  "parcel_contacts",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    address: text("address").notNull().default(""),
+    subdistrict: text("subdistrict").notNull().default(""),
+    district: text("district").notNull().default(""),
+    province: text("province").notNull().default(""),
+    postalCode: varchar("postal_code", { length: 5 }).notNull().default(""),
+    phone: varchar("phone", { length: 32 }).notNull().default(""),
+    /** At most one per user; pre-fills the sender on the label form. */
+    isDefaultSender: boolean("is_default_sender").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("parcel_contacts_user_name_idx").on(table.userId, table.name)],
+);
+
 export const pdfSplitJobs = pgTable(
   "pdf_split_jobs",
   {
@@ -499,6 +522,7 @@ export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type WatchlistItem = typeof watchlistItems.$inferSelect;
 export type WatchlistSeasonProgress = typeof watchlistSeasonProgress.$inferSelect;
 export type SupplyItem = typeof supplyItems.$inferSelect;
+export type ParcelContact = typeof parcelContacts.$inferSelect;
 export type PdfSplitJob = typeof pdfSplitJobs.$inferSelect;
 export type GunplaKit = typeof gunplaKits.$inferSelect;
 export type GunplaRunner = typeof gunplaRunners.$inferSelect;
