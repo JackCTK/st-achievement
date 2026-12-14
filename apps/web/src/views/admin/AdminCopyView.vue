@@ -2,21 +2,20 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, ApiError, type AppLocale, type CopyPlatform } from "../../api/client";
-import { flatten, missingPlaceholders } from "../../admin/copy-utils";
+import { flatten, groupKeys, missingPlaceholders } from "../../admin/copy-utils";
 import { AppCard, AppShell, PageHeader } from "../../design-system";
 import { bundledMessages } from "../../i18n";
 import { refreshCopyNow } from "../../i18n/copy-overrides";
 import AdminTabs from "./AdminTabs.vue";
 
 const LOCALES: AppLocale[] = ["en", "th"];
-const STEP = 40;
 
 const { t } = useI18n();
 
 const platform = ref<CopyPlatform>("web");
 const search = ref("");
 const onlyOverridden = ref(false);
-const shown = ref(STEP);
+const openGroups = reactive<Record<string, boolean>>({});
 const loading = ref(false);
 const error = ref<string | null>(null);
 const busyCell = ref<string | null>(null);
@@ -54,7 +53,24 @@ const filtered = computed(() => {
   });
 });
 
-const visible = computed(() => filtered.value.slice(0, shown.value));
+const groups = computed(() => groupKeys(platform.value, filtered.value));
+/** While searching, every matching section is open so results are never hidden. */
+const searching = computed(() => search.value.trim() !== "");
+const isOpen = (id: string) => searching.value || openGroups[id] === true;
+const editedCount = (keys: string[]) =>
+  keys.filter((key) => LOCALES.some((l) => key in overrides[l])).length;
+
+function toggleGroup(id: string) {
+  openGroups[id] = !isOpen(id);
+}
+function setAllGroups(open: boolean) {
+  for (const g of groups.value) openGroups[g.id] = open;
+}
+function groupLabel(id: string) {
+  const key = `admin.groups.${id}`;
+  const label = t(key);
+  return label === key ? id : label;
+}
 
 function message(err: unknown) {
   return err instanceof ApiError || err instanceof Error ? err.message : t("admin.genericError");
@@ -64,7 +80,7 @@ async function load() {
   loading.value = true;
   error.value = null;
   for (const k of Object.keys(drafts)) delete drafts[k];
-  shown.value = STEP;
+  for (const k of Object.keys(openGroups)) delete openGroups[k];
   try {
     if (platform.value === "web") {
       bundled.en = flatten(bundledMessages.en);
@@ -91,7 +107,6 @@ async function load() {
 
 onMounted(load);
 watch(platform, load);
-watch([search, onlyOverridden], () => (shown.value = STEP));
 
 function missing(locale: AppLocale, key: string) {
   const base = bundled[locale][key];
@@ -162,14 +177,44 @@ async function revert(locale: AppLocale, key: string) {
       <Message v-if="error" class="mb-3" severity="error" size="small">{{ error }}</Message>
       <LoadingBlock v-if="loading" />
 
-      <div v-else class="flex flex-col gap-4">
-        <p v-if="!visible.length" class="py-6 text-center text-[color:var(--color-mist)]">
+      <div v-else class="flex flex-col gap-3">
+        <div v-if="groups.length && !searching" class="flex justify-end gap-2">
+          <Button size="small" severity="secondary" text :label="t('admin.expandAll')" @click="setAllGroups(true)" />
+          <Button size="small" severity="secondary" text :label="t('admin.collapseAll')" @click="setAllGroups(false)" />
+        </div>
+        <p v-if="!groups.length" class="py-6 text-center text-[color:var(--color-mist)]">
           {{ t("admin.noKeys") }}
         </p>
+        <section
+          v-for="group in groups"
+          :key="group.id"
+          class="rounded-xl border border-[color:var(--color-panel-ink)]/20"
+        >
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 px-4 py-3 text-left"
+            :aria-expanded="isOpen(group.id)"
+            @click="toggleGroup(group.id)"
+          >
+            <i
+              class="pi text-xs transition-transform"
+              :class="isOpen(group.id) ? 'pi-chevron-down' : 'pi-chevron-right'"
+              aria-hidden="true"
+            />
+            <span class="font-semibold">{{ groupLabel(group.id) }}</span>
+            <code class="text-xs text-[color:var(--color-mist)]">{{ group.id }}</code>
+            <span class="ml-auto flex items-center gap-2 text-xs text-[color:var(--color-mist)]">
+              <ctk-badge v-if="editedCount(group.keys)" variant="accent">
+                {{ t("admin.groupEdited", { count: editedCount(group.keys) }) }}
+              </ctk-badge>
+              {{ t("admin.groupKeys", { count: group.keys.length }) }}
+            </span>
+          </button>
+          <div v-if="isOpen(group.id)" class="flex flex-col gap-4 border-t border-[color:var(--color-panel-ink)]/20 px-4 py-4">
         <article
-          v-for="key in visible"
+          v-for="key in group.keys"
           :key="key"
-          class="border-b border-[color:var(--color-panel-ink)]/20 pb-4"
+          class="border-b border-[color:var(--color-panel-ink)]/20 pb-4 last:border-b-0 last:pb-0"
         >
           <code class="text-xs font-semibold break-all">{{ key }}</code>
           <div class="mt-2 grid gap-3 md:grid-cols-2">
@@ -212,14 +257,8 @@ async function revert(locale: AppLocale, key: string) {
             </div>
           </div>
         </article>
-
-        <Button
-          v-if="filtered.length > shown"
-          severity="secondary"
-          outlined
-          :label="t('admin.showMore', { shown: visible.length, total: filtered.length })"
-          @click="shown += STEP"
-        />
+          </div>
+        </section>
       </div>
     </AppCard>
   </AppShell>
