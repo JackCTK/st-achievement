@@ -9,6 +9,7 @@ import {
   toPdfSplitJobDto,
 } from "./pdf-split-helpers";
 import { authPlugin, requireUser, toAuthUser, type AuthUser } from "../../platform/auth/plugin";
+import { APP_FORBIDDEN, appGuard, assertAppAccess } from "../../platform/access/guard";
 import {
   localPathForKey,
   deleteTmpUpload,
@@ -78,7 +79,12 @@ async function expireJobIfNeeded(row: typeof pdfSplitJobs.$inferSelect) {
 
 export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("pdf-split"))
   .onError(({ error, set }) => {
+    if (error instanceof Error && error.message === APP_FORBIDDEN) {
+      set.status = 403;
+      return { error: "App access required" };
+    }
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;
       return { error: "Unauthorized" };
@@ -348,6 +354,7 @@ export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
       const current = await resolveDownloadUser(user, query.token, (token) =>
         jwt.verify(token),
       );
+      assertAppAccess(current, "pdf-split");
       const id = Number(params.id);
       if (!Number.isFinite(id) || id <= 0) throw new Error("NOT_FOUND");
       const job = await loadOwnedJob(current.id, id);

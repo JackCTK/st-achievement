@@ -11,6 +11,7 @@ import {
   toSupplyDto,
 } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import { sendPushToUser } from "../../platform/push/web-push";
 
 const itemDto = t.Object({
@@ -63,6 +64,7 @@ async function maybeNotifyLow(input: {
 
 export const suppliesRoutes = new Elysia({ prefix: "/supplies" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("supplies"))
   .onError(({ error, set }) => {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;

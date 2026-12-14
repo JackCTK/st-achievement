@@ -4,6 +4,8 @@ import { jwt } from "@elysiajs/jwt";
 import { db } from "../../db";
 import { userConfigs, users, type User } from "../../db/schema";
 import { env } from "../../env";
+import type { AppKey } from "../access/apps";
+import { loadAppAccessState } from "../access/store";
 import {
   getOrCreateUserConfig,
   toUserConfigDto,
@@ -18,6 +20,10 @@ export type AuthUser = {
   avatarUrl: string;
   role: "user" | "admin";
   config: UserConfigDto;
+  /** Apps this user can open (every app for admins). */
+  apps: AppKey[];
+  /** Apps requested and waiting for an admin. */
+  pendingApps: AppKey[];
 };
 
 export function toRole(value: string): "user" | "admin" {
@@ -42,15 +48,21 @@ export function invalidateAuthUserCache(userId?: number) {
 }
 
 export async function buildAuthUser(user: User): Promise<AuthUser> {
-  const config = await getOrCreateUserConfig(user.id);
+  const role = toRole(user.role);
+  const [config, access] = await Promise.all([
+    getOrCreateUserConfig(user.id),
+    loadAppAccessState(user.id, role),
+  ]);
   return {
     id: user.id,
     username: user.username,
     steamId: user.steamId,
     personaName: user.personaName,
     avatarUrl: user.avatarUrl,
-    role: toRole(user.role),
+    role,
     config: toUserConfigDto(config),
+    apps: access.apps,
+    pendingApps: access.pendingApps,
   };
 }
 
@@ -79,15 +91,21 @@ async function loadAuthUser(userId: number): Promise<AuthUser | null> {
     return null;
   }
 
-  const config = row.config ?? (await getOrCreateUserConfig(row.user.id));
+  const role = toRole(row.user.role);
+  const [config, access] = await Promise.all([
+    row.config ?? getOrCreateUserConfig(row.user.id),
+    loadAppAccessState(row.user.id, role),
+  ]);
   const authUser: AuthUser = {
     id: row.user.id,
     username: row.user.username,
     steamId: row.user.steamId,
     personaName: row.user.personaName,
     avatarUrl: row.user.avatarUrl,
-    role: toRole(row.user.role),
+    role,
     config: toUserConfigDto(config),
+    apps: access.apps,
+    pendingApps: access.pendingApps,
   };
   authUserCache.set(userId, { at: Date.now(), user: authUser });
   return authUser;

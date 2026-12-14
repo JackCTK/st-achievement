@@ -1,3 +1,4 @@
+import { accessProtobufRoutes } from "../../modules/access/protobuf-routes";
 import { adminProtobufRoutes } from "../../modules/admin/protobuf-routes";
 import { ebooksProtobufRoutes } from "../../modules/ebooks/protobuf-routes";
 import { gamesProtobufRoutes } from "../../modules/games/protobuf-routes";
@@ -11,6 +12,7 @@ import { platformProtobufRoutes } from "../protobuf-routes";
 export const protobufRoutes: Record<string, string> = {
   ...platformProtobufRoutes,
   ...adminProtobufRoutes,
+  ...accessProtobufRoutes,
   ...gamesProtobufRoutes,
   ...ebooksProtobufRoutes,
   ...gunplaProtobufRoutes,

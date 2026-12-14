@@ -1,5 +1,5 @@
 import { computed, ref } from "vue";
-import { api, type AuthUser, type AppLocale, type AppTheme } from "../api/client";
+import { api, type AppKey, type AuthUser, type AppLocale, type AppTheme } from "../api/client";
 import { clearToken, getToken, setToken } from "../auth/token";
 import { applyLocale, isAppLocale, readStoredLocale } from "../i18n";
 import { isAppTheme } from "../lib/theme";
@@ -144,6 +144,23 @@ export function useAuth() {
     }
   }
 
+  /** Reload the signed-in user, e.g. to pick up apps an admin just granted. */
+  async function refreshUser() {
+    if (!getToken()) return null;
+    const next = await api.me();
+    user.value = next;
+    return next;
+  }
+
+  /** Ask an admin for an app; the app then shows as pending. */
+  async function requestApp(app: AppKey) {
+    const { request } = await api.requestAppAccess(app);
+    if (user.value && !user.value.pendingApps.includes(app)) {
+      user.value = { ...user.value, pendingApps: [...user.value.pendingApps, app] };
+    }
+    return request;
+  }
+
   function logout() {
     clearToken();
     user.value = null;
@@ -165,6 +182,8 @@ export function useAuth() {
     changePassword,
     uploadAvatar,
     deleteAvatar,
+    refreshUser,
+    requestApp,
     logout,
   };
 }

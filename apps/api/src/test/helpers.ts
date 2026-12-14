@@ -4,7 +4,9 @@ import { sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import { createApp, type App } from "../app";
 import { db } from "../db";
-import { users } from "../db/schema";
+import { userAppAccess, users } from "../db/schema";
+import { APP_KEYS, type AppKey } from "../platform/access/apps";
+import { invalidateAuthUserCache } from "../platform/auth/plugin";
 
 const uploadDirCreated = process.env.UPLOAD_DIR;
 
@@ -43,7 +45,24 @@ export async function json<T = unknown>(
   return { status: res.status, body };
 }
 
-export async function registerUser(prefix = "t"): Promise<AuthSession> {
+/** Grants apps straight in the DB (tests only). */
+export async function grantApps(userId: number, apps: readonly AppKey[]) {
+  if (apps.length === 0) return;
+  await db
+    .insert(userAppAccess)
+    .values(apps.map((app) => ({ userId, app })))
+    .onConflictDoNothing();
+  invalidateAuthUserCache(userId);
+}
+
+/**
+ * Registers a user. New users can open no app until granted, so by default every
+ * app is granted; pass `apps` to test the access rules.
+ */
+export async function registerUser(
+  prefix = "t",
+  apps: readonly AppKey[] = APP_KEYS,
+): Promise<AuthSession> {
   const username = `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   const { status, body } = await json<{
     token: string;
@@ -56,6 +75,7 @@ export async function registerUser(prefix = "t"): Promise<AuthSession> {
   if (status !== 201) {
     throw new Error(`register failed (${status}): ${body?.error ?? JSON.stringify(body)}`);
   }
+  await grantApps(body.user.id, apps);
   return { token: body.token, userId: body.user.id, username: body.user.username };
 }
 

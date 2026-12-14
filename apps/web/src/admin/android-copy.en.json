@@ -176,5 +176,15 @@
   "saved_colors_load_failed": "Could not load your colors.",
   "saved_colors_save_failed": "Could not save this color.",
   "saved_colors_duplicate": "A saved color with this name already exists.",
-  "saved_colors_invalid": "Names cannot contain / | , or #."
+  "saved_colors_invalid": "Names cannot contain / | , or #.",
+  "access_request": "Request access",
+  "access_requesting": "Sending…",
+  "access_pending": "Waiting for approval",
+  "access_locked_note": "Ask an admin to open this app for you.",
+  "access_pending_note": "Request sent. An admin will review it.",
+  "access_request_failed": "Could not send the request.",
+  "access_app_games": "Steam achievements",
+  "access_app_ebooks": "E-books",
+  "access_app_gunpla": "Gunpla",
+  "access_app_other": "This app"
 }

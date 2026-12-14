@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package access;
+
+// App access requests. Error bodies are never protobuf.
+
+message AccessRequest {
+  int32 id = 1;
+  int32 user_id = 2;
+  string username = 3;
+  string persona_name = 4;
+  string app = 5;
+  string status = 6;
+  string created_at = 7;
+  optional string decided_at = 8;
+}
+
+message AccessRequestResponse {
+  AccessRequest request = 1;
+}
+
+message AccessRequestsResponse {
+  repeated AccessRequest requests = 1;
+  int32 total = 2;
+}
+
+message PendingCountResponse {
+  int32 pending = 1;
+}
+
+message UserAppsResponse {
+  repeated string apps = 1;
+}

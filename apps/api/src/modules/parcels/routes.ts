@@ -3,6 +3,7 @@ import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { parcelContacts } from "../../db/schema";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import {
   cleanText,
   compareContacts,
@@ -44,6 +45,7 @@ function escapeLike(value: string): string {
 
 export const parcelsRoutes = new Elysia({ prefix: "/parcels" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("parcels"))
   .onError(({ error, set }) => {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;

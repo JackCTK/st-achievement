@@ -4,11 +4,13 @@ import { db } from "../../db";
 import { watchlistItems } from "../../db/schema";
 import { createCustomProvider, parseProvidersJson, serializeProviders, toWatchlistDto, WATCHLIST_OFFER_TYPES, WATCHLIST_PLATFORM_CATALOG, type WatchlistOfferType } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import { listSeasonsForItem } from "./seasons";
 import { itemDto, watchlistErrors } from "./route-shared";
 
 export const watchlistProviderRoutes = new Elysia({ prefix: "/watchlist" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("watchlist"))
   .use(watchlistErrors)
   .post(
     "/:id/providers",

@@ -1,13 +1,16 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
   integer,
   numeric,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 
@@ -53,6 +56,44 @@ export const copyOverrides = pgTable(
       table.locale,
       table.key,
     ),
+  ],
+);
+
+/** Apps a non-admin user may use (allow-list). Admins can use every app without rows here. */
+export const userAppAccess = pgTable(
+  "user_app_access",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** App key, see platform/access/apps.ts */
+    app: varchar("app", { length: 32 }).notNull(),
+    grantedBy: integer("granted_by").references(() => users.id, { onDelete: "set null" }),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.app] })],
+);
+
+/** A user's request to use an app; admins approve or reject it. */
+export const appAccessRequests = pgTable(
+  "app_access_requests",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    app: varchar("app", { length: 32 }).notNull(),
+    /** pending | approved | rejected */
+    status: varchar("status", { length: 16 }).notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: integer("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("app_access_requests_pending_unique")
+      .on(table.userId, table.app)
+      .where(sql`${table.status} = 'pending'`),
+    index("app_access_requests_status_created_idx").on(table.status, table.createdAt),
   ],
 );
 
@@ -523,6 +564,8 @@ export type WatchlistItem = typeof watchlistItems.$inferSelect;
 export type WatchlistSeasonProgress = typeof watchlistSeasonProgress.$inferSelect;
 export type SupplyItem = typeof supplyItems.$inferSelect;
 export type ParcelContact = typeof parcelContacts.$inferSelect;
+export type UserAppAccess = typeof userAppAccess.$inferSelect;
+export type AppAccessRequest = typeof appAccessRequests.$inferSelect;
 export type PdfSplitJob = typeof pdfSplitJobs.$inferSelect;
 export type GunplaKit = typeof gunplaKits.$inferSelect;
 export type GunplaRunner = typeof gunplaRunners.$inferSelect;

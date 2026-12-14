@@ -4,10 +4,12 @@ import { db } from "../../db";
 import { gunplaKits, gunplaParts, gunplaSectionParts, gunplaSections } from "../../db/schema";
 import { DEFAULT_GUNPLA_KIT_STATUS, DEFAULT_SECTION_NAMES, normalizeKitName, normalizeSectionName, summarizeParts, summarizeSections } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import { kitStatusDto, kitSummaryDto, kitDetailDto, requireOwnedKit, loadKitDetail, gunplaErrors } from "./route-shared";
 
 export const gunplaKitRoutes = new Elysia({ prefix: "/gunpla" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("gunpla"))
   .use(gunplaErrors)
   .get(
     "/kits",

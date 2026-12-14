@@ -176,5 +176,15 @@
   "saved_colors_load_failed": "โหลดรายการสีไม่สำเร็จ",
   "saved_colors_save_failed": "บันทึกสีไม่สำเร็จ",
   "saved_colors_duplicate": "มีสีที่บันทึกชื่อนี้อยู่แล้ว",
-  "saved_colors_invalid": "ชื่อห้ามมี / | , หรือ #"
+  "saved_colors_invalid": "ชื่อห้ามมี / | , หรือ #",
+  "access_request": "ขอสิทธิ์ใช้งาน",
+  "access_requesting": "กำลังส่ง…",
+  "access_pending": "รออนุมัติ",
+  "access_locked_note": "ขอให้ admin เปิดแอปนี้ให้คุณ",
+  "access_pending_note": "ส่งคำขอแล้ว รอ admin อนุมัติ",
+  "access_request_failed": "ส่งคำขอไม่สำเร็จ",
+  "access_app_games": "Steam achievements",
+  "access_app_ebooks": "อีบุ๊ก",
+  "access_app_gunpla": "กันพลา",
+  "access_app_other": "แอปนี้"
 }

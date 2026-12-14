@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { getToken } from "../auth/token";
 import { useAuth } from "../composables/useAuth";
+import { appForRoute, canUseApp } from "../lib/app-access";
 import GameDetailView from "../views/GameDetailView.vue";
 import AchievementEditView from "../views/AchievementEditView.vue";
 import GamesListView from "../views/GamesListView.vue";
@@ -163,6 +164,12 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.requiresAdmin && user.value?.role !== "admin") {
+    return { name: "home" };
+  }
+
+  // Apps the user may not open send them home, where the card offers "Request access".
+  const app = appForRoute(to.name);
+  if (app && isAuthenticated.value && !canUseApp(user.value, app)) {
     return { name: "home" };
   }
 

@@ -3,6 +3,7 @@ import { Elysia } from "elysia";
 import { db } from "../../db";
 import { ebookFolders, users } from "../../db/schema";
 import { toAuthUser, type AuthUser } from "../../platform/auth/plugin";
+import { APP_FORBIDDEN } from "../../platform/access/guard";
 
 export const MAX_ALBUM_IMAGES = 100;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -49,6 +50,10 @@ export async function resolveOwnedFolderId(
 
 export const ebookErrors = new Elysia({ name: "ebook-errors" })
   .onError({ as: "scoped" }, ({ error, set }) => {
+    if (error instanceof Error && error.message === APP_FORBIDDEN) {
+      set.status = 403;
+      return { error: "App access required" };
+    }
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;
       return { error: "Unauthorized" };

@@ -45,6 +45,8 @@ const userResponse = t.Object({
   avatarUrl: t.String(),
   role: t.Union([t.Literal("user"), t.Literal("admin")]),
   config: configResponse,
+  apps: t.Array(t.String()),
+  pendingApps: t.Array(t.String()),
 });
 
 const authBody = t.Object({

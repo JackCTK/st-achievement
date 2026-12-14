@@ -4,6 +4,9 @@ import { jwt } from "@elysiajs/jwt";
 import { db } from "../../db";
 import { ebooks, users } from "../../db/schema";
 import { env } from "../../env";
+import { hasAppAccess } from "../../platform/access/apps";
+import { loadAppAccessState } from "../../platform/access/store";
+import { toRole } from "../../platform/auth/plugin";
 import {
   ebookLiveRoomKey,
   isProgressMessage,
@@ -123,10 +126,21 @@ export const ebookLiveRoutes = new Elysia({ name: "ebook-live" })
         return;
       }
 
-      const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
-      if (!user) {
+      const [user] = await db
+        .select({ id: users.id, role: users.role, disabledAt: users.disabledAt })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (!user || user.disabledAt) {
         ws.send(JSON.stringify({ type: "error", error: "Unauthorized" }));
         ws.close(4401, "Unauthorized");
+        return;
+      }
+      const role = toRole(user.role);
+      const access = await loadAppAccessState(user.id, role);
+      if (!hasAppAccess({ role, apps: access.apps }, "ebooks")) {
+        ws.send(JSON.stringify({ type: "error", error: "App access required" }));
+        ws.close(4403, "Forbidden");
         return;
       }
 

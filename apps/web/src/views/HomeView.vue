@@ -1,21 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { getToken } from "../auth/token";
 import { AppShell, DestinationCard, PageHeader } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 import { useLenis } from "../composables/useLenis";
+import { useAppToast } from "../composables/useAppToast";
+import { appAccessState } from "../lib/app-access";
+import type { AppKey } from "../api/client";
 
 const router = useRouter();
 const { t } = useI18n();
-const { bootstrap, isAuthenticated, user, loading } = useAuth();
+const { bootstrap, isAuthenticated, user, loading, refreshUser, requestApp } = useAuth();
+const { showError, showSuccess } = useAppToast();
+const requesting = ref<AppKey | null>(null);
 
 useLenis();
 
-const destinations = computed(() => [
+const baseDestinations = computed(() => [
   {
     name: "games" as const,
+    app: "games" as AppKey | null,
     eyebrow: t("home.gamesEyebrow"),
     title: t("home.gamesTitle"),
     body: t("home.gamesBody"),
@@ -25,6 +31,7 @@ const destinations = computed(() => [
   },
   {
     name: "ebooks" as const,
+    app: "ebooks" as AppKey | null,
     eyebrow: t("home.ebooksEyebrow"),
     title: t("home.ebooksTitle"),
     body: t("home.ebooksBody"),
@@ -34,6 +41,7 @@ const destinations = computed(() => [
   },
   {
     name: "watchlist" as const,
+    app: "watchlist" as AppKey | null,
     eyebrow: t("home.watchEyebrow"),
     title: t("home.watchTitle"),
     body: t("home.watchBody"),
@@ -43,6 +51,7 @@ const destinations = computed(() => [
   },
   {
     name: "supplies" as const,
+    app: "supplies" as AppKey | null,
     eyebrow: t("home.suppliesEyebrow"),
     title: t("home.suppliesTitle"),
     body: t("home.suppliesBody"),
@@ -52,6 +61,7 @@ const destinations = computed(() => [
   },
   {
     name: "gunpla" as const,
+    app: "gunpla" as AppKey | null,
     eyebrow: t("home.gunplaEyebrow"),
     title: t("home.gunplaTitle"),
     body: t("home.gunplaBody"),
@@ -61,6 +71,7 @@ const destinations = computed(() => [
   },
   {
     name: "parcels" as const,
+    app: "parcels" as AppKey | null,
     eyebrow: t("home.parcelsEyebrow"),
     title: t("home.parcelsTitle"),
     body: t("home.parcelsBody"),
@@ -70,6 +81,7 @@ const destinations = computed(() => [
   },
   {
     name: "pdf-split" as const,
+    app: "pdf-split" as AppKey | null,
     eyebrow: t("home.toolsEyebrow"),
     title: t("home.pdfTitle"),
     body: t("home.pdfBody"),
@@ -79,6 +91,7 @@ const destinations = computed(() => [
   },
   {
     name: "discount" as const,
+    app: null as AppKey | null,
     eyebrow: t("home.billEyebrow"),
     title: t("home.billTitle"),
     body: t("home.billBody"),
@@ -88,10 +101,44 @@ const destinations = computed(() => [
   },
 ]);
 
+/** Every app is listed; ones the user cannot open offer "Request access". */
+const destinations = computed(() =>
+  baseDestinations.value.map((item) => {
+    const access = item.app ? appAccessState(user.value, item.app) : ("open" as const);
+    return {
+      ...item,
+      access,
+      cta:
+        access === "open"
+          ? item.cta
+          : access === "pending"
+            ? t("access.pending")
+            : t("access.request"),
+      note: access === "pending" ? t("access.pendingNote") : t("access.lockedNote"),
+    };
+  }),
+);
+
+async function onRequest(app: AppKey | null) {
+  if (!app || requesting.value) return;
+  requesting.value = app;
+  try {
+    await requestApp(app);
+    showSuccess(t("access.sent"));
+  } catch (error) {
+    showError(error instanceof Error ? error.message : t("access.failed"));
+  } finally {
+    requesting.value = null;
+  }
+}
+
 onMounted(async () => {
   await bootstrap();
   if (!getToken() || !isAuthenticated.value) {
     await router.replace({ name: "login" });
+  } else {
+    // Pick up apps an admin granted since the page was last loaded.
+    void refreshUser().catch(() => undefined);
   }
 });
 </script>
@@ -128,6 +175,10 @@ onMounted(async () => {
         :tone="app.tone"
         :tilt="i % 2 === 0 ? 'a' : 'b'"
         :enter="i"
+        :access="app.access"
+        :note="app.note"
+        :busy="requesting === app.app"
+        @request="onRequest(app.app)"
       />
     </div>
   </AppShell>
