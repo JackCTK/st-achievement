@@ -67,6 +67,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/parcels",
+      name: "parcels",
+      component: () => import("../views/ParcelLabelView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/gunpla",
       name: "gunpla",
       component: () => import("../views/GunplaListView.vue"),

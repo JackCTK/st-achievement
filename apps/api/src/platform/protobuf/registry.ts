@@ -2,6 +2,7 @@ import { adminProtobufRoutes } from "../../modules/admin/protobuf-routes";
 import { ebooksProtobufRoutes } from "../../modules/ebooks/protobuf-routes";
 import { gamesProtobufRoutes } from "../../modules/games/protobuf-routes";
 import { gunplaProtobufRoutes } from "../../modules/gunpla/protobuf-routes";
+import { parcelsProtobufRoutes } from "../../modules/parcels/protobuf-routes";
 import { suppliesProtobufRoutes } from "../../modules/supplies/protobuf-routes";
 import { watchlistProtobufRoutes } from "../../modules/watchlist/protobuf-routes";
 import { platformProtobufRoutes } from "../protobuf-routes";
@@ -14,5 +15,6 @@ export const protobufRoutes: Record<string, string> = {
   ...ebooksProtobufRoutes,
   ...gunplaProtobufRoutes,
   ...suppliesProtobufRoutes,
+  ...parcelsProtobufRoutes,
   ...watchlistProtobufRoutes,
 };

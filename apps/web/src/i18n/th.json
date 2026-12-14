@@ -30,7 +30,8 @@
     "settings": "ตั้งค่า",
     "openMenu": "เปิดเมนู",
     "brand": "CTK Apps",
-    "admin": "แอดมิน"
+    "admin": "แอดมิน",
+    "parcels": "จ่าหน้าซอง"
   },
   "common": {
     "loading": "กำลังโหลด…",
@@ -64,7 +65,8 @@
     "pdfSplit": "แยก PDF",
     "billSplit": "หารบิล",
     "ebookReader": "อ่านอีบุ๊ก",
-    "steamTracker": "ติดตาม Steam Achievement"
+    "steamTracker": "ติดตาม Steam Achievement",
+    "parcels": "จ่าหน้าซองพัสดุ"
   },
   "login": {
     "eyebrow": "แอป",
@@ -112,7 +114,11 @@
     "billEyebrow": "บิลสั่งอาหาร",
     "billTitle": "หารบิล",
     "billBody": "กรอกยอดจาก Grab หรือ LINE MAN แล้วดูว่าแต่ละเมนูหรือแต่ละคนต้องจ่ายเท่าไหร่",
-    "billCta": "เปิดเครื่องคิด"
+    "billCta": "เปิดเครื่องคิด",
+    "parcelsEyebrow": "เครื่องมือ",
+    "parcelsTitle": "จ่าหน้าซองพัสดุ",
+    "parcelsBody": "บันทึกที่อยู่ผู้ส่งและผู้รับ แล้วพิมพ์หรือส่งออกเป็นไฟล์ Word",
+    "parcelsCta": "ทำจ่าหน้าซอง"
   },
   "settings": {
     "title": "ตั้งค่าบัญชี",
@@ -663,5 +669,48 @@
     "revert": "คืนค่าเดิม",
     "missingPlaceholders": "ตัวแปรหายไป: {list}",
     "showMore": "แสดงเพิ่ม ({shown} จาก {total})"
+  },
+  "parcels": {
+    "eyebrow": "เครื่องมือ",
+    "title": "จ่าหน้าซองพัสดุ",
+    "sub": "กรอกข้อมูลผู้ส่งและผู้รับ แล้วพิมพ์หรือส่งออกเป็น Word (A4)",
+    "sender": "ผู้ส่ง",
+    "recipient": "ผู้รับ",
+    "preview": "ตัวอย่าง",
+    "previewHint": "ตัวอย่างนี้ตรงกับไฟล์ Word ที่ส่งออก (กระดาษ A4)",
+    "name": "ชื่อ-นามสกุล",
+    "address": "ที่อยู่",
+    "subdistrict": "แขวง/ตำบล",
+    "district": "เขต/อำเภอ",
+    "province": "จังหวัด",
+    "postalCode": "รหัสไปรษณีย์",
+    "phone": "โทรศัพท์",
+    "addressPlaceholder": "บ้านเลขที่ หมู่ ซอย ถนน",
+    "pickSaved": "เลือกจากที่บันทึกไว้",
+    "searchSaved": "ค้นหารายชื่อที่บันทึกไว้…",
+    "noSaved": "ยังไม่มีรายชื่อที่บันทึกไว้",
+    "saveContact": "บันทึกคนนี้",
+    "saved": "บันทึก {name} แล้ว",
+    "saveFailed": "บันทึกรายชื่อไม่สำเร็จ",
+    "nameRequired": "กรอกชื่อก่อนบันทึก",
+    "defaultSender": "ใช้เป็นผู้ส่งเริ่มต้น",
+    "defaultSenderOn": "ผู้ส่งเริ่มต้น",
+    "setDefault": "ตั้งเป็นผู้ส่งเริ่มต้น",
+    "areaSuggestions": "พื้นที่ที่แนะนำจากรายชื่อที่บันทึกไว้",
+    "exportWord": "ส่งออก Word (.docx)",
+    "print": "พิมพ์",
+    "clear": "ล้างฟอร์ม",
+    "swap": "สลับผู้ส่ง/ผู้รับ",
+    "contacts": "รายชื่อที่บันทึกไว้",
+    "manage": "จัดการรายชื่อ",
+    "use": "ใช้",
+    "useAsSender": "ใช้เป็นผู้ส่ง",
+    "useAsRecipient": "ใช้เป็นผู้รับ",
+    "deleteTitle": "ลบรายชื่อ?",
+    "deleteBody": "ลบ {name} ออกจากรายชื่อที่บันทึกไว้?",
+    "deleteFailed": "ลบไม่สำเร็จ",
+    "loadFailed": "โหลดรายชื่อไม่สำเร็จ",
+    "docTitle": "จ่าหน้าซองพัสดุ",
+    "exportFailed": "สร้างไฟล์ไม่สำเร็จ"
   }
 }

@@ -66,6 +66,12 @@ const tabs = computed<NavTab[]>(() => [
     match: ["supplies"],
   },
   {
+    id: "parcels",
+    to: { name: "parcels" },
+    label: t("nav.parcels"),
+    match: ["parcels"],
+  },
+  {
     id: "gunpla",
     to: { name: "gunpla" },
     label: t("nav.gunpla"),
