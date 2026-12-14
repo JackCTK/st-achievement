@@ -4,11 +4,13 @@ import { db } from "../../db";
 import { ebookFolders, ebooks } from "../../db/schema";
 import { normalizeFolderName, toFolderDto } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import { deleteUploadFile, deleteUploadTree, makePdfCoverStorageKey } from "../../platform/storage/ebook-storage";
 import { MAX_FOLDER_NAME, pgErrorCode, ebookErrors } from "./route-shared";
 
 export const ebookFolderRoutes = new Elysia({ prefix: "/ebooks" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("ebooks"))
   .use(ebookErrors)
   .get(
     "/folders",

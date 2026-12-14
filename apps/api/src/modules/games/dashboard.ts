@@ -3,9 +3,11 @@ import { Elysia } from "elysia";
 import { db } from "../../db";
 import { trackedGames } from "../../db/schema";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 
 export const dashboardRoutes = new Elysia({ prefix: "/dashboard" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("games"))
   .onError(({ error, set }) => {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;

@@ -4,12 +4,14 @@ import { db } from "../../db";
 import { watchlistItems } from "../../db/schema";
 import { isWatchlistMediaType, isWatchlistSource, mergeProvidersWithCustom, parseProvidersJson, serializeProviders, WATCH_PROVIDERS_REGION, mergePlatformCatalogWithLive, WATCHLIST_PLATFORM_CATALOG, type WatchlistSearchResult } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import { fetchTmdbProviderDirectory, searchTmdbMovies, searchTmdbTv } from "./tmdb";
 import { countSeasonsForItems, syncSeasonsFromTmdb } from "./seasons";
 import { REFRESH_META_CONCURRENCY, mapPool, platformOptionDto, searchResultDto, resolveMeta, resolveProviders, watchlistErrors } from "./route-shared";
 
 export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("watchlist"))
   .use(watchlistErrors)
   .get(
     "/platforms",

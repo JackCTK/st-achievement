@@ -70,8 +70,8 @@
   },
   "login": {
     "eyebrow": "Apps",
-    "headline": "One account, two tools.",
-    "sub": "Sign in with a username and password, then choose Steam achievements or the e-book reader.",
+    "headline": "Your personal toolbox.",
+    "sub": "Sign in to use the apps opened for you, or request access to the others.",
     "logIn": "Log in",
     "register": "Register",
     "username": "Username",
@@ -704,7 +704,8 @@
       "register": "Register",
       "link": "Link Steam",
       "saved": "Saved colors",
-      "other": "Other"
+      "other": "Other",
+      "access": "App access"
     }
   },
   "parcels": {
@@ -749,5 +750,33 @@
     "loadFailed": "Failed to load contacts",
     "docTitle": "Parcel label",
     "exportFailed": "Could not create the file"
+  },
+  "access": {
+    "request": "Request access",
+    "pending": "Waiting for approval",
+    "lockedNote": "Ask an admin to open this app for you",
+    "pendingNote": "Request sent, waiting for an admin",
+    "sent": "Request sent to the admins",
+    "failed": "Could not send the request",
+    "bellLabel": "Access requests ({count})",
+    "requestsTitle": "Access requests",
+    "noRequests": "No requests waiting.",
+    "wants": "wants to use {app}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "loadFailed": "Could not load requests",
+    "decideFailed": "Could not update the request",
+    "manageApps": "Apps",
+    "manageAppsTitle": "Apps for {username}",
+    "manageAppsBody": "Pick the apps this user can open. Admins can always use every app.",
+    "apps": {
+      "games": "Steam achievements",
+      "ebooks": "E-books",
+      "pdf-split": "PDF split",
+      "watchlist": "Watchlist",
+      "supplies": "Supplies",
+      "parcels": "Parcel labels",
+      "gunpla": "Gunpla"
+    }
   }
 }

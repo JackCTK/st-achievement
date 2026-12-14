@@ -14,6 +14,8 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { resolveApiAssetUrl } from "../../api/base";
 import { useAuth } from "../../composables/useAuth";
 import { useUploadsStore } from "../../stores/uploads";
+import { canUseApp, isAppKey } from "../../lib/app-access";
+import AdminAccessBell from "./AdminAccessBell.vue";
 
 type CtkHamburgerEl = HTMLElement & { open: boolean };
 
@@ -39,7 +41,7 @@ type NavTab = {
   match: string[];
 };
 
-const tabs = computed<NavTab[]>(() => [
+const allTabs = computed<NavTab[]>(() => [
   { id: "home", to: { name: "home" }, label: t("nav.home"), match: ["home"] },
   {
     id: "games",
@@ -106,6 +108,12 @@ const tabs = computed<NavTab[]>(() => [
     match: ["settings"],
   },
 ]);
+
+// Tabs for apps the user cannot open are hidden; the home page offers "Request access".
+const tabs = computed(() =>
+  allTabs.value.filter((tab) => !isAppKey(tab.id) || canUseApp(user.value, tab.id)),
+);
+const showGunplaColors = computed(() => canUseApp(user.value, "gunpla"));
 
 const activeId = computed(() => {
   const name = typeof route.name === "string" ? route.name : "";
@@ -204,6 +212,7 @@ onUnmounted(() => {
         >
           Uploading {{ busyCount }}…
         </RouterLink>
+        <AdminAccessBell v-if="user?.role === 'admin'" />
         <Avatar
           v-if="avatarSrc"
           :image="avatarSrc"
@@ -229,6 +238,7 @@ onUnmounted(() => {
               {{ tab.label }}
             </RouterLink>
             <RouterLink
+              v-if="showGunplaColors"
               :to="{ name: 'gunpla-colors' }"
               class="app-nav-drawer__link"
               :class="{ 'is-active': route.name === 'gunpla-colors' }"

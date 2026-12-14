@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createApp } from "../app";
 import { db } from "../db";
 import { ebooks, users } from "../db/schema";
-import { ensureDb, MINIMAL_PDF } from "./helpers";
+import { ensureDb, grantApps, MINIMAL_PDF } from "./helpers";
 
 const createdUserIds: number[] = [];
 
@@ -83,6 +83,7 @@ describe("ebook live websocket", () => {
           user: { id: number };
         };
         createdUserIds.push(user.id);
+        await grantApps(user.id, ["ebooks"]);
 
         const form = new FormData();
         form.append("file", new File([MINIMAL_PDF], "live.pdf", { type: "application/pdf" }));

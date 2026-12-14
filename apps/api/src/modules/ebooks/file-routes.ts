@@ -5,17 +5,20 @@ import { ebookImages, ebooks } from "../../db/schema";
 import { contentDispositionAttachment, downloadFilename, titleFromFilename, zipEntryName } from "./helpers";
 import { storedZip } from "./zip-store";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard, assertAppAccess } from "../../platform/access/guard";
 import { localPathForKey, makePdfCoverStorageKey } from "../../platform/storage/ebook-storage";
 import { PLACEHOLDER_COVER_JPEG, pdfCoverExists, schedulePdfCover } from "./pdf-cover";
 import { resolveDownloadUser, ebookErrors } from "./route-shared";
 
 export const ebookFileRoutes = new Elysia({ prefix: "/ebooks" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("ebooks"))
   .use(ebookErrors)
   .get(
     "/:id/download",
     async ({ user, jwt, query, params, set }) => {
       const current = await resolveDownloadUser(user, query.token, (token) => jwt.verify(token));
+      assertAppAccess(current, "ebooks");
       const id = Number(params.id);
       if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
 
@@ -88,6 +91,7 @@ export const ebookFileRoutes = new Elysia({ prefix: "/ebooks" })
       const current = await resolveDownloadUser(user, query.token, (token) =>
         jwt.verify(token),
       );
+      assertAppAccess(current, "ebooks");
       const id = Number(params.id);
       if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
 

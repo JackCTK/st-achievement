@@ -3,6 +3,7 @@ import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { gunplaKits, gunplaRunners, gunplaSavedColors } from "../../db/schema";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import { countColorUsage, presetUsageList, savedColorUseCount, type ColorUsage } from "./color-usage";
 import { iso } from "./helpers";
 
@@ -85,6 +86,7 @@ async function requireOwnedColor(userId: number, id: number): Promise<SavedColor
 
 export const savedColorRoutes = new Elysia({ prefix: "/gunpla" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("gunpla"))
   .onError(({ error, set }) => {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;

@@ -4,12 +4,14 @@ import { ebooks } from "../../db/schema";
 import { env } from "../../env";
 import { isPdfFile, titleFromFilename, toEbookDto } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import { assembleUploadChunks, deleteTmpUpload, deleteUploadFile, fileStartsWithPdf, makePdfCoverStorageKey, makePdfStorageKey, MAX_CHUNK_BYTES, readUploadMeta, writeUploadChunk, writeUploadFile, writeUploadMeta } from "../../platform/storage/ebook-storage";
 import { schedulePdfCover } from "./pdf-cover";
 import { resolveOwnedFolderId, ebookErrors } from "./route-shared";
 
 export const ebookUploadRoutes = new Elysia({ prefix: "/ebooks" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("ebooks"))
   .use(ebookErrors)
   .post(
     "/",

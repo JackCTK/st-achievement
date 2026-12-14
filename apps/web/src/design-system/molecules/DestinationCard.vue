@@ -17,8 +17,18 @@ const props = withDefaults(
     tilt?: "a" | "b" | "none";
     /** Stagger index for entrance (0-based). Omit to skip enter motion. */
     enter?: number;
+    /**
+     * open: navigates. locked: the CTA emits `request` instead. pending: the CTA
+     * is disabled. Locked and pending cards show `note` under the body.
+     */
+    access?: "open" | "locked" | "pending";
+    note?: string;
+    /** Disable the CTA while a request is being sent. */
+    busy?: boolean;
   }>(),
   {
+    access: "open",
+    busy: false,
     tone: "games",
     surface: "cream",
     span: false,
@@ -26,6 +36,8 @@ const props = withDefaults(
     tilt: "none",
   },
 );
+
+const emit = defineEmits<{ request: [] }>();
 
 const router = useRouter();
 
@@ -43,9 +55,13 @@ const accent: Record<string, { soft: string; solid: string }> = {
 };
 
 const tiltDeg = props.tilt === "a" ? -1.1 : props.tilt === "b" ? 0.8 : 0;
-const href = computed(() => router.resolve(props.to).href);
+const href = computed(() => (props.access === "open" ? router.resolve(props.to).href : undefined));
 
 function open(event?: Event) {
+  if (props.access !== "open") {
+    event?.preventDefault();
+    return;
+  }
   if (event instanceof MouseEvent) {
     if (event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -53,12 +69,22 @@ function open(event?: Event) {
   }
   void router.push(props.to);
 }
+
+function onCta(event: Event) {
+  if (props.access === "open") {
+    open(event);
+    return;
+  }
+  event.preventDefault();
+  if (props.access === "locked" && !props.busy) emit("request");
+}
 </script>
 
 <template>
   <div
     class="h-full"
     :class="[
+      access !== 'open' ? 'destination-card--locked' : '',
       span ? 'sm:col-span-2' : '',
       enter !== undefined ? 'home-card-enter' : '',
     ]"
@@ -91,8 +117,34 @@ function open(event?: Event) {
           {{ eyebrow }}
         </p>
         <p class="m-0 mt-2">{{ body }}</p>
+        <p v-if="access !== 'open' && note" class="destination-card__note m-0 mt-3">
+          <i class="pi pi-lock" aria-hidden="true" />
+          {{ note }}
+        </p>
       </div>
-      <ctk-button slot="cta" :label="cta" @click.stop="open" />
+      <ctk-button
+        slot="cta"
+        :label="cta"
+        :disabled="access === 'pending' || busy"
+        :no-arrow="access !== 'open'"
+        @click.stop="onCta"
+      />
     </ctk-card>
   </div>
 </template>
+
+<style scoped>
+.destination-card--locked :deep(img) {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+}
+
+.destination-card__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-mist);
+}
+</style>

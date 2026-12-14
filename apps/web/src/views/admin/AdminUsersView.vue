@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { api, ApiError, type AdminUser } from "../../api/client";
+import { api, ApiError, type AdminUser, type AppKey } from "../../api/client";
+import { APP_KEYS } from "../../lib/app-access";
 import { AppCard, AppShell, PageHeader } from "../../design-system";
 import { useAuth } from "../../composables/useAuth";
 import AdminTabs from "./AdminTabs.vue";
@@ -121,6 +122,39 @@ async function confirmDelete() {
   });
 }
 
+const appsTarget = ref<AdminUser | null>(null);
+const appsSelected = ref<AppKey[]>([]);
+const appsLoading = ref(false);
+const appsSaving = ref(false);
+
+async function openApps(target: AdminUser) {
+  appsTarget.value = target;
+  appsSelected.value = [];
+  appsLoading.value = true;
+  try {
+    appsSelected.value = (await api.adminGetUserApps(target.id)).apps;
+  } catch (err) {
+    error.value = message(err);
+    appsTarget.value = null;
+  } finally {
+    appsLoading.value = false;
+  }
+}
+
+async function saveApps() {
+  const target = appsTarget.value;
+  if (!target) return;
+  appsSaving.value = true;
+  try {
+    await api.adminSetUserApps(target.id, appsSelected.value);
+    appsTarget.value = null;
+  } catch (err) {
+    error.value = message(err);
+  } finally {
+    appsSaving.value = false;
+  }
+}
+
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
 </script>
 
@@ -174,6 +208,13 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
                     @click="toggleDisabled(u)"
                   />
                   <Button
+                    v-if="u.role !== 'admin'"
+                    size="small" severity="secondary" outlined
+                    :label="t('access.manageApps')"
+                    :disabled="busyId === u.id"
+                    @click="openApps(u)"
+                  />
+                  <Button
                     size="small" severity="secondary" outlined
                     :label="t('admin.resetPassword')"
                     :disabled="busyId === u.id"
@@ -213,6 +254,26 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
       <template #footer>
         <Button severity="secondary" outlined :label="copied ? t('admin.copied') : t('admin.copy')" icon="pi pi-copy" @click="copyPassword" />
         <Button :label="t('admin.close')" @click="resetResult = null" />
+      </template>
+    </Dialog>
+
+    <Dialog
+      :visible="Boolean(appsTarget)"
+      modal
+      :header="t('access.manageAppsTitle', { username: appsTarget?.username ?? '' })"
+      @update:visible="appsTarget = null"
+    >
+      <p class="text-sm text-[color:var(--color-mist)]">{{ t("access.manageAppsBody") }}</p>
+      <p v-if="appsLoading" class="mt-3 text-sm">{{ t("common.loading") }}</p>
+      <ul v-else class="mt-3 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
+        <li v-for="app in APP_KEYS" :key="app" class="flex items-center gap-2">
+          <Checkbox v-model="appsSelected" :inputId="`app-${app}`" :value="app" />
+          <label :for="`app-${app}`">{{ t(`access.apps.${app}`) }}</label>
+        </li>
+      </ul>
+      <template #footer>
+        <Button severity="secondary" outlined :label="t('common.cancel')" @click="appsTarget = null" />
+        <Button :label="t('common.save')" :disabled="appsLoading || appsSaving" @click="saveApps" />
       </template>
     </Dialog>
 

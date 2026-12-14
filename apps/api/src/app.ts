@@ -2,6 +2,11 @@ import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { Elysia, t } from "elysia";
 import { env } from "./env";
+import {
+  accessRoutes,
+  adminAccessLiveRoutes,
+  adminAccessRoutes,
+} from "./modules/access/routes";
 import { adminRoutes } from "./modules/admin/routes";
 import { copyRoutes } from "./modules/copy/routes";
 import { authRoutes } from "./platform/auth/routes";
@@ -35,6 +40,9 @@ function apiRoutes() {
     )
     .use(authRoutes)
     .use(adminRoutes)
+    .use(accessRoutes)
+    .use(adminAccessRoutes)
+    .use(adminAccessLiveRoutes)
     .use(copyRoutes)
     .use(gamesRoutes)
     .use(dashboardRoutes)
@@ -79,6 +87,7 @@ export function createApp() {
             { name: "Health", description: "Service health" },
             { name: "Auth", description: "Username/password + Steam ID linking" },
             { name: "Admin", description: "Admin-only user management + copy overrides" },
+            { name: "Access", description: "Per-user app access + access requests" },
             { name: "Copy", description: "Public copywriting overrides for web and Android" },
             { name: "Dashboard", description: "Overview stats" },
             { name: "Games", description: "Tracked games + sync + achievements" },

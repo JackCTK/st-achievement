@@ -10,6 +10,7 @@ import {
 } from "./helpers";
 import { sniffImage } from "../../platform/image/image";
 import { authPlugin, requireSteamId, requireUser } from "../../platform/auth/plugin";
+import { appGuard } from "../../platform/access/guard";
 import {
   localPathForKey,
   deleteUploadFile,
@@ -84,6 +85,7 @@ async function loadAchievementDto(userId: number, appId: number, apiName: string
 
 export const gamesRoutes = new Elysia({ prefix: "/games" })
   .use(authPlugin)
+  .onBeforeHandle(appGuard("games"))
   .onError(({ error, set }) => {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;

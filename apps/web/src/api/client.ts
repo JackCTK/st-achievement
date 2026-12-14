@@ -37,6 +37,31 @@ export type AuthUser = {
   avatarUrl: string;
   role: "user" | "admin";
   config: UserConfig;
+  /** Apps this user can open (every app for admins). */
+  apps: AppKey[];
+  /** Apps requested and waiting for an admin. */
+  pendingApps: AppKey[];
+};
+
+/** Apps behind per-user access. Bill split (/discount) is public and not listed. */
+export type AppKey =
+  | "games"
+  | "ebooks"
+  | "pdf-split"
+  | "watchlist"
+  | "supplies"
+  | "parcels"
+  | "gunpla";
+
+export type AccessRequest = {
+  id: number;
+  userId: number;
+  username: string;
+  personaName: string;
+  app: AppKey;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+  decidedAt: string | null;
 };
 
 export type AdminUser = {
@@ -524,6 +549,26 @@ export const api = {
       method: "DELETE",
     }),
   me: () => request<AuthUser>("/auth/me"),
+  requestAppAccess: (app: AppKey) =>
+    request<{ request: AccessRequest }>("/access/requests", {
+      method: "POST",
+      body: JSON.stringify({ app }),
+    }),
+  adminListAccessRequests: () =>
+    request<{ requests: AccessRequest[]; total: number }>("/admin/access/requests"),
+  adminAccessPendingCount: () =>
+    request<{ pending: number }>("/admin/access/requests/count"),
+  adminDecideAccessRequest: (id: number, decision: "approve" | "reject") =>
+    request<{ request: AccessRequest }>(`/admin/access/requests/${id}/${decision}`, {
+      method: "POST",
+    }),
+  adminGetUserApps: (userId: number) =>
+    request<{ apps: AppKey[] }>(`/admin/access/users/${userId}/apps`),
+  adminSetUserApps: (userId: number, apps: AppKey[]) =>
+    request<{ apps: AppKey[] }>(`/admin/access/users/${userId}/apps`, {
+      method: "PUT",
+      body: JSON.stringify({ apps }),
+    }),
   adminListUsers: (q: string, limit: number, offset: number) => {
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     if (q.trim()) params.set("q", q.trim());

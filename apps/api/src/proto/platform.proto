@@ -17,6 +17,10 @@ message AuthUser {
   string avatar_url = 5;
   UserConfig config = 6;
   string role = 7;
+  // App keys the user can open (every app for admins).
+  repeated string apps = 8;
+  // App keys requested and waiting for an admin.
+  repeated string pending_apps = 9;
 }
 
 message AuthSession {
