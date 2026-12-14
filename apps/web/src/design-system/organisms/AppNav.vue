@@ -97,7 +97,7 @@ const allTabs = computed<NavTab[]>(() => [
           id: "admin",
           to: { name: "admin-users" },
           label: t("nav.admin"),
-          match: ["admin-users", "admin-copy"],
+          match: ["admin-users", "admin-user-detail", "admin-copy"],
         },
       ]
     : []),

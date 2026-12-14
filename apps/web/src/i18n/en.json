@@ -706,7 +706,16 @@
       "saved": "Saved colors",
       "other": "Other",
       "access": "App access"
-    }
+    },
+    "view": "Details",
+    "viewUser": "View {username}",
+    "userNotFound": "User not found.",
+    "appsTitle": "Apps",
+    "appsAdminNote": "Admins can always use every app.",
+    "appsReset": "Discard changes",
+    "appsSaved": "Apps saved",
+    "accountTitle": "Account",
+    "selfNote": "This is your own account, so you cannot change its role, suspend or delete it."
   },
   "parcels": {
     "eyebrow": "Tools",

@@ -574,6 +574,7 @@ export const api = {
     if (q.trim()) params.set("q", q.trim());
     return request<{ users: AdminUser[]; total: number }>(`/admin/users?${params}`);
   },
+  adminGetUser: (id: number) => request<{ user: AdminUser }>(`/admin/users/${id}`),
   adminPatchUser: (id: number, patch: { role?: "user" | "admin"; disabled?: boolean }) =>
     request<{ user: AdminUser }>(`/admin/users/${id}`, {
       method: "PATCH",
