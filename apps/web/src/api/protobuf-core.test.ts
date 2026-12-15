@@ -1,21 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import protobuf from "protobufjs";
+import { describeProtos } from "./protobuf-schema";
 import {
-  buildRoot,
+  rootFromDescriptor,
   decodeMessage,
   isProtobufContentType,
   messageNameFromContentType,
 } from "./protobuf-core";
 
-// The same schemas the API serves, read straight from the API source.
+// The same schemas the API serves, read straight from the API source and taken
+// through the same JSON descriptor the app is built with.
 const PROTO_DIR = new URL("../../../api/src/proto/", import.meta.url);
-const root = buildRoot(
+const root = rootFromDescriptor(describeProtos(
   readdirSync(PROTO_DIR)
     .filter((name) => name.endsWith(".proto"))
     .sort()
     .map((name) => readFileSync(new URL(name, PROTO_DIR), "utf8")),
-);
+));
 
 function allTypes(ns: protobuf.NamespaceBase, out: protobuf.Type[] = []): protobuf.Type[] {
   for (const nested of ns.nestedArray) {
@@ -116,5 +118,28 @@ describe("generic decode", () => {
       if (found.length) bad.push(...found);
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe("build-time descriptor", () => {
+  test("rebuilds exactly the schema the .proto parser produces", () => {
+    const parsed = new protobuf.Root();
+    for (const name of readdirSync(PROTO_DIR).filter((n) => n.endsWith(".proto")).sort()) {
+      protobuf.parse(readFileSync(new URL(name, PROTO_DIR), "utf8"), parsed);
+    }
+    parsed.resolveAll();
+    expect(root.toJSON()).toEqual(parsed.toJSON());
+    for (const type of allTypes(parsed)) {
+      const rebuilt = root.lookupType(type.fullName.replace(/^\./, ""));
+      for (const field of type.fieldsArray) {
+        const twin = rebuilt.fields[field.name]!;
+        expect([twin.id, twin.type, twin.repeated, Boolean(twin.options?.proto3_optional)]).toEqual([
+          field.id,
+          field.type,
+          field.repeated,
+          Boolean(field.options?.proto3_optional),
+        ]);
+      }
+    }
   });
 });

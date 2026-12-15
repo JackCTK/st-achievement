@@ -70,6 +70,9 @@ export function createApp() {
         origin: true,
         credentials: true,
         exposeHeaders: ["ETag"],
+        // Let browsers reuse a preflight for 2 hours (Chrome's cap) instead of the
+        // 5-second default, which cost an extra round trip on almost every request.
+        maxAge: 7200,
       }),
     )
     .use(

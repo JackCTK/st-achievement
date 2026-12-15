@@ -3,13 +3,8 @@ import { getToken } from "../auth/token";
 import { useAuth } from "../composables/useAuth";
 import { appForRoute, canUseApp } from "../lib/app-access";
 import { markPageChange } from "../lib/page-focus";
-import GameDetailView from "../views/GameDetailView.vue";
-import AchievementEditView from "../views/AchievementEditView.vue";
-import GamesListView from "../views/GamesListView.vue";
 import HomeView from "../views/HomeView.vue";
-import LinkSteamView from "../views/LinkSteamView.vue";
 import LoginView from "../views/LoginView.vue";
-import SettingsView from "../views/SettingsView.vue";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -35,13 +30,13 @@ export const router = createRouter({
     {
       path: "/link-steam",
       name: "link-steam",
-      component: LinkSteamView,
+      component: () => import("../views/LinkSteamView.vue"),
       meta: { requiresAuth: true },
     },
     {
       path: "/settings",
       name: "settings",
-      component: SettingsView,
+      component: () => import("../views/SettingsView.vue"),
       meta: { requiresAuth: true },
     },
     {
@@ -107,19 +102,19 @@ export const router = createRouter({
     {
       path: "/games",
       name: "games",
-      component: GamesListView,
+      component: () => import("../views/GamesListView.vue"),
       meta: { requiresAuth: true, requiresSteam: true },
     },
     {
       path: "/games/:appId",
       name: "game-detail",
-      component: GameDetailView,
+      component: () => import("../views/GameDetailView.vue"),
       meta: { requiresAuth: true, requiresSteam: true },
     },
     {
       path: "/games/:appId/edit",
       name: "game-achievements-edit",
-      component: AchievementEditView,
+      component: () => import("../views/AchievementEditView.vue"),
       meta: { requiresAuth: true, requiresSteam: true },
     },
     {

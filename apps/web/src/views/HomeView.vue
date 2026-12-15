@@ -9,6 +9,7 @@ import { useLenis } from "../composables/useLenis";
 import { useAppToast } from "../composables/useAppToast";
 import { appAccessState } from "../lib/app-access";
 import type { AppKey } from "../api/client";
+import { landingImage } from "../assets/landing";
 
 const router = useRouter();
 const { t } = useI18n();
@@ -26,7 +27,7 @@ const baseDestinations = computed(() => [
     title: t("home.gamesTitle"),
     body: t("home.gamesBody"),
     cta: t("home.gamesCta"),
-    image: "/landing/steam.png",
+    image: landingImage("steam"),
     tone: "games" as const,
   },
   {
@@ -36,7 +37,7 @@ const baseDestinations = computed(() => [
     title: t("home.ebooksTitle"),
     body: t("home.ebooksBody"),
     cta: t("home.ebooksCta"),
-    image: "/landing/ebook.png",
+    image: landingImage("ebook"),
     tone: "ebooks" as const,
   },
   {
@@ -46,7 +47,7 @@ const baseDestinations = computed(() => [
     title: t("home.watchTitle"),
     body: t("home.watchBody"),
     cta: t("home.watchCta"),
-    image: "/landing/watchlist.png",
+    image: landingImage("watchlist"),
     tone: "watchlist" as const,
   },
   {
@@ -56,7 +57,7 @@ const baseDestinations = computed(() => [
     title: t("home.suppliesTitle"),
     body: t("home.suppliesBody"),
     cta: t("home.suppliesCta"),
-    image: "/landing/stock.png",
+    image: landingImage("stock"),
     tone: "supplies" as const,
   },
   {
@@ -66,7 +67,7 @@ const baseDestinations = computed(() => [
     title: t("home.gunplaTitle"),
     body: t("home.gunplaBody"),
     cta: t("home.gunplaCta"),
-    image: "/landing/kit.png",
+    image: landingImage("kit"),
     tone: "gunpla" as const,
   },
   {
@@ -76,7 +77,7 @@ const baseDestinations = computed(() => [
     title: t("home.parcelsTitle"),
     body: t("home.parcelsBody"),
     cta: t("home.parcelsCta"),
-    image: "/landing/parcel.png",
+    image: landingImage("parcel"),
     tone: "ember" as const,
   },
   {
@@ -86,7 +87,7 @@ const baseDestinations = computed(() => [
     title: t("home.pdfTitle"),
     body: t("home.pdfBody"),
     cta: t("home.pdfCta"),
-    image: "/landing/splitpdf.png",
+    image: landingImage("splitpdf"),
     tone: "pdf" as const,
   },
   {
@@ -96,7 +97,7 @@ const baseDestinations = computed(() => [
     title: t("home.billTitle"),
     body: t("home.billBody"),
     cta: t("home.billCta"),
-    image: "/landing/food.png",
+    image: landingImage("food"),
     tone: "bill" as const,
   },
 ]);
@@ -171,7 +172,10 @@ onMounted(async () => {
         :title="app.title"
         :body="app.body"
         :cta="app.cta"
-        :image="app.image"
+        :image="app.image.src"
+        :image-srcset="app.image.srcset"
+        image-sizes="(min-width: 640px) min(50vw, 36rem), 100vw"
+        :image-priority="i === 0 ? 'high' : i < 4 ? undefined : 'lazy'"
         :tone="app.tone"
         :tilt="i % 2 === 0 ? 'a' : 'b'"
         :enter="i"
