@@ -113,8 +113,7 @@ const linkParts = computed(() => {
         part.sectionNames.some((name) => name.toUpperCase().includes(q))
       );
     })
-    .slice()
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       const aNum = /^\d+$/.test(a.partNumber) ? Number(a.partNumber) : null;
       const bNum = /^\d+$/.test(b.partNumber) ? Number(b.partNumber) : null;
       if (aNum != null && bNum != null && aNum !== bNum) return aNum - bNum;
@@ -191,7 +190,7 @@ const summaryBySection = computed(() => {
           const partCount = entry.partIds.length;
           return {
             ...entry,
-            parts: [...entry.parts].sort(comparePartNumber),
+            parts: entry.parts.toSorted(comparePartNumber),
             allCut: partCount > 0 && entry.cutCount === partCount,
             someCut: entry.cutCount > 0 && entry.cutCount < partCount,
           };
@@ -275,8 +274,7 @@ function pickRunnerForLink(runnerId: number) {
 function runnerParts(runnerId: number) {
   return (kit.value?.parts ?? [])
     .filter((part) => part.runnerId === runnerId)
-    .slice()
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       const aNum = /^\d+$/.test(a.partNumber) ? Number(a.partNumber) : null;
       const bNum = /^\d+$/.test(b.partNumber) ? Number(b.partNumber) : null;
       if (aNum != null && bNum != null && aNum !== bNum) return aNum - bNum;

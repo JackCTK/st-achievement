@@ -9,7 +9,7 @@ const loaded = ref(false);
 let inflight: Promise<void> | null = null;
 
 function byName(list: GunplaSavedColor[]): GunplaSavedColor[] {
-  return [...list].sort((a, b) => a.name.localeCompare(b.name));
+  return list.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 export function useSavedColors() {
