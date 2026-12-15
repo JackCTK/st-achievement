@@ -7,6 +7,7 @@ import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
 import { fetchTmdbProviderDirectory, searchTmdbMovies, searchTmdbTv } from "./tmdb";
 import { countSeasonsForItems, syncSeasonsFromTmdb } from "./seasons";
+import { metaChanged, needsMetaRefresh } from "./meta-refresh";
 import { REFRESH_META_CONCURRENCY, mapPool, platformOptionDto, searchResultDto, resolveMeta, resolveProviders, watchlistErrors } from "./route-shared";
 
 export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
@@ -97,30 +98,10 @@ export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
         .map((row) => row.id);
       const seasonCounts = await countSeasonsForItems(tvTmdbIds);
 
-      const targets = rows.filter((row) => {
-        if (row.externalSource === "manual") return false;
-        if (!onlyMissing) return true;
-        const missingRating = row.rating === null || row.rating === undefined;
-        const missingProviders = parseProvidersJson(row.providersJson).every(
-          (provider) => provider.custom,
-        );
-        const isSeries = row.mediaType === "tv" || row.mediaType === "anime";
-        const missingEpisodes =
-          isSeries && (row.episodeCount === null || row.episodeCount === undefined);
-        const missingAiringStatus =
-          isSeries && (row.airingStatus === null || row.airingStatus === undefined || row.airingStatus === "");
-        const missingSeasons =
-          row.mediaType === "tv" &&
-          row.externalSource === "tmdb" &&
-          (seasonCounts.get(row.id) ?? 0) === 0;
-        return (
-          missingRating ||
-          missingProviders ||
-          missingEpisodes ||
-          missingAiringStatus ||
-          missingSeasons
-        );
-      });
+      const now = new Date();
+      const targets = rows.filter((row) =>
+        needsMetaRefresh(row, seasonCounts.get(row.id) ?? 0, onlyMissing, now),
+      );
 
       let updated = 0;
       await mapPool(targets, REFRESH_META_CONCURRENCY, async (row) => {
@@ -144,30 +125,42 @@ export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
             fetchedProviders,
             parseProvidersJson(row.providersJson),
           );
+          const next = {
+            title: meta.title || row.title,
+            originalTitle: meta.originalTitle || row.originalTitle,
+            posterUrl: meta.posterUrl || row.posterUrl,
+            backdropUrl: meta.backdropUrl || row.backdropUrl,
+            year: meta.year ?? row.year,
+            episodeCount: meta.episodeCount ?? row.episodeCount,
+            airingStatus: meta.airingStatus ?? row.airingStatus,
+            overview: meta.overview || row.overview,
+            rating: meta.rating !== null ? String(meta.rating) : null,
+            ratingCount: meta.ratingCount,
+            providersJson: serializeProviders(providers),
+            providersRegion: WATCH_PROVIDERS_REGION,
+          };
+          const changed = metaChanged(row, next);
           await db
             .update(watchlistItems)
-            .set({
-              title: meta.title || row.title,
-              originalTitle: meta.originalTitle || row.originalTitle,
-              posterUrl: meta.posterUrl || row.posterUrl,
-              backdropUrl: meta.backdropUrl || row.backdropUrl,
-              year: meta.year ?? row.year,
-              episodeCount: meta.episodeCount ?? row.episodeCount,
-              airingStatus: meta.airingStatus ?? row.airingStatus,
-              overview: meta.overview || row.overview,
-              rating: meta.rating !== null ? String(meta.rating) : null,
-              ratingCount: meta.ratingCount,
-              providersJson: serializeProviders(providers),
-              providersRegion: WATCH_PROVIDERS_REGION,
-              updatedAt: new Date(),
-            })
+            .set(changed ? { ...next, metaCheckedAt: now, updatedAt: now } : { metaCheckedAt: now })
             .where(eq(watchlistItems.id, row.id));
+          let seasonsAdded = false;
           if (row.mediaType === "tv" && row.externalSource === "tmdb") {
+            const before = seasonCounts.get(row.id) ?? 0;
             await syncSeasonsFromTmdb(row.id, row.externalId).catch(() => undefined);
+            if (before === 0) {
+              const after = await countSeasonsForItems([row.id]);
+              seasonsAdded = (after.get(row.id) ?? 0) > 0;
+            }
           }
-          updated += 1;
+          if (changed || seasonsAdded) updated += 1;
         } catch {
-          // Skip failed refreshes; keep existing snapshot.
+          // Keep the existing snapshot; try again tomorrow rather than on every visit.
+          await db
+            .update(watchlistItems)
+            .set({ metaCheckedAt: now })
+            .where(eq(watchlistItems.id, row.id))
+            .catch(() => undefined);
         }
       });
 

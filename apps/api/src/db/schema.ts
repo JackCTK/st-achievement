@@ -309,6 +309,8 @@ export const watchlistItems = pgTable(
     /** Cached TMDB watch providers JSON for providersRegion (JustWatch via TMDB). */
     providersJson: text("providers_json").notNull().default("[]"),
     providersRegion: varchar("providers_region", { length: 8 }).notNull().default("TH"),
+    /** Last background metadata refresh attempt; items TMDB has no data for are retried daily, not on every visit. */
+    metaCheckedAt: timestamp("meta_checked_at", { withTimezone: true }),
     isWatched: boolean("is_watched").notNull().default(false),
     watchedAt: timestamp("watched_at", { withTimezone: true }),
     notes: text("notes").notNull().default(""),

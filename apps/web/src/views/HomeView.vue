@@ -138,8 +138,9 @@ onMounted(async () => {
   if (!getToken() || !isAuthenticated.value) {
     await router.replace({ name: "login" });
   } else {
-    // Pick up apps an admin granted since the page was last loaded.
-    void refreshUser().catch(() => undefined);
+    // Pick up apps an admin granted since the user was last loaded; skipped right
+    // after startup, when the router has just fetched it.
+    void refreshUser({ maxAgeMs: 10_000 }).catch(() => undefined);
   }
 });
 </script>

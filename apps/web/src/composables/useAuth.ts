@@ -9,6 +9,8 @@ import { useGamesStore } from "../stores/games";
 const user = ref<AuthUser | null>(null);
 const loading = ref(false);
 const bootstrapped = ref(false);
+/** When the user was last loaded from /auth/me, so a page can skip a refetch right after startup. */
+let fetchedAt = 0;
 
 function syncPrefsFromUser(next: AuthUser | null) {
   if (next?.config?.locale && isAppLocale(next.config.locale)) {
@@ -39,6 +41,7 @@ export function useAuth() {
     loading.value = true;
     try {
       user.value = await api.me();
+      fetchedAt = Date.now();
       syncPrefsFromUser(user.value);
     } catch {
       clearToken();
@@ -144,10 +147,17 @@ export function useAuth() {
     }
   }
 
-  /** Reload the signed-in user, e.g. to pick up apps an admin just granted. */
-  async function refreshUser() {
+  /**
+   * Reload the signed-in user, e.g. to pick up apps an admin just granted.
+   * With `maxAgeMs`, keeps the current user if it was loaded more recently than that.
+   */
+  async function refreshUser(opts: { maxAgeMs?: number } = {}) {
     if (!getToken()) return null;
+    if (opts.maxAgeMs && user.value && Date.now() - fetchedAt < opts.maxAgeMs) {
+      return user.value;
+    }
     const next = await api.me();
+    fetchedAt = Date.now();
     user.value = next;
     return next;
   }
