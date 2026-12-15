@@ -1,5 +1,4 @@
 import { apiUrl } from "../api/base";
-import { api } from "../api/client";
 
 export type AdminAccessLiveHandle = { close: () => void };
 
@@ -41,6 +40,8 @@ export function connectAdminAccessLive(onCount: (count: number) => void): AdminA
     let token: string;
     try {
       // A 60-second token for this socket only; the session token stays out of the URL.
+      // Imported here so this module (and its test) stays free of the API client.
+      const { api } = await import("../api/client");
       token = await api.urlToken("admin-access-live");
     } catch (e) {
       // 401/403: signed out or no longer an admin; retrying will not help.

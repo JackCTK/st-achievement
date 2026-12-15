@@ -1,9 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { describeProtos } from "./src/api/protobuf-schema.ts";
+import { fillCspPlaceholders } from "./src/build/csp-headers.ts";
 
 const PROTO_DIR = fileURLToPath(new URL("../api/src/proto/", import.meta.url));
 
@@ -27,6 +29,29 @@ function protoDescriptor(): Plugin {
   };
 }
 
+/**
+ * Fills the Content-Security-Policy placeholders in the built `_headers`: hashes of the
+ * inline scripts in the built index.html, and the API origin (see src/build/csp-headers.ts).
+ */
+function cspHeaders(): Plugin {
+  let outDir = "dist";
+  let apiOrigin = "";
+  return {
+    name: "csp-headers",
+    apply: "build",
+    configResolved(config) {
+      outDir = config.build.outDir;
+      apiOrigin = loadEnv(config.mode, config.envDir || process.cwd(), "VITE_").VITE_API_ORIGIN ?? "";
+    },
+    async closeBundle() {
+      const headersPath = join(outDir, "_headers");
+      const html = readFileSync(join(outDir, "index.html"), "utf8");
+      const filled = await fillCspPlaceholders(readFileSync(headersPath, "utf8"), html, apiOrigin);
+      writeFileSync(headersPath, filled);
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     vue({
@@ -38,6 +63,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     protoDescriptor(),
+    cspHeaders(),
   ],
   server: {
     port: 3000,
