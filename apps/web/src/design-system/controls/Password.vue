@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { useAttrs } from "vue";
+import { ref, useAttrs } from "vue";
+import { useI18n } from "vue-i18n";
+import Button from "./Button.vue";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     modelValue?: string;
     feedback?: boolean;
@@ -26,6 +28,8 @@ const emit = defineEmits<{
 
 defineOptions({ inheritAttrs: false });
 const attrs = useAttrs();
+const { t } = useI18n();
+const revealed = ref(false);
 
 function onInput(e: Event) {
   const detail = (e as CustomEvent<{ value: string }>).detail;
@@ -34,15 +38,31 @@ function onInput(e: Event) {
 </script>
 
 <template>
-  <ctk-text-input
-    class="block w-full"
-    :class="attrs.class"
-    type="password"
-    :value="modelValue"
-    :placeholder="placeholder"
-    :disabled="disabled"
-    :id="inputId"
-    v-bind="{ ...attrs, class: undefined }"
-    @ctk-input="onInput"
-  />
+  <div class="flex w-full items-start gap-2" :class="attrs.class">
+    <ctk-text-input
+      class="block min-w-0 flex-1"
+      :type="revealed ? 'text' : 'password'"
+      :value="modelValue"
+      :placeholder="placeholder"
+      :disabled="disabled"
+      :id="inputId"
+      :autocomplete="autocomplete"
+      :required="props.required || undefined"
+      :minlength="minlength"
+      v-bind="{ ...attrs, class: undefined }"
+      @ctk-input="onInput"
+    />
+    <!-- Name stays fixed; aria-pressed carries the on/off state (forms guide). -->
+    <Button
+      v-if="toggleMask"
+      type="button"
+      severity="secondary"
+      outlined
+      :icon="revealed ? 'pi pi-eye-slash' : 'pi pi-eye'"
+      :aria-label="t('common.showPassword')"
+      :aria-pressed="revealed"
+      :disabled="disabled"
+      @click="revealed = !revealed"
+    />
+  </div>
 </template>

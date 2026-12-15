@@ -34,6 +34,8 @@
     "parcels": "จ่าหน้าซอง"
   },
   "common": {
+    "skipToContent": "ข้ามไปยังเนื้อหาหลัก",
+    "showPassword": "แสดงรหัสผ่าน",
     "loading": "กำลังโหลด…",
     "save": "บันทึก",
     "saving": "กำลังบันทึก…",
@@ -212,6 +214,7 @@
     "donePickAnother": "เสร็จ — เลือกแผงอื่น",
     "noMatchingParts": "ไม่พบชิ้นที่ตรงคำค้น",
     "duplicateSection": "ทำสำเนาส่วน",
+    "deleteSection": "ลบส่วน",
     "duplicateSectionHeader": "ทำสำเนาส่วน",
     "duplicateSectionBody": "คัดลอกการผูกชิ้นจาก “{name}” — แก้ชื่อส่วนใหม่ได้ (เช่น แขนซ้าย → แขนขวา)",
     "sectionDuplicated": "ทำสำเนาแล้ว — ชิ้นเดิมยังผูกกับทั้งสองส่วน",
@@ -631,6 +634,8 @@
   },
   "admin": {
     "title": "แอดมิน",
+    "prevPage": "หน้าก่อน",
+    "nextPage": "หน้าถัดไป",
     "usersSubtitle": "จัดการบัญชี สิทธิ์ และการเข้าถึง",
     "copySubtitle": "แก้ข้อความที่แสดงในเว็บและแอป Android โดยไม่ต้องปล่อยเวอร์ชันใหม่",
     "tabUsers": "ผู้ใช้",
