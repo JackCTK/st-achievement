@@ -259,6 +259,9 @@ onMounted(async () => {
               <img
                 :src="draftFor(item).iconUrl || item.iconUrl"
                 :alt="`${item.displayName} unlocked`"
+                width="64"
+                height="64"
+                loading="lazy"
                 class="mb-3 h-14 w-14 rounded-lg object-cover"
               />
               <ctk-file-upload
@@ -281,6 +284,9 @@ onMounted(async () => {
                 <img
                   :src="draftFor(item).iconUrl || item.iconUrl"
                   :alt="`${item.displayName} locked`"
+                  width="64"
+                  height="64"
+                  loading="lazy"
                   class="h-14 w-14 shrink-0 rounded-lg object-cover grayscale"
                 />
                 <span class="text-sm text-[color:var(--color-mist)]">

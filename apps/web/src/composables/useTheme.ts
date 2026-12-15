@@ -3,6 +3,7 @@ import {
   applyTheme,
   isAppTheme,
   readStoredTheme,
+  THEME_STORAGE_KEY,
   resolveTheme,
   type AppTheme,
   type ResolvedTheme,
@@ -21,16 +22,26 @@ function onSystemChange() {
   if (preference.value === "system") syncResolved();
 }
 
+/** Another tab changed the theme (key is null when storage was cleared). */
+function onStorage(event: StorageEvent) {
+  if (event.storageArea !== localStorage) return;
+  if (event.key !== null && event.key !== THEME_STORAGE_KEY) return;
+  preference.value = readStoredTheme("system");
+  syncResolved();
+}
+
 export function startThemeRuntime() {
   if (typeof window === "undefined") return () => undefined;
   if (!started) {
     started = true;
     media = window.matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", onSystemChange);
+    window.addEventListener("storage", onStorage);
   }
   syncResolved();
   return () => {
     media?.removeEventListener("change", onSystemChange);
+    window.removeEventListener("storage", onStorage);
     media = null;
     started = false;
   };
