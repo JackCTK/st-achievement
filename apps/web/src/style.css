@@ -41,8 +41,20 @@
   /* Legacy aliases used across views — map onto CTK surfaces */
   --color-foam: var(--color-ink);
   --color-mist: var(--color-ink-soft);
-  --color-signal: var(--color-games);
+  /* Accent as text (eyebrows, links): darker in light, lighter in dark, >= 4.5:1 on the page. */
+  --color-signal: var(--ctk-accent-ink, #5b3fe0);
   --color-ember: var(--color-supplies);
+  /* Fills behind white text (buttons, badges), >= 4.5:1 with #fff in both themes. */
+  --color-games-strong: var(--ctk-accent-strong, #6a47f0);
+  --color-watchlist-strong: #d6335a;
+  --color-bill-strong: #1f7a32;
+  --color-pdf-strong: #1f6fe0;
+  /* Gunpla purple as text: pulled toward the ink color so it reads in both themes. */
+  --color-gunpla-ink: color-mix(in oklab, var(--color-gunpla) 55%, var(--color-ink));
+  /* Error text: the watchlist pink pulled toward ink so it passes on light pages too. */
+  --color-danger-ink: color-mix(in oklab, var(--color-watchlist) 60%, var(--color-ink));
+  /* Keyboard focus outline. */
+  --color-focus: var(--ctk-focus-ring, #5b3fe0);
   --color-line: color-mix(in srgb, var(--color-panel-ink) 22%, transparent);
   --color-panel: var(--color-bg-soft);
   --color-paper: var(--color-bg);
@@ -57,7 +69,7 @@
   --color-paper-ink: var(--color-ink);
   --color-paper-stone: #44403c;
   --color-paper-muted: var(--color-ink-soft);
-  --color-paper-subtle: #8a8174;
+  --color-paper-subtle: #6f675b;
 }
 
 /* Native UI (canvas, scrollbars, form controls, autofill) follows the app theme.
@@ -113,6 +125,19 @@ html.theme-dark {
   --color-paper-stone: #cfc8e8;
   --color-paper-muted: var(--color-ink-soft);
   --color-paper-subtle: #9b94b8;
+}
+
+@layer base {
+  /* One visible keyboard focus ring for the app's own controls (buttons, links,
+     summaries, custom widgets). Library components draw their own inside shadow DOM. */
+  :where(a[href], button, summary, select, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  /* Headings get focus only as a starting point after navigation; no ring on them. */
+  :where(h1, main)[tabindex="-1"]:focus {
+    outline: none;
+  }
 }
 
 @layer components {
@@ -244,7 +269,7 @@ html.theme-dark {
     padding: 0 1rem;
     cursor: pointer;
     color: #fff;
-    background: var(--color-games);
+    background: var(--color-games-strong);
     text-decoration: none;
     line-height: 1.2;
     transition: transform 0.15s ease;
@@ -273,13 +298,13 @@ html.theme-dark {
     color: var(--color-ink);
   }
   .ctk-btn.is-danger {
-    background: var(--color-watchlist);
+    background: var(--color-watchlist-strong);
   }
   .ctk-btn.is-success {
-    background: var(--color-bill);
+    background: var(--color-bill-strong);
   }
   .ctk-btn.is-info {
-    background: var(--color-pdf);
+    background: var(--color-pdf-strong);
   }
   .ctk-btn.is-outlined {
     background: var(--color-bg-soft);

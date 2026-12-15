@@ -65,7 +65,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
     <AdminTabs />
 
     <AppCard>
-      <InputText v-model="query" fluid :placeholder="t('admin.searchUsers')" class="mb-4" />
+      <InputText v-model="query" type="search" fluid :aria-label="t('admin.searchUsers')" :placeholder="t('admin.searchUsers')" class="mb-4" />
       <Message v-if="error" class="mb-3" severity="error" size="small">{{ error }}</Message>
 
       <div class="overflow-x-auto">

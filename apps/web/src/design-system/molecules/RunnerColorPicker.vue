@@ -174,6 +174,7 @@ function presetLabel(id: string) {
     <Select
       :key="pickerKey"
       :model-value="''"
+      :aria-label="t('gunpla.runnerColorsSelect')"
       :options="availableOptions"
       :placeholder="availableOptions.length ? t('gunpla.runnerColorsSelect') : t('gunpla.runnerColorsNoMore')"
       :disabled="disabled || !availableOptions.length"
@@ -258,7 +259,7 @@ function presetLabel(id: string) {
         {{ t("gunpla.runnerColorsAdd") }}
       </button>
     </div>
-    <p v-if="saveError" class="text-xs text-[color:var(--color-watchlist)]">
+    <p v-if="saveError" class="text-xs text-[color:var(--color-danger-ink)]">
       {{ t("savedColors.saveFailed") }}
     </p>
   </div>

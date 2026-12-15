@@ -690,7 +690,7 @@ onMounted(async () => {
         <h2 class="font-[family-name:var(--font-display)] text-lg text-[color:var(--color-foam)]">
           {{ t("common.notes") }}
         </h2>
-        <Textarea v-model="notesDraft" class="mt-3 w-full" rows="4" auto-resize maxlength="2000" />
+        <Textarea v-model="notesDraft" :aria-label="t('common.notes')" class="mt-3 w-full" rows="4" auto-resize maxlength="2000" />
         <div class="mt-3">
           <Button
             type="button"

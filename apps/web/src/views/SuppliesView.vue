@@ -320,6 +320,7 @@ onMounted(async () => {
     <div class="mt-6 flex flex-col gap-3 sm:mt-8">
       <SelectButton
         v-model="statusFilter"
+        :aria-label="t('common.filterByStatus')"
         :options="statusTabOptions"
         optionLabel="label"
         optionValue="value"
@@ -327,6 +328,7 @@ onMounted(async () => {
       />
       <Select
         v-model="sort"
+        :aria-label="t('common.sortBy')"
         class="w-full sm:max-w-xs"
         :options="sortOptions"
         option-label="label"

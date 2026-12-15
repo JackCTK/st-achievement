@@ -923,7 +923,7 @@ onUnmounted(() => {
         "
       />
     </div>
-    <p v-else-if="error" class="px-4 text-[color:var(--color-supplies)]" :class="immersive ? 'pt-16' : ''">{{ error }}</p>
+    <p v-else-if="error" class="px-4 text-[color:var(--color-danger-ink)]" :class="immersive ? 'pt-16' : ''">{{ error }}</p>
 
     <div
       v-show="!loading && !error"

@@ -275,6 +275,7 @@ onMounted(async () => {
         <div class="flex flex-wrap items-center gap-2">
           <SelectButton
             v-model="statusFilter"
+            :aria-label="t('common.filterByStatus')"
             :options="statusOptions"
             optionLabel="label"
             optionValue="value"

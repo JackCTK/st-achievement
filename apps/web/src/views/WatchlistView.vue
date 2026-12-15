@@ -491,6 +491,7 @@ onMounted(async () => {
       <SelectButton
         id="watchlist-media-filter"
         v-model="mediaFilter"
+        :aria-label="t('common.mediaType')"
         :options="mediaTabOptions"
         optionLabel="label"
         optionValue="value"
@@ -500,6 +501,7 @@ onMounted(async () => {
         <SelectButton
           id="watchlist-watched-filter"
           v-model="watchedFilter"
+          :aria-label="t('common.filterByStatus')"
           :options="watchedOptions"
           optionLabel="label"
           optionValue="value"
@@ -507,6 +509,7 @@ onMounted(async () => {
         />
         <Select
           id="watchlist-sort"
+          :aria-label="t('common.sortBy')"
           v-model="sort"
           :options="sortOptions"
           option-label="label"

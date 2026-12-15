@@ -175,7 +175,7 @@ onUnmounted(() => {
   height: 1.2rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: var(--color-signal);
+  background: var(--color-games-strong);
   color: #fff;
   font-size: 0.7rem;
   font-weight: 700;

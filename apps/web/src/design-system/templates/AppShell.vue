@@ -19,7 +19,7 @@ withDefaults(
   <div class="page-shell" :class="$props.class">
     <a v-if="nav" href="#main" class="skip-link">{{ t("common.skipToContent") }}</a>
     <AppNav v-if="nav" />
-    <main id="main" tabindex="-1" class="outline-none">
+    <main id="main" tabindex="-1">
       <slot />
     </main>
   </div>

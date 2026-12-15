@@ -162,12 +162,13 @@ async function revert(locale: AppLocale, key: string) {
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <SelectButton
           v-model="platform"
+          :aria-label="t('common.platform')"
           :options="platformOptions"
           option-label="label"
           option-value="value"
           :allow-empty="false"
         />
-        <InputText v-model="search" fluid :placeholder="t('admin.searchCopy')" class="sm:flex-1" />
+        <InputText v-model="search" type="search" fluid :aria-label="t('admin.searchCopy')" :placeholder="t('admin.searchCopy')" class="sm:flex-1" />
         <label class="flex items-center gap-2 text-sm whitespace-nowrap">
           <input v-model="onlyOverridden" type="checkbox" />
           {{ t("admin.onlyEdited") }}
@@ -227,6 +228,7 @@ async function revert(locale: AppLocale, key: string) {
                 fluid
                 auto-resize
                 rows="2"
+                :aria-label="t('common.textFor', { key, locale })"
                 :maxlength="4000"
                 :model-value="current(locale, key)"
                 @update:model-value="(v: string) => (drafts[cell(locale, key)] = v)"
