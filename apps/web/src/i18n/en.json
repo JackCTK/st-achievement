@@ -584,7 +584,8 @@
     "clearCacheHeader": "Clear offline cache",
     "clearCacheBody": "Cached pages free up storage on this device. Your library on the server is unchanged.",
     "clearCacheConfirm": "Clear selected",
-    "loadFailed": "Failed to load library"
+    "loadFailed": "Failed to load library",
+    "folderFilter": "Filter by folder"
   },
   "ebookReader": {
     "back": "← Library",
