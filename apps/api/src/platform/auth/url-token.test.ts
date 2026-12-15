@@ -43,6 +43,13 @@ describe("signUrlToken / verifyUrlToken", () => {
     expect(a.token).toBe(b.token);
   });
 
+  test("expiresIn counts seconds from issue, independent of the client's clock", async () => {
+    const now = Date.UTC(2026, 11, 15, 1, 0, 0);
+    expect((await signUrlToken(signer, 7, "ebook-download", now)).expiresIn).toBe(60);
+    const cover = await signUrlToken(signer, 7, "ebook-cover", now);
+    expect(cover.expiresIn).toBe(Date.parse(cover.expiresAt) / 1000 - now / 1000);
+  });
+
   test("expired tokens are refused", async () => {
     const { token } = await signUrlToken(signer, 7, "ebook-download", Date.now() - 120_000);
     expect(verifyUrlToken(signer, token, "ebook-download")).rejects.toThrow("UNAUTHORIZED");

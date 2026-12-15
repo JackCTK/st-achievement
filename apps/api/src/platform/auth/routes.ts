@@ -460,7 +460,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         scope: t.Union(URL_TOKEN_SCOPES.map((scope) => t.Literal(scope))),
       }),
       response: {
-        200: t.Object({ token: t.String(), expiresAt: t.String() }),
+        200: t.Object({ token: t.String(), expiresAt: t.String(), expiresIn: t.Number() }),
         401: t.Object({ error: t.String() }),
         403: t.Object({ error: t.String() }),
       },
