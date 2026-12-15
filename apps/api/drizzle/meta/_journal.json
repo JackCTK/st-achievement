@@ -239,6 +239,13 @@
       "when": 1796100000000,
       "tag": "0033_ebook_image_size",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796200000000,
+      "tag": "0034_watchlist_meta_checked",
+      "breakpoints": true
     }
   ]
 }

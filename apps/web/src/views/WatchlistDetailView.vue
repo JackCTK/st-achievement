@@ -14,6 +14,7 @@ import { AppShell, Breadcrumb } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
+import { posterSrcset } from "../lib/tmdb-image";
 
 const route = useRoute();
 const router = useRouter();
@@ -354,7 +355,8 @@ onMounted(async () => {
           >
             <img
               v-if="item.posterUrl"
-              :src="item.posterUrl"
+              v-bind="posterSrcset(item.posterUrl, [342, 500])"
+              sizes="(min-width: 640px) 12rem, 10rem"
               :alt="item.title"
               width="200"
               height="300"

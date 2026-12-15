@@ -13,6 +13,7 @@ import { AppShell, EmptyState, PageHeader } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
+import { posterSrcset } from "../lib/tmdb-image";
 
 type WatchedFilter = "all" | "unwatched" | "watched";
 type MediaFilter = "all" | WatchlistMediaType;
@@ -542,7 +543,10 @@ onMounted(async () => {
         >
           <img
             v-if="item.posterUrl"
-            :src="item.posterUrl"
+            v-bind="posterSrcset(item.posterUrl, [185, 342])"
+            sizes="(min-width: 640px) 5.5rem, 5rem"
+            width="88"
+            height="128"
             :alt="item.title"
             class="h-full w-full object-cover"
             :loading="index < 3 ? 'eager' : 'lazy'"
@@ -713,7 +717,10 @@ onMounted(async () => {
             <div class="h-16 w-12 shrink-0 overflow-hidden rounded bg-black/30">
               <img
                 v-if="result.posterUrl"
-                :src="result.posterUrl"
+                v-bind="posterSrcset(result.posterUrl, [92, 154])"
+                sizes="3rem"
+                width="48"
+                height="64"
                 :alt="result.title"
                 class="h-full w-full object-cover"
                 loading="lazy"
