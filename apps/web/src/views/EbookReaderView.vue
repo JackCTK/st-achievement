@@ -46,6 +46,11 @@ const albumImages = ref<EbookImage[]>([]);
 const albumBlobs = ref<Record<number, string>>({});
 const isAlbum = computed(() => ebook.value?.kind === "album");
 
+/** Reserve each album page's height before its image loads, so pages below don't jump. */
+function albumAspect(image: EbookImage) {
+  return image.width && image.height ? { aspectRatio: `${image.width} / ${image.height}` } : undefined;
+}
+
 let albumObserver: IntersectionObserver | null = null;
 let albumObserveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -941,15 +946,22 @@ onUnmounted(() => {
           :data-page="index + 1"
           data-album-page
           class="w-full bg-[color:var(--color-paper-cream)]"
+          :style="albumAspect(image)"
         >
           <img
             v-if="albumBlobs[image.id]"
             :src="albumBlobs[image.id]"
             :alt="image.originalFilename"
+            :width="image.width ?? undefined"
+            :height="image.height ?? undefined"
             class="pointer-events-none block h-auto w-full max-w-none select-none"
             draggable="false"
           />
-          <div v-else class="flex min-h-[40vh] items-center justify-center">
+          <div
+            v-else
+            class="flex items-center justify-center"
+            :class="albumAspect(image) ? 'h-full' : 'min-h-[40vh]'"
+          >
             <ctk-spinner size="md" :label="`Loading image ${index + 1}`" />
           </div>
         </div>

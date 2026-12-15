@@ -5,6 +5,7 @@ import { ebookImages, ebooks } from "../../db/schema";
 import { env } from "../../env";
 import { toEbookDto } from "./helpers";
 import { sniffImage } from "../../platform/image/image";
+import { readImageSize } from "../../platform/image/image-size";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
 import { localPathForKey, deleteUploadFile, makeAlbumImageKey, makeAlbumStorageKey, writeUploadFile } from "../../platform/storage/ebook-storage";
@@ -95,6 +96,7 @@ export const ebookAlbumRoutes = new Elysia({ prefix: "/ebooks" })
       const sniffed = sniffImage(bytes);
       if (!sniffed) throw new Error("INVALID_FILE");
 
+      const size = await readImageSize(bytes);
       const storageKey = makeAlbumImageKey(row.storageKey, index, sniffed.ext);
       await writeUploadFile(storageKey, bytes);
 
@@ -106,6 +108,8 @@ export const ebookAlbumRoutes = new Elysia({ prefix: "/ebooks" })
           originalFilename: file.name || `image-${index + 1}.${sniffed.ext}`,
           mimeType: sniffed.mime,
           fileSizeBytes: file.size,
+          width: size?.width ?? null,
+          height: size?.height ?? null,
         });
       } catch (error) {
         await deleteUploadFile(storageKey).catch(() => undefined);
@@ -184,6 +188,8 @@ export const ebookAlbumRoutes = new Elysia({ prefix: "/ebooks" })
           originalFilename: image.originalFilename,
           mimeType: image.mimeType,
           fileSizeBytes: image.fileSizeBytes,
+          width: image.width,
+          height: image.height,
         })),
       };
     },
@@ -225,6 +231,14 @@ export const ebookAlbumRoutes = new Elysia({ prefix: "/ebooks" })
       if (!(await file.exists())) {
         set.status = 404;
         return { error: "File missing on disk" };
+      }
+
+      // Older uploads have no size yet: record it the first time the file is served,
+      // so the next album listing can reserve space. Never blocks the response.
+      if (image.width == null || image.height == null) {
+        void readImageSize(path).then((size) =>
+          size ? db.update(ebookImages).set(size).where(eq(ebookImages.id, image.id)) : undefined,
+        ).catch(() => undefined);
       }
 
       const etag = `"${image.storageKey}:${image.fileSizeBytes}"`;
