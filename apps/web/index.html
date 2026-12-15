@@ -10,10 +10,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#7c5cff" />
     <title>CTK Apps</title>
+    <!-- Lets the browser theme native UI (canvas, scrollbars, form controls) before CSS loads.
+         The script below pins it to "light" or "dark" when the user overrides the system theme. -->
+    <meta name="color-scheme" content="light dark" />
     <script>
       (function () {
+        var scheme = document.querySelector('meta[name="color-scheme"]');
         try {
           var pref = localStorage.getItem("ctk-theme") || "system";
+          if (pref === "light" || pref === "dark") scheme.content = pref;
           var dark =
             pref === "dark" ||
             (pref !== "light" &&
@@ -22,6 +27,7 @@
           document.documentElement.dataset.theme = dark ? "dark" : "light";
           document.documentElement.dataset.ctkTheme = dark ? "dark" : "light";
         } catch (e) {
+          scheme.content = "dark";
           document.documentElement.classList.add("theme-dark");
           document.documentElement.dataset.theme = "dark";
           document.documentElement.dataset.ctkTheme = "dark";

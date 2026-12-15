@@ -19,7 +19,9 @@ export function readStoredTheme(fallback: AppTheme = "system"): AppTheme {
 
 export function storeTheme(theme: AppTheme) {
   try {
-    localStorage.setItem(STORAGE_KEY, theme);
+    // "system" is the default: drop the key instead of pinning it.
+    if (theme === "system") localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, theme);
   } catch {
     /* ignore */
   }
@@ -42,6 +44,9 @@ export function applyTheme(preference: AppTheme) {
   root.dataset.theme = resolved;
   // Keep @ctk-apps/ui tokens in sync (explicit override, ignore OS when set).
   root.dataset.ctkTheme = resolved;
+  // Native UI (scrollbars, form controls): "light dark" follows the OS, otherwise pinned.
+  const scheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  if (scheme) scheme.content = preference === "system" ? "light dark" : preference;
   storeTheme(preference);
   return resolved;
 }

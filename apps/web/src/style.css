@@ -60,6 +60,21 @@
   --color-paper-subtle: #8a8174;
 }
 
+/* Native UI (canvas, scrollbars, form controls, autofill) follows the app theme.
+   Base stays "light dark" so the page follows the OS if the theme script never runs;
+   data-theme / the color-scheme meta pin it when the user picks light or dark. */
+:root {
+  color-scheme: light dark;
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]),
+html[data-theme="light"] {
+  color-scheme: light;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 html[data-theme="dark"],
 html.theme-dark {
   --color-bg: #19172a;
