@@ -17,7 +17,7 @@ export const ebookFileRoutes = new Elysia({ prefix: "/ebooks" })
   .get(
     "/:id/download",
     async ({ user, jwt, query, params, set }) => {
-      const current = await resolveDownloadUser(user, query.token, (token) => jwt.verify(token));
+      const current = await resolveDownloadUser(user, query.token, "ebook-download", jwt);
       assertAppAccess(current, "ebooks");
       const id = Number(params.id);
       if (!Number.isFinite(id)) throw new Error("NOT_FOUND");
@@ -88,9 +88,7 @@ export const ebookFileRoutes = new Elysia({ prefix: "/ebooks" })
   .get(
     "/:id/cover",
     async ({ user, params, set, request, query, jwt }) => {
-      const current = await resolveDownloadUser(user, query.token, (token) =>
-        jwt.verify(token),
-      );
+      const current = await resolveDownloadUser(user, query.token, "ebook-cover", jwt);
       assertAppAccess(current, "ebooks");
       const id = Number(params.id);
       if (!Number.isFinite(id)) throw new Error("NOT_FOUND");

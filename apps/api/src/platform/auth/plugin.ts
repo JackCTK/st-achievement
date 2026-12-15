@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { isUrlTokenPayload } from "./url-token";
 import { Elysia } from "elysia";
 import { jwt } from "@elysiajs/jwt";
 import { db } from "../../db";
@@ -71,7 +72,8 @@ export async function toAuthUser(user: User): Promise<AuthUser> {
   return buildAuthUser(user);
 }
 
-async function loadAuthUser(userId: number): Promise<AuthUser | null> {
+/** The signed-in user by id (cached briefly), or null if missing or disabled. */
+export async function loadAuthUser(userId: number): Promise<AuthUser | null> {
   const cached = authUserCache.get(userId);
   if (cached && Date.now() - cached.at < AUTH_USER_TTL_MS) {
     return cached.user;
@@ -127,7 +129,8 @@ export const authPlugin = new Elysia({ name: "auth" })
     }
 
     const payload = await jwt.verify(bearer);
-    if (!payload || typeof payload.sub !== "string") {
+    // URL tokens (see url-token.ts) are for one route each, never a session.
+    if (!payload || typeof payload.sub !== "string" || isUrlTokenPayload(payload)) {
       return { user: null as AuthUser | null };
     }
 

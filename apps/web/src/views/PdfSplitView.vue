@@ -123,9 +123,13 @@ async function startSplit() {
   }
 }
 
-function downloadZip() {
+async function downloadZip() {
   if (!job.value) return;
-  window.location.href = api.pdfSplitDownloadUrl(job.value.id);
+  try {
+    window.location.href = await api.pdfSplitDownloadUrl(job.value.id);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : t("pdfSplit.splitFailed");
+  }
 }
 
 function openLibrary() {

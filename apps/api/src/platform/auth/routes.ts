@@ -9,6 +9,7 @@ import {
   toAuthUser,
 } from "./plugin";
 import { isValidUsername, normalizeUsername } from "./helpers";
+import { signUrlToken, URL_TOKEN_SCOPES } from "./url-token";
 import { convertImageToWebp } from "../image/image-webp";
 import { sniffImage } from "../image/image";
 import {
@@ -430,6 +431,38 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       response: {
         200: t.Object({ user: userResponse }),
         401: t.Object({ error: t.String() }),
+      },
+    },
+  )
+  .post(
+    "/url-token",
+    async ({ user, jwt, body, set }) => {
+      let current;
+      try {
+        current = requireUser(user);
+      } catch {
+        set.status = 401;
+        return { error: "Unauthorized" };
+      }
+      if (body.scope === "admin-access-live" && current.role !== "admin") {
+        set.status = 403;
+        return { error: "Admin access required" };
+      }
+      return await signUrlToken(jwt, current.id, body.scope);
+    },
+    {
+      detail: {
+        tags: ["Auth"],
+        summary: "Short-lived token for one kind of URL (download link, cover image, WebSocket)",
+        security: [{ bearerAuth: [] }],
+      },
+      body: t.Object({
+        scope: t.Union(URL_TOKEN_SCOPES.map((scope) => t.Literal(scope))),
+      }),
+      response: {
+        200: t.Object({ token: t.String(), expiresAt: t.String() }),
+        401: t.Object({ error: t.String() }),
+        403: t.Object({ error: t.String() }),
       },
     },
   )

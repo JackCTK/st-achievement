@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { db } from "../../db";
-import { ebookFolders, users } from "../../db/schema";
-import { toAuthUser, type AuthUser } from "../../platform/auth/plugin";
+import { ebookFolders } from "../../db/schema";
+import { loadAuthUser, type AuthUser } from "../../platform/auth/plugin";
+import { verifyUrlToken, type UrlTokenScope } from "../../platform/auth/url-token";
 import { APP_FORBIDDEN } from "../../platform/access/guard";
 
 export const MAX_ALBUM_IMAGES = 100;
@@ -16,20 +17,20 @@ export function pgErrorCode(error: unknown): string {
   return "";
 }
 
+/**
+ * The user for a route that also accepts a URL token (`?token=`, for links and `<img>`).
+ * A Bearer session wins; otherwise the token must be a URL token of exactly `scope`.
+ */
 export async function resolveDownloadUser(
   user: AuthUser | null,
   token: string | undefined,
-  verify: (token: string) => Promise<{ sub?: unknown } | false>,
+  scope: UrlTokenScope,
+  jwt: Parameters<typeof verifyUrlToken>[0],
 ): Promise<AuthUser> {
   if (user) return user;
-  if (!token) throw new Error("UNAUTHORIZED");
-  const payload = await verify(token);
-  if (!payload || typeof payload.sub !== "string") throw new Error("UNAUTHORIZED");
-  const userId = Number(payload.sub);
-  if (!Number.isFinite(userId)) throw new Error("UNAUTHORIZED");
-  const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  if (!row || row.disabledAt) throw new Error("UNAUTHORIZED");
-  return await toAuthUser(row);
+  const current = await loadAuthUser(await verifyUrlToken(jwt, token, scope));
+  if (!current) throw new Error("UNAUTHORIZED");
+  return current;
 }
 
 export async function resolveOwnedFolderId(

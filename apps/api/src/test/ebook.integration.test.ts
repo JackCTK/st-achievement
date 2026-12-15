@@ -197,11 +197,32 @@ describe("ebook api", () => {
     );
     expect(denied.status).toBe(401);
 
-    const downloaded = await getApp().handle(
-      new Request(
-        `http://localhost/ebooks/${upload.body.ebook.id}/download?token=${encodeURIComponent(session.token)}`,
-      ),
-    );
+    const downloadUrl = (token: string) =>
+      `http://localhost/ebooks/${upload.body.ebook.id}/download?token=${encodeURIComponent(token)}`;
+
+    // The 30-day session token is not accepted in a URL.
+    const sessionInUrl = await getApp().handle(new Request(downloadUrl(session.token)));
+    expect(sessionInUrl.status).toBe(401);
+
+    // A URL token works only for its own scope, and never as a Bearer session.
+    const cover = await json<{ token: string }>("/auth/url-token", {
+      method: "POST",
+      token: session.token,
+      body: JSON.stringify({ scope: "ebook-cover" }),
+    });
+    expect(cover.status).toBe(200);
+    expect((await getApp().handle(new Request(downloadUrl(cover.body.token)))).status).toBe(401);
+    expect((await json("/auth/me", { token: cover.body.token })).status).toBe(401);
+
+    const ticket = await json<{ token: string; expiresAt: string }>("/auth/url-token", {
+      method: "POST",
+      token: session.token,
+      body: JSON.stringify({ scope: "ebook-download" }),
+    });
+    expect(ticket.status).toBe(200);
+    expect(Date.parse(ticket.body.expiresAt) - Date.now()).toBeLessThanOrEqual(61_000);
+
+    const downloaded = await getApp().handle(new Request(downloadUrl(ticket.body.token)));
     expect(downloaded.status).toBe(200);
     expect(downloaded.headers.get("content-type")).toBe("application/pdf");
     expect(downloaded.headers.get("content-disposition")).toContain("attachment;");

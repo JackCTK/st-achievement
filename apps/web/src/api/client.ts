@@ -513,7 +513,32 @@ export type PdfSplitJob = {
   updatedAt: string;
 };
 
+/** Scopes of the short-lived URL tokens the API issues (see POST /auth/url-token). */
+export type UrlTokenScope = "ebook-download" | "ebook-cover" | "pdf-split-download" | "admin-access-live";
+
+const urlTokenCache = new Map<string, { token: string; expiresAt: number }>();
+
+/**
+ * A short-lived token for one kind of URL that cannot send an Authorization header
+ * (download link, <img src>, WebSocket). The session token never goes in a URL.
+ * Cached per session until 30 s before it expires.
+ */
+async function urlToken(scope: UrlTokenScope): Promise<string> {
+  const session = getToken();
+  if (!session) throw new ApiError(401, "Unauthorized");
+  const key = `${session}|${scope}`;
+  const cached = urlTokenCache.get(key);
+  if (cached && cached.expiresAt - Date.now() > 30_000) return cached.token;
+  const { token, expiresAt } = await request<{ token: string; expiresAt: string }>("/auth/url-token", {
+    method: "POST",
+    body: JSON.stringify({ scope }),
+  });
+  urlTokenCache.set(key, { token, expiresAt: Date.parse(expiresAt) });
+  return token;
+}
+
 export const api = {
+  urlToken,
   register: (username: string, password: string, locale?: AppLocale) =>
     request<AuthSession>("/auth/register", {
       method: "POST",
@@ -705,9 +730,8 @@ export const api = {
       body: JSON.stringify({ isRead }),
     }),
   getEbook: (id: number) => request<{ ebook: Ebook }>(`/ebooks/${id}`),
-  downloadEbook: (ebook: { id: number }) => {
-    const token = getToken();
-    if (!token) throw new ApiError(401, "Unauthorized");
+  downloadEbook: async (ebook: { id: number }) => {
+    const token = await urlToken("ebook-download");
     const link = document.createElement("a");
     link.href = `${apiUrl(`/ebooks/${ebook.id}/download`)}?token=${encodeURIComponent(token)}`;
     link.rel = "noopener";
@@ -855,12 +879,9 @@ export const api = {
     if (token) headers.Authorization = `Bearer ${token}`;
     return headers;
   },
-  /** Cover JPEG for `<img src>` (token query — browsers cannot set Authorization on images). */
-  ebookCoverUrl: (id: number) => {
-    const token = getToken();
-    const base = apiUrl(`/ebooks/${id}/cover`);
-    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
-  },
+  /** Cover JPEG for `<img src>`, with a cover token from `urlToken("ebook-cover")`. */
+  ebookCoverUrl: (id: number, coverToken: string) =>
+    `${apiUrl(`/ebooks/${id}/cover`)}?token=${encodeURIComponent(coverToken)}`,
   getVapidPublicKey: () => request<{ publicKey: string }>("/push/vapid-public-key"),
   subscribePush: (subscription: {
     endpoint: string;
@@ -1225,9 +1246,6 @@ export const api = {
     request<{ job: PdfSplitJob }>(`/pdf-split/jobs/${id}`),
   deletePdfSplitJob: (id: number) =>
     request<void>(`/pdf-split/jobs/${id}`, { method: "DELETE" }),
-  pdfSplitDownloadUrl: (id: number) => {
-    const token = getToken();
-    const base = apiUrl(`/pdf-split/jobs/${id}/download`);
-    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
-  },
+  pdfSplitDownloadUrl: async (id: number) =>
+    `${apiUrl(`/pdf-split/jobs/${id}/download`)}?token=${encodeURIComponent(await urlToken("pdf-split-download"))}`,
 };

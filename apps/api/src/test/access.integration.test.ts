@@ -205,8 +205,18 @@ describe("admin access live socket", () => {
         setTimeout(() => reject(new Error("no pending message")), 5000);
       });
 
+    const ticket = async (token: string) =>
+      json<{ token: string }>("/auth/url-token", {
+        method: "POST",
+        token,
+        body: JSON.stringify({ scope: "admin-access-live" }),
+      });
+    const adminTicket = await ticket(admin.token);
+    expect(adminTicket.status).toBe(200);
+    expect((await ticket(u.token)).status).toBe(403);
+
     const ws = new WebSocket(
-      `ws://localhost:${port}/admin/access/live?token=${encodeURIComponent(admin.token)}`,
+      `ws://localhost:${port}/admin/access/live?token=${encodeURIComponent(adminTicket.body.token)}`,
     );
     ws.onmessage = (event) => {
       const msg = JSON.parse(String(event.data)) as { type: string; count?: number };
@@ -227,8 +237,9 @@ describe("admin access live socket", () => {
       await waiting;
       expect(counts.at(-1)).toBe(before + 1);
 
+      // A session token (even an admin's) is refused in the socket URL.
       const denied = new WebSocket(
-        `ws://localhost:${port}/admin/access/live?token=${encodeURIComponent(u.token)}`,
+        `ws://localhost:${port}/admin/access/live?token=${encodeURIComponent(admin.token)}`,
       );
       const code = await new Promise<number>((resolve) => {
         denied.onclose = (event) => resolve(event.code);
