@@ -5,6 +5,7 @@ import { describeProtos } from "./protobuf-schema";
 import {
   rootFromDescriptor,
   decodeMessage,
+  decodeRaw,
   isProtobufContentType,
   messageNameFromContentType,
 } from "./protobuf-core";
@@ -118,6 +119,69 @@ describe("generic decode", () => {
       if (found.length) bad.push(...found);
     }
     expect(bad).toEqual([]);
+  });
+});
+
+/** A value for every field (nested messages to depth 2, two items per repeated field). */
+function sample(type: protobuf.Type, depth = 0, seed = 1): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of type.fieldsArray) {
+    const one = (n: number): unknown => {
+      const nested = field.resolvedType;
+      if (nested instanceof protobuf.Type) return depth < 2 ? sample(nested, depth + 1, seed + n) : {};
+      if (nested instanceof protobuf.Enum) return Object.values(nested.values).at(-1);
+      switch (field.type) {
+        case "string": return `${field.name}-${seed + n} ✓ ไทย`;
+        case "bool": return (seed + n) % 2 === 1;
+        case "double": case "float": return (seed + n) * 1.5;
+        case "bytes": return new Uint8Array([seed, n, 255]);
+        default: return (seed + n) % 3 === 0 ? -(seed + n) * 1000 : (seed + n) * 300;
+      }
+    };
+    out[field.name] = field.repeated ? [one(0), one(1)] : one(0);
+  }
+  return out;
+}
+
+describe("decoding without generated code", () => {
+  const reference = (type: protobuf.Type, bytes: Uint8Array) =>
+    type.toObject(type.decode(bytes), { defaults: false, arrays: false });
+
+  test("every message decodes exactly like protobufjs's generated decoder", () => {
+    for (const type of allTypes(root)) {
+      for (const value of [sample(type), {}, sample(type, 1, 7)]) {
+        const bytes = type.encode(type.fromObject(value)).finish();
+        expect(decodeRaw(type, bytes)).toEqual(reference(type, bytes));
+      }
+    }
+  });
+
+  test("skips fields the schema does not know", () => {
+    const type = root.lookupType("platform.AuthUser");
+    const known = type.encode(type.fromObject(sample(type))).finish();
+    const writer = protobuf.Writer.create();
+    writer.uint32((900 << 3) | 2).string("future field");
+    writer.uint32((901 << 3) | 0).int32(-42);
+    const bytes = new Uint8Array([...writer.finish(), ...known]);
+    expect(decodeMessage(root, "platform.AuthUser", bytes)).toEqual(decodeMessage(root, "platform.AuthUser", known));
+  });
+
+  test("never compiles code at run time", () => {
+    const original = globalThis.Function;
+    const blocked = new Proxy(original, {
+      apply: () => { throw new EvalError("blocked by CSP"); },
+      construct: () => { throw new EvalError("blocked by CSP"); },
+    });
+    const fresh = rootFromDescriptor(root.toJSON());
+    globalThis.Function = blocked;
+    try {
+      for (const type of allTypes(fresh)) {
+        const bytes = root.lookupType(type.fullName).encode(root.lookupType(type.fullName).fromObject(sample(type))).finish();
+        decodeMessage(fresh, type.fullName.slice(1), bytes);
+      }
+    } finally {
+      globalThis.Function = original;
+    }
   });
 });
 

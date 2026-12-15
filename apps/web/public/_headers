@@ -1,9 +1,16 @@
 # Cloudflare Pages cache headers
 # https://developers.cloudflare.com/pages/configuration/headers/
 
-# Every page: refuse to be framed by other sites (clickjacking).
+# Every page: Content-Security-Policy, and no framing by other sites (clickjacking).
+# Two placeholders are filled in at build time by the csp-headers plugin (vite.config.ts):
+#   'inline-script-hashes'  the SHA-256 of the theme script inlined in index.html
+#   api-origin              VITE_API_ORIGIN and its wss:// twin (removed if the API is same-origin)
+# script-src has no 'unsafe-inline' or 'unsafe-eval': protobuf responses are decoded
+# without generated code (src/api/protobuf-core.ts). style-src keeps 'unsafe-inline' for
+# style attributes in component templates. img-src allows any https: host because covers,
+# avatars and icons come from Steam, TMDB, AniList and the API.
 /*
-  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'inline-script-hashes'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' blob: api-origin; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Frame-Options: DENY
 
 # SPA shell — always revalidate so deploys pick up new hashed assets

@@ -10,11 +10,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#7c5cff" />
     <title>CTK Apps</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Non-blocking: the stylesheet is fetched as "print" media and the script below applies it
+         on load, so text paints in the fallback font first (display=swap) instead of waiting.
+         No inline load-handler attribute: the Content-Security-Policy allows only the hashed script. -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bangers&family=JetBrains+Mono:wght@400;600&family=Kanit:wght@400;500;700;800;900&family=Poppins:wght@400;600;700&display=swap"
+      id="web-fonts"
+      rel="stylesheet"
+      media="print"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Bangers&family=JetBrains+Mono:wght@400;600&family=Kanit:wght@400;500;700;800;900&family=Poppins:wght@400;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <!-- Lets the browser theme native UI (canvas, scrollbars, form controls) before CSS loads.
          The script below pins it to "light" or "dark" when the user overrides the system theme. -->
     <meta name="color-scheme" content="light dark" />
+    <!-- Its SHA-256 is in public/_headers (script-src); index-csp.test.ts fails if they differ. -->
     <script>
       (function () {
+        var fonts = document.getElementById("web-fonts");
+        if (fonts.sheet) fonts.media = "all";
+        else fonts.addEventListener("load", function () { fonts.media = "all"; });
         var scheme = document.querySelector('meta[name="color-scheme"]');
         try {
           var pref = localStorage.getItem("ctk-theme") || "system";
@@ -34,22 +55,6 @@
         }
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Non-blocking: the stylesheet is fetched as "print" media and applied on load,
-         so text paints in the fallback font first (display=swap) instead of waiting. -->
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bangers&family=JetBrains+Mono:wght@400;600&family=Kanit:wght@400;500;700;800;900&family=Poppins:wght@400;600;700&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Bangers&family=JetBrains+Mono:wght@400;600&family=Kanit:wght@400;500;700;800;900&family=Poppins:wght@400;600;700&display=swap"
-        rel="stylesheet"
-      />
-    </noscript>
   </head>
   <body>
     <div id="app"></div>
