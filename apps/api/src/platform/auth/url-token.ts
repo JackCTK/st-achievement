@@ -45,10 +45,12 @@ export async function signUrlToken(
   userId: number,
   scope: UrlTokenScope,
   nowMs = Date.now(),
-): Promise<{ token: string; expiresAt: string }> {
+): Promise<{ token: string; expiresAt: string; expiresIn: number }> {
   const exp = urlTokenExpiry(scope, nowMs);
   const token = await jwt.sign({ sub: String(userId), scope, exp });
-  return { token, expiresAt: new Date(exp * 1000).toISOString() };
+  // expiresIn lets clients time the token on their own clock, which may be off.
+  const expiresIn = Math.max(0, exp - Math.floor(nowMs / 1000));
+  return { token, expiresAt: new Date(exp * 1000).toISOString(), expiresIn };
 }
 
 /** The user id a URL token was issued to, or UNAUTHORIZED if it is not valid for `scope`. */

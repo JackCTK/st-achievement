@@ -529,11 +529,12 @@ async function urlToken(scope: UrlTokenScope): Promise<string> {
   const key = `${session}|${scope}`;
   const cached = urlTokenCache.get(key);
   if (cached && cached.expiresAt - Date.now() > 30_000) return cached.token;
-  const { token, expiresAt } = await request<{ token: string; expiresAt: string }>("/auth/url-token", {
+  const { token, expiresIn } = await request<{ token: string; expiresIn: number }>("/auth/url-token", {
     method: "POST",
     body: JSON.stringify({ scope }),
   });
-  urlTokenCache.set(key, { token, expiresAt: Date.parse(expiresAt) });
+  // Timed on this device's clock: the server's absolute expiry is wrong here when clocks differ.
+  urlTokenCache.set(key, { token, expiresAt: Date.now() + expiresIn * 1000 });
   return token;
 }
 
