@@ -103,7 +103,7 @@ export const useUploadsStore = defineStore("uploads", () => {
         if (job.files.some((file) => file.size > MAX_IMAGE_BYTES)) {
           throw new Error("Each image must be 20 MB or smaller.");
         }
-        const sorted = [...job.files].sort((a, b) =>
+        const sorted = job.files.toSorted((a, b) =>
           a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
         );
         ({ ebook } = await api.uploadAlbum(sorted, {
@@ -176,7 +176,7 @@ export const useUploadsStore = defineStore("uploads", () => {
     }
 
     if (images.length) {
-      const sorted = [...images].sort((a, b) =>
+      const sorted = images.toSorted((a, b) =>
         a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
       );
       created.push({

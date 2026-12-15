@@ -1,6 +1,11 @@
 # Cloudflare Pages cache headers
 # https://developers.cloudflare.com/pages/configuration/headers/
 
+# Every page: refuse to be framed by other sites (clickjacking).
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+
 # SPA shell — always revalidate so deploys pick up new hashed assets
 /
   Cache-Control: public, max-age=0, must-revalidate

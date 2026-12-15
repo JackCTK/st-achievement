@@ -26,7 +26,7 @@ const apps = ref<AppKey[]>([]);
 const savedApps = ref<AppKey[]>([]);
 const appsSaving = ref(false);
 const appsDirty = computed(
-  () => [...apps.value].sort().join(",") !== [...savedApps.value].sort().join(","),
+  () => apps.value.toSorted().join(",") !== savedApps.value.toSorted().join(","),
 );
 
 const resetResult = ref<string | null>(null);
