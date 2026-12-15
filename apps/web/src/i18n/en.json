@@ -34,6 +34,8 @@
     "parcels": "Parcel labels"
   },
   "common": {
+    "skipToContent": "Skip to main content",
+    "showPassword": "Show password",
     "loading": "Loading…",
     "save": "Save",
     "saving": "Saving…",
@@ -212,6 +214,7 @@
     "donePickAnother": "Done — pick another runner",
     "noMatchingParts": "No parts match this search.",
     "duplicateSection": "Duplicate section",
+    "deleteSection": "Delete section",
     "duplicateSectionHeader": "Duplicate section",
     "duplicateSectionBody": "Copy memberships from “{name}”. Rename the new section (e.g. Left arm → Right arm).",
     "sectionDuplicated": "Section duplicated — shared parts stay linked to both",
@@ -631,6 +634,8 @@
   },
   "admin": {
     "title": "Admin",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
     "usersSubtitle": "Manage accounts, roles and access.",
     "copySubtitle": "Edit the text shown in the web and Android apps. Changes apply without a new release.",
     "tabUsers": "Users",

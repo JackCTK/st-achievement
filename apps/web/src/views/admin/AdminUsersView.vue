@@ -121,8 +121,8 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
       <div class="mt-4 flex items-center justify-between text-sm">
         <span>{{ t("admin.pageOf", { page: page + 1, pages: pageCount, total }) }}</span>
         <div class="flex gap-2">
-          <Button size="small" severity="secondary" outlined icon="pi pi-chevron-left" :disabled="page === 0 || loading" @click="goto(page - 1)" />
-          <Button size="small" severity="secondary" outlined icon="pi pi-chevron-right" :disabled="page + 1 >= pageCount || loading" @click="goto(page + 1)" />
+          <Button size="small" severity="secondary" outlined icon="pi pi-chevron-left" :aria-label="t('admin.prevPage')" :disabled="page === 0 || loading" @click="goto(page - 1)" />
+          <Button size="small" severity="secondary" outlined icon="pi pi-chevron-right" :aria-label="t('admin.nextPage')" :disabled="page + 1 >= pageCount || loading" @click="goto(page + 1)" />
         </div>
       </div>
     </AppCard>

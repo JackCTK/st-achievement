@@ -1101,6 +1101,7 @@ onMounted(async () => {
                 severity="danger"
                 text
                 rounded
+                :aria-label="t('gunpla.deleteSection')"
                 :disabled="busy"
                 @click="deleteSectionTarget = activeSection"
               />

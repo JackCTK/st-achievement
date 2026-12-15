@@ -120,6 +120,29 @@ html.theme-dark {
     @apply mx-auto min-h-screen w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10;
   }
 
+  /* Hidden until focused with the keyboard, then pinned top-left over the page. */
+  .skip-link:where(:not(:focus-visible)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .skip-link:focus-visible {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 1200;
+    padding: 0.6rem 1rem;
+    border: 2.5px solid var(--color-panel-ink);
+    border-radius: 6px;
+    background: var(--color-bg-soft);
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+
   .page-shell-auth {
     @apply relative mx-auto flex min-h-screen w-full max-w-5xl flex-col justify-center px-4 py-10 sm:px-6 sm:py-16;
   }
