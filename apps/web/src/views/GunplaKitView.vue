@@ -697,11 +697,12 @@ onMounted(async () => {
     </PageHeader>
 
     <LoadingBlock v-if="loading" class="mt-8" :label="t('common.loading')" />
-    <p v-else-if="error" class="mt-8 text-[color:var(--color-watchlist)]">{{ error }}</p>
+    <p v-else-if="error" class="mt-8 text-[color:var(--color-danger-ink)]">{{ error }}</p>
 
     <template v-else-if="kit">
       <SelectButton
         v-model="activeTab"
+        mode="tabs"
         :options="tabOptions"
         option-label="label"
         option-value="value"
@@ -716,7 +717,7 @@ onMounted(async () => {
       >
         <div class="flex items-end justify-between gap-3">
           <div>
-            <p class="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--color-gunpla)]">
+            <p class="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--color-gunpla-ink)]">
               {{ t("gunpla.overview") }}
             </p>
             <p class="mt-1 text-2xl font-black text-[color:var(--color-ink)]">
@@ -742,7 +743,7 @@ onMounted(async () => {
         <div class="mt-4 flex flex-col gap-1">
           <label
             for="kit-status"
-            class="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--color-gunpla)]"
+            class="text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--color-gunpla-ink)]"
           >
             {{ t("gunpla.status") }}
           </label>
@@ -784,9 +785,9 @@ onMounted(async () => {
           />
         </div>
 
-        <h3 class="mb-0 mt-6 text-sm font-bold uppercase tracking-wide text-[color:var(--color-mist)]">
+        <h2 class="mb-0 mt-6 text-sm font-bold uppercase tracking-wide text-[color:var(--color-mist)]">
           {{ t("gunpla.sections") }}
-        </h3>
+        </h2>
         <ul class="mt-3 space-y-2">
           <li
             v-for="section in kit.sections"
@@ -798,7 +799,7 @@ onMounted(async () => {
               class="min-w-0 truncate text-left font-medium"
               :class="
                 section.isComplete
-                  ? 'text-[color:var(--color-gunpla)]'
+                  ? 'text-[color:var(--color-gunpla-ink)]'
                   : 'text-[color:var(--color-ink)]'
               "
               @click="openSection(section.id)"
@@ -832,6 +833,7 @@ onMounted(async () => {
               <button
                 type="button"
                 class="min-w-0 flex-1 text-left"
+                :aria-expanded="expandedRunnerId === runner.id"
                 @click="expandedRunnerId = expandedRunnerId === runner.id ? null : runner.id"
               >
                 <p class="m-0 font-bold text-[color:var(--color-ink)]">{{ runnerTitle(runner) }}</p>
@@ -848,6 +850,7 @@ onMounted(async () => {
                 severity="danger"
                 text
                 rounded
+                :aria-label="t('common.deleteRunner', { name: runnerTitle(runner) })"
                 :disabled="busy || runner.linkedCount > 0"
                 :title="runner.linkedCount > 0 ? t('gunpla.deleteRunnerBlocked') : undefined"
                 @click="deleteRunnerId = runner.id"
@@ -900,6 +903,7 @@ onMounted(async () => {
                 >
                   <Checkbox
                     binary
+                    :aria-label="t('common.markCut', { part: part.label })"
                     :model-value="part.isCut"
                     @update:model-value="(value: boolean) => setCut(part, value)"
                   />
@@ -1070,7 +1074,7 @@ onMounted(async () => {
         <template v-else-if="sectionStep === 'pick-runner' && activeSection">
           <button
             type="button"
-            class="mb-3 text-sm font-medium text-[color:var(--color-gunpla)]"
+            class="mb-3 text-sm font-medium text-[color:var(--color-gunpla-ink)]"
             @click="backToSectionList"
           >
             ← {{ t("gunpla.backToSections") }}
@@ -1111,7 +1115,7 @@ onMounted(async () => {
             {{ t("gunpla.needRunnersFirst") }}
             <button
               type="button"
-              class="font-semibold text-[color:var(--color-gunpla)]"
+              class="font-semibold text-[color:var(--color-gunpla-ink)]"
               @click="activeTab = 'runners'"
             >
               {{ t("gunpla.tabRunners") }}
@@ -1142,7 +1146,7 @@ onMounted(async () => {
         <template v-else-if="sectionStep === 'link' && activeSection && linkRunner">
           <button
             type="button"
-            class="mb-3 text-sm font-medium text-[color:var(--color-gunpla)]"
+            class="mb-3 text-sm font-medium text-[color:var(--color-gunpla-ink)]"
             @click="sectionStep = 'pick-runner'; linkRunnerId = null; partSearch = ''"
           >
             ← {{ t("gunpla.chooseRunner") }}
@@ -1182,6 +1186,7 @@ onMounted(async () => {
             >
               <Checkbox
                 binary
+                :aria-label="t('common.linkPart', { part: part.label })"
                 :model-value="part.sectionIds.includes(activeSection.id)"
                 @update:model-value="(value: boolean) => setPartLinked(part, value)"
               />

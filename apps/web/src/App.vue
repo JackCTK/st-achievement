@@ -2,6 +2,7 @@
 import { watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterView, useRoute } from "vue-router";
+import { focusPageStart } from "./lib/page-focus";
 
 const route = useRoute();
 const { t, locale } = useI18n();
@@ -43,7 +44,7 @@ watch(
 <template>
   <Toast position="top-center" />
   <RouterView v-slot="{ Component, route: viewRoute }">
-    <Transition name="page" mode="out-in">
+    <Transition name="page" mode="out-in" @after-enter="focusPageStart">
       <component :is="Component" :key="String(viewRoute.name || viewRoute.path)" />
     </Transition>
   </RouterView>

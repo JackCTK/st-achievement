@@ -258,7 +258,7 @@ async function copySummary() {
         </div>
       </div>
       <p class="mt-3 text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.splitNet") }}</p>
-      <SelectButton v-model="shipSplit" :options="shipOptions" optionLabel="label" optionValue="value" class="mt-2" :allowEmpty="false" />
+      <SelectButton v-model="shipSplit" :aria-label="t('discount.splitNet')" :options="shipOptions" optionLabel="label" optionValue="value" class="mt-2" :allowEmpty="false" />
     </AppCard>
 
     <AppCard variant="light" padding="sm" class="mt-4 !p-4">
@@ -301,8 +301,8 @@ async function copySummary() {
       </div>
       <p class="mt-1 text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.peopleHint") }}</p>
       <ul class="mt-3 space-y-2">
-        <li v-for="person in people" :key="person.id" class="flex items-center gap-2">
-          <InputText v-model="person.name" :placeholder="t('common.name')" class="text-base" fluid />
+        <li v-for="(person, personIndex) in people" :key="person.id" class="flex items-center gap-2">
+          <InputText v-model="person.name" :aria-label="t('common.personName', { n: personIndex + 1 })" :placeholder="t('common.name')" class="text-base" fluid />
           <Button type="button" icon="pi pi-times" severity="danger" outlined :aria-label="t('discount.removePerson')" @click="removePerson(person.id)" />
         </li>
       </ul>
@@ -310,7 +310,7 @@ async function copySummary() {
 
     <AppCard variant="light" padding="sm" class="mt-4 !p-4">
       <SectionTitle tone="light">{{ t("discount.rounding") }}</SectionTitle>
-      <SelectButton v-model="round" :options="roundOptions" optionLabel="label" optionValue="value" class="mt-3" :allowEmpty="false" />
+      <SelectButton v-model="round" :aria-label="t('discount.rounding')" :options="roundOptions" optionLabel="label" optionValue="value" class="mt-3" :allowEmpty="false" />
       <label for="discount-app-total" class="mt-4 block text-sm text-[color:var(--color-paper-muted)]">{{ t("discount.appTotal") }}</label>
       <InputText id="discount-app-total" v-model="appTotalText" inputmode="decimal" class="mt-1 text-base" fluid :placeholder="t('discount.leaveBlank')" />
     </AppCard>
@@ -318,13 +318,13 @@ async function copySummary() {
     <AppCard variant="ink" padding="sm" class="mt-4 !p-4">
       <div class="flex items-end justify-between gap-3">
         <div>
-          <p class="text-sm text-white/70">{{ t("discount.amountToPay") }}</p>
+          <p class="text-sm text-[color:color-mix(in_oklab,var(--color-bg-soft)_78%,var(--color-panel-ink))]">{{ t("discount.amountToPay") }}</p>
           <p class="text-4xl font-semibold tracking-tight">{{ baht(result.grandTotal) }}</p>
         </div>
-        <p class="text-right text-sm text-white/70">{{ t("discount.thb") }}</p>
+        <p class="text-right text-sm text-[color:color-mix(in_oklab,var(--color-bg-soft)_78%,var(--color-panel-ink))]">{{ t("discount.thb") }}</p>
       </div>
-      <p v-if="result.matchesApp === true" class="mt-2 text-sm text-[#b7f7c4]">{{ t("discount.matchesApp") }}</p>
-      <p v-else-if="result.matchesApp === false" class="mt-2 text-sm text-[#ffd29a]">
+      <p v-if="result.matchesApp === true" class="mt-2 text-sm text-[color:color-mix(in_oklab,var(--color-bill)_45%,var(--color-bg-soft))]">{{ t("discount.matchesApp") }}</p>
+      <p v-else-if="result.matchesApp === false" class="mt-2 text-sm text-[color:color-mix(in_oklab,var(--color-supplies)_45%,var(--color-bg-soft))]">
         {{ t("discount.mismatchApp", { amount: baht(result.appTotal ?? 0) }) }}
       </p>
     </AppCard>

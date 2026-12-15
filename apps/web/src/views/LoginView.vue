@@ -76,6 +76,7 @@ async function submit() {
       <div class="mt-6 sm:mt-8">
         <SelectButton
           v-model="mode"
+          :aria-label="t('common.authMode')"
           :options="authModes"
           optionLabel="label"
           optionValue="value"
@@ -132,6 +133,7 @@ async function submit() {
       <div class="mt-6">
         <SelectButton
           :model-value="(locale as AppLocale) || guestLocale"
+          :aria-label="t('settings.language')"
           :options="localeOptions"
           option-label="label"
           option-value="value"

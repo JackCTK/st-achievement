@@ -390,7 +390,7 @@ onMounted(async () => {
           }}
         </p>
         <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <label class="sr-only" for="sort-key">Sort by</label>
+          <label class="sr-only" for="sort-key">{{ t("common.sortBy") }}</label>
           <Select
             inputId="sort-key"
             v-model="sortKey"
@@ -401,6 +401,7 @@ onMounted(async () => {
           />
           <SelectButton
             v-model="sortDir"
+            :aria-label="t('common.sortDirection')"
             :options="sortDirOptions"
             optionLabel="label"
             optionValue="value"
@@ -411,6 +412,7 @@ onMounted(async () => {
 
       <SelectButton
         v-model="statusFilter"
+        :aria-label="t('common.filterByStatus')"
         class="mt-5 sm:mt-6"
         :options="statusTabOptions"
         optionLabel="label"

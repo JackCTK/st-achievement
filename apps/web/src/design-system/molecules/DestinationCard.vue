@@ -112,7 +112,7 @@ function onCta(event: Event) {
       <div slot="body">
         <p
           class="m-0 text-xs font-bold uppercase tracking-[0.22em]"
-          :style="{ color: accent[tone]?.solid }"
+          :style="{ color: `color-mix(in oklab, ${accent[tone]?.solid ?? 'var(--color-games)'} 55%, var(--color-ink))` }"
         >
           {{ eyebrow }}
         </p>

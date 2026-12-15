@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useAttrs } from "vue";
 
 defineOptions({ inheritAttrs: false });
 
@@ -13,14 +13,21 @@ const props = withDefaults(
     optionValue?: string;
     allowEmpty?: boolean;
     disabled?: boolean;
+    /** "segmented" (radio group) for filters and switches; "tabs" when it drives tab panels. */
+    mode?: "segmented" | "tabs";
   }>(),
   {
+    mode: "segmented",
     options: () => [],
     optionLabel: "label",
     optionValue: "value",
     allowEmpty: true,
   },
 );
+
+const attrs = useAttrs();
+const groupLabel = computed(() => (attrs["aria-label"] as string | undefined) ?? "");
+const wrapperAttrs = computed(() => ({ ...attrs, "aria-label": undefined }));
 
 const emit = defineEmits<{
   "update:modelValue": [value: unknown];
@@ -63,7 +70,7 @@ function onChange(e: Event) {
 </script>
 
 <template>
-  <div class="ctk-tabs-scroll" v-bind="$attrs">
-    <ctk-tabs :tabs.prop="tabs" :value="stringValue" @ctk-change="onChange" />
+  <div class="ctk-tabs-scroll" v-bind="wrapperAttrs">
+    <ctk-tabs :tabs.prop="tabs" :value="stringValue" :mode="mode" :label="groupLabel" @ctk-change="onChange" />
   </div>
 </template>

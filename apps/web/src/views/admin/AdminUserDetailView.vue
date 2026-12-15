@@ -277,7 +277,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString();
     <Dialog :visible="deleteOpen" modal :header="t('admin.deleteTitle')" @update:visible="deleteOpen = false">
       <template v-if="target">
         <p class="text-sm">{{ t("admin.deleteBody", { username: target.username }) }}</p>
-        <InputText v-model="deleteConfirm" fluid class="mt-4" :placeholder="target.username" />
+        <InputText v-model="deleteConfirm" fluid class="mt-4" :aria-label="t('common.deleteConfirmLabel')" autocomplete="off" :placeholder="target.username" />
       </template>
       <template #footer>
         <Button severity="secondary" outlined :label="t('common.cancel')" @click="deleteOpen = false" />

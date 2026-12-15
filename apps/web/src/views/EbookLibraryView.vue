@@ -863,6 +863,7 @@ onUnmounted(() => {
                   optionLabel="label"
                   optionValue="value"
                   :placeholder="t('ebooks.move')"
+                  :aria-label="t('common.moveTo', { title: ebook.title })"
                   class="min-w-[8.5rem]"
                   :disabled="busyId === ebook.id"
                   @update:modelValue="(value: number | null) => moveEbook(ebook, value)"

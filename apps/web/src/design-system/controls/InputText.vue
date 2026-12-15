@@ -8,7 +8,7 @@ withDefaults(
     invalid?: boolean;
     disabled?: boolean;
     placeholder?: string;
-    type?: "text" | "email" | "password" | "number";
+    type?: "text" | "email" | "password" | "number" | "search" | "tel" | "url";
   }>(),
   {
     modelValue: "",

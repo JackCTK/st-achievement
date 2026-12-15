@@ -381,7 +381,7 @@ onUnmounted(() => {
           <h2 class="text-lg font-semibold text-[color:var(--color-foam)]">
             {{ t("parcels.contacts") }} ({{ totalContacts }})
           </h2>
-          <InputText v-model="contactQuery" class="w-full sm:max-w-xs" :placeholder="t('parcels.searchSaved')" />
+          <InputText v-model="contactQuery" type="search" class="w-full sm:max-w-xs" :aria-label="t('parcels.searchSaved')" :placeholder="t('parcels.searchSaved')" />
         </div>
         <LoadingBlock v-if="contactsLoading && !contacts.length" class="mt-4" :label="t('common.loading')" />
         <EmptyState v-else-if="!contacts.length" class="mt-4" :title="t('parcels.noSaved')" />

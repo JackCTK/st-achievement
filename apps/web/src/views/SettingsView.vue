@@ -202,6 +202,7 @@ async function onRemoveAvatar() {
       <SelectButton
         class="mt-5"
         :model-value="selectedLocale"
+        :aria-label="t('settings.language')"
         :options="localeOptions"
         option-label="label"
         option-value="value"
@@ -221,6 +222,7 @@ async function onRemoveAvatar() {
       <SelectButton
         class="mt-5"
         :model-value="themePreference"
+        :aria-label="t('settings.theme')"
         :options="themeOptions"
         option-label="label"
         option-value="value"
@@ -257,6 +259,8 @@ async function onRemoveAvatar() {
             ref="avatarInput"
             type="file"
             class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
             accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
             @change="onAvatarChange"
           />

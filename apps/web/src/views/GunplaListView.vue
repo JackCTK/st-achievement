@@ -129,7 +129,7 @@ onMounted(async () => {
     </PageHeader>
 
     <LoadingBlock v-if="loading" class="mt-8" :label="t('common.loading')" />
-    <p v-else-if="error" class="mt-8 text-[color:var(--color-watchlist)]">{{ error }}</p>
+    <p v-else-if="error" class="mt-8 text-[color:var(--color-danger-ink)]">{{ error }}</p>
 
     <EmptyState v-else-if="!kits.length" class="mt-10" :title="t('gunpla.emptyTitle')">
       <p>{{ t("gunpla.emptyBody") }}</p>
@@ -141,6 +141,7 @@ onMounted(async () => {
     <template v-else>
     <SelectButton
       v-model="statusFilter"
+      :aria-label="t('common.filterByStatus')"
       :options="statusTabs"
       option-label="label"
       option-value="value"

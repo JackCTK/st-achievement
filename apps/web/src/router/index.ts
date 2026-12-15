@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { getToken } from "../auth/token";
 import { useAuth } from "../composables/useAuth";
 import { appForRoute, canUseApp } from "../lib/app-access";
+import { markPageChange } from "../lib/page-focus";
 import GameDetailView from "../views/GameDetailView.vue";
 import AchievementEditView from "../views/AchievementEditView.vue";
 import GamesListView from "../views/GamesListView.vue";
@@ -193,4 +194,8 @@ router.beforeEach(async (to) => {
 
   void user;
   return true;
+});
+
+router.afterEach((to, from, failure) => {
+  if (!failure) markPageChange(to, from);
 });
