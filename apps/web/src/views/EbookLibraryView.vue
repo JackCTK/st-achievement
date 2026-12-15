@@ -781,7 +781,7 @@ onUnmounted(() => {
 
     <ul v-else class="mt-8 space-y-3">
       <li
-        v-for="ebook in ebooks"
+        v-for="(ebook, ebookIndex) in ebooks"
         :key="ebook.id"
         class="rounded-2xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-panel)] p-4 shadow-[0_8px_24px_rgba(28,25,23,0.04)] sm:p-5"
       >
@@ -799,6 +799,7 @@ onUnmounted(() => {
               alt=""
               class="pointer-events-none absolute inset-0 h-full w-full object-cover"
               draggable="false"
+              :loading="ebookIndex < 12 ? 'eager' : 'lazy'"
               @error="onCoverError(ebook.id)"
             />
             <span

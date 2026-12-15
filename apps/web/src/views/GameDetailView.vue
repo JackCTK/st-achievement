@@ -167,6 +167,9 @@ onMounted(async () => {
         <img
           :src="game.headerImage"
           :alt="game.name"
+          width="460"
+          height="215"
+          fetchpriority="high"
           class="h-44 w-full object-cover sm:h-64"
         />
         <div
@@ -306,6 +309,9 @@ onMounted(async () => {
           <img
             :src="item.iconUrl || item.icon"
             :alt="item.displayName"
+            width="64"
+            height="64"
+            loading="lazy"
             class="h-12 w-12 shrink-0 rounded-lg object-cover sm:h-14 sm:w-14"
             :class="item.unlocked ? '' : 'grayscale'"
           />

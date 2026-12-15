@@ -2,7 +2,7 @@ export const SUPPORTED_THEMES = ["system", "dark", "light"] as const;
 export type AppTheme = (typeof SUPPORTED_THEMES)[number];
 export type ResolvedTheme = "dark" | "light";
 
-const STORAGE_KEY = "ctk-theme";
+export const THEME_STORAGE_KEY = "ctk-theme";
 
 export function isAppTheme(value: unknown): value is AppTheme {
   return value === "system" || value === "dark" || value === "light";
@@ -10,7 +10,7 @@ export function isAppTheme(value: unknown): value is AppTheme {
 
 export function readStoredTheme(fallback: AppTheme = "system"): AppTheme {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
     return isAppTheme(raw) ? raw : fallback;
   } catch {
     return fallback;
@@ -20,8 +20,8 @@ export function readStoredTheme(fallback: AppTheme = "system"): AppTheme {
 export function storeTheme(theme: AppTheme) {
   try {
     // "system" is the default: drop the key instead of pinning it.
-    if (theme === "system") localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, theme);
+    if (theme === "system") localStorage.removeItem(THEME_STORAGE_KEY);
+    else localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
     /* ignore */
   }

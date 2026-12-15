@@ -317,6 +317,9 @@ onMounted(async () => {
             v-if="result.imgIconUrl"
             :src="result.imgIconUrl"
             alt=""
+            width="32"
+            height="32"
+            loading="lazy"
             class="h-10 w-10 shrink-0 rounded-lg object-cover"
           />
           <div class="min-w-0 flex-1">
@@ -424,7 +427,7 @@ onMounted(async () => {
 
       <ul v-else class="mt-5 space-y-4 sm:mt-6">
         <li
-          v-for="game in sortedGames"
+          v-for="(game, gameIndex) in sortedGames"
           :key="game.appId"
           class="overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 transition hover:border-[color:var(--color-signal)]/50"
         >
@@ -436,6 +439,10 @@ onMounted(async () => {
               <img
                 :src="game.headerImage"
                 :alt="game.name"
+                width="460"
+                height="215"
+                :loading="gameIndex < 3 ? 'eager' : 'lazy'"
+                :fetchpriority="gameIndex === 0 ? 'high' : undefined"
                 class="h-36 w-full object-cover sm:h-32"
               />
               <div class="flex min-w-0 flex-col justify-center gap-2 px-4 py-4 sm:px-5 sm:py-3">
