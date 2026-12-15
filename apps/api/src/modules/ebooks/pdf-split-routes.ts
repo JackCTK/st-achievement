@@ -1,15 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
-import { pdfSplitJobs, users } from "../../db/schema";
+import { pdfSplitJobs } from "../../db/schema";
 import {
   DEFAULT_PART_LABEL,
   isJobExpired,
   normalizePartLabel,
   toPdfSplitJobDto,
 } from "./pdf-split-helpers";
-import { authPlugin, requireUser, toAuthUser, type AuthUser } from "../../platform/auth/plugin";
+import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { APP_FORBIDDEN, appGuard, assertAppAccess } from "../../platform/access/guard";
+import { resolveDownloadUser } from "./route-shared";
 import {
   localPathForKey,
   deleteTmpUpload,
@@ -44,22 +45,6 @@ const jobDto = t.Object({
   createdAt: t.String(),
   updatedAt: t.String(),
 });
-
-async function resolveDownloadUser(
-  user: AuthUser | null,
-  token: string | undefined,
-  verify: (token: string) => Promise<{ sub?: unknown } | false>,
-): Promise<AuthUser> {
-  if (user) return user;
-  if (!token) throw new Error("UNAUTHORIZED");
-  const payload = await verify(token);
-  if (!payload || typeof payload.sub !== "string") throw new Error("UNAUTHORIZED");
-  const userId = Number(payload.sub);
-  if (!Number.isFinite(userId)) throw new Error("UNAUTHORIZED");
-  const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  if (!row || row.disabledAt) throw new Error("UNAUTHORIZED");
-  return await toAuthUser(row);
-}
 
 async function loadOwnedJob(userId: number, jobId: number) {
   const [row] = await db
@@ -351,9 +336,7 @@ export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
   .get(
     "/jobs/:id/download",
     async ({ user, jwt, query, params }) => {
-      const current = await resolveDownloadUser(user, query.token, (token) =>
-        jwt.verify(token),
-      );
+      const current = await resolveDownloadUser(user, query.token, "pdf-split-download", jwt);
       assertAppAccess(current, "pdf-split");
       const id = Number(params.id);
       if (!Number.isFinite(id) || id <= 0) throw new Error("NOT_FOUND");

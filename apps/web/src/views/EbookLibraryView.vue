@@ -154,10 +154,21 @@ async function loadAlbumCover(ebook: Ebook) {
   }
 }
 
+/** Token for cover <img> URLs; the same for hours, so the images stay cached. */
+const coverToken = ref<string | null>(null);
+
 function coverSrc(ebook: Ebook): string | null {
   if (coverFailed.value[ebook.id]) return null;
   if (isAlbum(ebook)) return covers.value[ebook.id] ?? null;
-  return api.ebookCoverUrl(ebook.id);
+  return coverToken.value ? api.ebookCoverUrl(ebook.id, coverToken.value) : null;
+}
+
+async function downloadEbook(ebook: Ebook) {
+  try {
+    await api.downloadEbook(ebook);
+  } catch (err) {
+    showError(errorMessage(err, "Failed to download"));
+  }
 }
 
 function onCoverError(ebookId: number) {
@@ -604,6 +615,10 @@ onMounted(async () => {
     await router.replace({ name: "login" });
     return;
   }
+  void api
+    .urlToken("ebook-cover")
+    .then((token) => (coverToken.value = token))
+    .catch(() => undefined); // covers are optional
   await Promise.all([loadLibrary(), refreshCacheCount()]);
 });
 
@@ -896,7 +911,7 @@ onUnmounted(() => {
                   outlined
                   label="Download"
                   icon="pi pi-download"
-                  @click="api.downloadEbook(ebook)"
+                  @click="downloadEbook(ebook)"
                 />
                 <Button
                   type="button"

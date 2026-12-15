@@ -17,6 +17,7 @@ import {
   toRole,
 } from "../../platform/auth/plugin";
 import { diffGrants, toAccessRequestDto, type AccessRequestDto } from "./helpers";
+import { verifyUrlToken } from "../../platform/auth/url-token";
 
 const errorBody = t.Object({ error: t.String() });
 
@@ -368,8 +369,10 @@ export const adminAccessLiveRoutes = new Elysia({ name: "admin-access-live" })
   .ws("/admin/access/live", {
     query: t.Object({ token: t.String({ minLength: 1 }) }),
     async open(ws) {
-      const payload = await ws.data.jwt.verify(ws.data.query.token);
-      const userId = payload && typeof payload.sub === "string" ? Number(payload.sub) : NaN;
+      // A 60-second URL token from POST /auth/url-token, never the session token.
+      const userId = await verifyUrlToken(ws.data.jwt, ws.data.query.token, "admin-access-live").catch(
+        () => NaN,
+      );
       const [row] = Number.isFinite(userId)
         ? await db
             .select({ role: users.role, disabledAt: users.disabledAt })

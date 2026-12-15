@@ -1,5 +1,5 @@
 import { apiUrl } from "../api/base";
-import { getToken } from "../auth/token";
+import { api } from "../api/client";
 
 export type AdminAccessLiveHandle = { close: () => void };
 
@@ -35,11 +35,22 @@ export function connectAdminAccessLive(onCount: (count: number) => void): AdminA
     pingTimer = null;
   };
 
-  const connect = () => {
+  const connect = async () => {
     if (closed) return;
-    const token = getToken();
-    if (!token) return;
     stopTimers();
+    let token: string;
+    try {
+      // A 60-second token for this socket only; the session token stays out of the URL.
+      token = await api.urlToken("admin-access-live");
+    } catch (e) {
+      // 401/403: signed out or no longer an admin; retrying will not help.
+      const status = (e as { status?: number }).status;
+      if (!closed && status !== 401 && status !== 403) {
+        reconnectTimer = setTimeout(() => void connect(), reconnectDelay(attempt++));
+      }
+      return;
+    }
+    if (closed) return;
     const ws = new WebSocket(adminAccessLiveUrl(token));
     socket = ws;
 
@@ -63,11 +74,11 @@ export function connectAdminAccessLive(onCount: (count: number) => void): AdminA
       stopTimers();
       // 4403: not an admin (any more); retrying will not help.
       if (closed || event.code === 4403) return;
-      reconnectTimer = setTimeout(connect, reconnectDelay(attempt++));
+      reconnectTimer = setTimeout(() => void connect(), reconnectDelay(attempt++));
     };
   };
 
-  connect();
+  void connect();
 
   return {
     close() {

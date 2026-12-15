@@ -11,7 +11,6 @@ import { adminRoutes } from "./modules/admin/routes";
 import { copyRoutes } from "./modules/copy/routes";
 import { authRoutes } from "./platform/auth/routes";
 import { dashboardRoutes } from "./modules/games/dashboard";
-import { ebookLiveRoutes } from "./modules/ebooks/live-routes";
 import { ebookRoutes } from "./modules/ebooks/routes";
 import { gamesRoutes } from "./modules/games/routes";
 import { pdfSplitRoutes } from "./modules/ebooks/pdf-split-routes";
@@ -46,7 +45,6 @@ function apiRoutes() {
     .use(copyRoutes)
     .use(gamesRoutes)
     .use(dashboardRoutes)
-    .use(ebookLiveRoutes)
     .use(ebookRoutes)
     .use(watchlistRoutes)
     .use(suppliesRoutes)
