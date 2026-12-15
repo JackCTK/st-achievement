@@ -232,6 +232,13 @@
       "when": 1796000000000,
       "tag": "0032_app_access",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796100000000,
+      "tag": "0033_ebook_image_size",
+      "breakpoints": true
     }
   ]
 }

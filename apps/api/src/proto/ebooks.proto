@@ -70,6 +70,8 @@ message EbookImage {
   string original_filename = 3;
   string mime_type = 4;
   int32 file_size_bytes = 5;
+  optional int32 width = 6;
+  optional int32 height = 7;
 }
 
 message EbookImagesResponse {

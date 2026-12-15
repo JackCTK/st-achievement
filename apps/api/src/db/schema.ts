@@ -253,6 +253,9 @@ export const ebookImages = pgTable(
     originalFilename: text("original_filename").notNull(),
     mimeType: varchar("mime_type", { length: 128 }).notNull(),
     fileSizeBytes: integer("file_size_bytes").notNull().default(0),
+    // Display size (EXIF-rotated); null for images uploaded before it was recorded.
+    width: integer("width"),
+    height: integer("height"),
   },
   (table) => [unique("ebook_images_ebook_sort_unique").on(table.ebookId, table.sortOrder)],
 );

@@ -199,6 +199,9 @@ export type EbookImage = {
   originalFilename: string;
   mimeType: string;
   fileSizeBytes: number;
+  /** Display size in px; missing for older uploads until first viewed. */
+  width?: number | null;
+  height?: number | null;
 };
 
 export type WatchlistMediaType = "movie" | "tv" | "anime";

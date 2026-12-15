@@ -98,10 +98,14 @@ describe("ebooks protobuf", () => {
       encodeMessage("ebooks.EbookImagesResponse", {
         images: [
           { id: 1, sortOrder: 0, originalFilename: "a.png", mimeType: "image/png", fileSizeBytes: 10 },
+          { id: 2, sortOrder: 1, originalFilename: "b.jpg", mimeType: "image/jpeg", fileSizeBytes: 20, width: 800, height: 1200 },
         ],
       }),
     );
     expect(images.images[0].mimeType).toBe("image/png");
+    expect(images.images[0].width).toBeUndefined();
+    expect(images.images[1].width).toBe(800);
+    expect(images.images[1].height).toBe(1200);
   });
 });
 
