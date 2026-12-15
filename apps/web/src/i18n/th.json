@@ -584,7 +584,8 @@
     "clearCacheHeader": "ล้างแคชออฟไลน์",
     "clearCacheBody": "หน้าในแคชจะคืนพื้นที่บนเครื่องนี้ คลังบนเซิร์ฟเวอร์ไม่เปลี่ยน",
     "clearCacheConfirm": "ล้างที่เลือก",
-    "loadFailed": "โหลดคลังไม่สำเร็จ"
+    "loadFailed": "โหลดคลังไม่สำเร็จ",
+    "folderFilter": "กรองตามโฟลเดอร์"
   },
   "ebookReader": {
     "back": "← คลัง",

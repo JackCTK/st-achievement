@@ -712,13 +712,15 @@ onUnmounted(() => {
 
     <section class="mt-8">
       <div class="flex flex-wrap items-center gap-3">
-        <SelectButton
-          v-model="folderFilter"
-          :options="folderTabOptions"
-          option-label="label"
-          option-value="value"
-          :allow-empty="false"
-        />
+        <div class="w-full sm:w-72">
+          <Select
+            v-model="folderFilter"
+            :options="folderTabOptions"
+            optionLabel="label"
+            optionValue="value"
+            :aria-label="t('ebooks.folderFilter')"
+          />
+        </div>
         <Button
           type="button"
           size="small"
