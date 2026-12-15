@@ -1,4 +1,4 @@
-import protobuf from "protobufjs";
+import protobuf from "protobufjs/light";
 
 /**
  * Generic protobuf response decoding. The API names the message in the response
@@ -9,7 +9,9 @@ import protobuf from "protobufjs";
  * - unset repeated fields become `[]`
  * - unset nested messages are left out (the JSON never omits them unless optional)
  *
- * Pure (no Vite imports) so it can be unit tested under Bun.
+ * Pure (no Vite imports) so it can be unit tested under Bun. Uses `protobufjs/light`:
+ * the schemas arrive as a JSON descriptor built from the `.proto` files at build time
+ * (see protobuf-schema.ts), so the browser never needs the `.proto` parser.
  */
 
 export const PROTOBUF_CONTENT_TYPE = "application/x-protobuf";
@@ -24,11 +26,8 @@ export function messageNameFromContentType(contentType: string): string | null {
   return PROTO_PARAM.exec(contentType)?.[1] ?? null;
 }
 
-export function buildRoot(protoSources: string[]): protobuf.Root {
-  const root = new protobuf.Root();
-  for (const source of protoSources) {
-    protobuf.parse(source, root);
-  }
+export function rootFromDescriptor(descriptor: protobuf.INamespace): protobuf.Root {
+  const root = protobuf.Root.fromJSON(descriptor);
   root.resolveAll();
   return root;
 }

@@ -10,6 +10,10 @@ const props = withDefaults(
     body: string;
     cta: string;
     image?: string;
+    imageSrcset?: string;
+    imageSizes?: string;
+    /** high: the LCP image (fetchpriority=high). lazy: below the fold (loading=lazy). */
+    imagePriority?: "high" | "lazy";
     tone?: "dark" | "light" | "ember" | "games" | "ebooks" | "watchlist" | "supplies" | "gunpla" | "pdf" | "bill";
     surface?: "cream" | "panel";
     span?: boolean;
@@ -106,6 +110,12 @@ function onCta(event: Event) {
         v-if="image"
         slot="illustration"
         :src="image"
+        :srcset="imageSrcset"
+        :sizes="imageSrcset ? imageSizes : undefined"
+        :fetchpriority="imagePriority === 'high' ? 'high' : undefined"
+        :loading="imagePriority === 'lazy' ? 'lazy' : undefined"
+        width="1200"
+        height="800"
         :alt="title"
         style="width: 100%; height: 100%; object-fit: cover"
       />
