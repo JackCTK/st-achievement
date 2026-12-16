@@ -2,6 +2,8 @@ import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { Elysia, t } from "elysia";
 import { env } from "./env";
+import { isProductionEnv } from "./env-helpers";
+import { isAllowedOrigin, requestOrigin } from "./platform/http/cors";
 import {
   accessRoutes,
   adminAccessLiveRoutes,
@@ -15,6 +17,7 @@ import { ebookRoutes } from "./modules/ebooks/routes";
 import { gamesRoutes } from "./modules/games/routes";
 import { pdfSplitRoutes } from "./modules/ebooks/pdf-split-routes";
 import { cacheControlPlugin } from "./platform/http/cache-control";
+import { securityHeadersPlugin } from "./platform/http/security-headers";
 import { protobufPlugin } from "./platform/protobuf/plugin";
 import { pushRoutes } from "./platform/push/routes";
 import { gunplaRoutes } from "./modules/gunpla/routes";
@@ -61,12 +64,16 @@ export function createApp() {
       maxRequestBodySize: env.MAX_UPLOAD_BYTES + 1024 * 1024,
     },
   })
+    .use(securityHeadersPlugin)
     .use(cacheControlPlugin)
     .use(protobufPlugin)
     .use(
       cors({
-        origin: true,
-        credentials: true,
+        // Only the site's own web app (see platform/http/cors.ts); other origins get no CORS headers.
+        origin: (input) =>
+          isAllowedOrigin(requestOrigin(input), { extra: env.CORS_ORIGINS, production: isProductionEnv() }),
+        // Sessions use a Bearer header, never cookies, so credentialed requests are not needed.
+        credentials: false,
         exposeHeaders: ["ETag"],
         // Let browsers reuse a preflight for 2 hours (Chrome's cap) instead of the
         // 5-second default, which cost an extra round trip on almost every request.
@@ -75,6 +82,9 @@ export function createApp() {
     )
     .use(
       openapi({
+        // The interactive docs map every route, so production serves them only when asked
+        // (ENABLE_SWAGGER=true). Local development keeps them on.
+        enabled: !isProductionEnv() || env.ENABLE_SWAGGER === "true",
         path: "/swagger",
         provider: "swagger-ui",
         documentation: {

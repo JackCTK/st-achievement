@@ -14,7 +14,16 @@ type EnvShape = {
   R2_ACCESS_KEY_ID: string;
   R2_SECRET_ACCESS_KEY: string;
   R2_BUCKET: string;
+  /** Extra web origins allowed to call the API from a browser, comma separated. */
+  CORS_ORIGINS: string;
+  /** "true" serves Swagger UI at /swagger even in production. */
+  ENABLE_SWAGGER: string;
 };
+
+/** A production container: NODE_ENV=production (set in the Dockerfile), or running on Fly. */
+export function isProductionEnv(): boolean {
+  return process.env.NODE_ENV === "production" || Boolean(process.env.FLY_APP_NAME);
+}
 
 /** The fallback in env.ts for local development; anyone can read it in the source. */
 export const DEV_JWT_SECRET = "dev-secret-change-me";
@@ -28,8 +37,7 @@ type EnvOptions = {
 };
 
 export function createEnv(values: EnvShape, options: EnvOptions = {}): EnvShape {
-  const production =
-    options.production ?? (process.env.NODE_ENV === "production" || Boolean(process.env.FLY_APP_NAME));
+  const production = options.production ?? isProductionEnv();
   const warn = options.warn ?? ((message: string) => console.warn(message));
 
   if (!values.JWT_SECRET) {

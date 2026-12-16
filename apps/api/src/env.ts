@@ -17,4 +17,6 @@ export const env = createEnv({
   R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID ?? "",
   R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY ?? "",
   R2_BUCKET: process.env.R2_BUCKET ?? "",
+  CORS_ORIGINS: process.env.CORS_ORIGINS ?? "",
+  ENABLE_SWAGGER: process.env.ENABLE_SWAGGER ?? "",
 });

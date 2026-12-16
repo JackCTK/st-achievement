@@ -1,7 +1,8 @@
 FROM oven/bun:1.3.3-alpine
 
 # sharp needs libstdc++; qpdf/zip for Split PDF; poppler for PDF cover thumbs
-RUN apk add --no-cache libstdc++ qpdf zip poppler-utils
+# su-exec: the entrypoint drops from root to the unprivileged "bun" user
+RUN apk add --no-cache libstdc++ qpdf zip poppler-utils su-exec
 
 WORKDIR /app
 
@@ -16,4 +17,9 @@ ENV PORT=3001
 ENV NODE_ENV=production
 EXPOSE 3001
 
-CMD ["sh", "-c", "bun run src/db/migrate.ts && bun run src/index.ts"]
+# Starts as root only to fix ownership of the upload volume, then runs the API as "bun".
+# The sed strips Windows line endings, which would break the script when built from a
+# Windows checkout.
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod +x /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["docker-entrypoint.sh"]
