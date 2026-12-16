@@ -37,7 +37,8 @@ primary_region = "sin" # Singapore, closest to Thailand
     interval = "15s"
     timeout = "5s"
     # The container runs database migrations before it starts listening.
-    grace_period = "30s"
+    # The first start after the non-root change also hands the upload volume to the app user.
+    grace_period = "120s"
 
 [[vm]]
   size = "shared-cpu-1x"

@@ -17,6 +17,8 @@ const base = {
   R2_ACCESS_KEY_ID: "",
   R2_SECRET_ACCESS_KEY: "",
   R2_BUCKET: "",
+  CORS_ORIGINS: "",
+  ENABLE_SWAGGER: "",
 };
 
 describe("createEnv JWT_SECRET in production", () => {
@@ -66,6 +68,8 @@ describe("createEnv", () => {
       R2_ACCESS_KEY_ID: "",
       R2_SECRET_ACCESS_KEY: "",
       R2_BUCKET: "",
+      CORS_ORIGINS: "",
+      ENABLE_SWAGGER: "",
     });
     expect(env.PORT).toBe(3001);
     expect(env.JWT_SECRET).toBe("secret");
@@ -89,6 +93,8 @@ describe("createEnv", () => {
         R2_ACCESS_KEY_ID: "",
         R2_SECRET_ACCESS_KEY: "",
         R2_BUCKET: "",
+        CORS_ORIGINS: "",
+        ENABLE_SWAGGER: "",
       }),
     ).toThrow("JWT_SECRET is required");
   });
