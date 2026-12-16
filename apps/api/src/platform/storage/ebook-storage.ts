@@ -290,9 +290,13 @@ export async function deleteTmpUpload(userId: number, uploadId: string): Promise
   await rm(dir, { recursive: true, force: true });
 }
 
+/** True when the bytes begin with the PDF signature "%PDF". */
+export function bytesStartWithPdf(head: Uint8Array): boolean {
+  return head.length >= 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
+}
+
 export async function fileStartsWithPdf(storageKey: string): Promise<boolean> {
   const file = Bun.file(absolutePathForKey(storageKey));
   if (!(await file.exists())) return false;
-  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-  return head.length >= 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
+  return bytesStartWithPdf(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
 }
