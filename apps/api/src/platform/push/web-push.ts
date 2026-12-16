@@ -3,6 +3,7 @@ import * as webpush from "web-push";
 import { db } from "../../db";
 import { pushSubscriptions } from "../../db/schema";
 import { env } from "../../env";
+import { isAllowedPushEndpoint } from "./endpoint";
 
 export type PushPayload = {
   title: string;
@@ -37,6 +38,11 @@ export async function sendPushToUser(userId: number, payload: PushPayload): Prom
   const body = JSON.stringify(payload);
   await Promise.all(
     rows.map(async (row) => {
+      // Subscriptions saved before endpoints were checked: never send to them, and drop them.
+      if (!isAllowedPushEndpoint(row.endpoint)) {
+        await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, row.id));
+        return;
+      }
       try {
         await webpush.sendNotification(
           {

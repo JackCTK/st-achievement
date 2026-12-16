@@ -36,7 +36,18 @@ const AUTH_USER_TTL_MS = 30_000;
 type AuthCacheEntry = {
   at: number;
   user: AuthUser;
+  /** The user's current token version (bumped by every password change or reset). */
+  tokenVersion: number;
 };
+
+/**
+ * A session token carries the version it was issued under (`ver`); a password change bumps
+ * the user's version, which voids every older token. Tokens made before versions existed
+ * have no `ver` (counted as 0), so they stop working at the first password change too.
+ */
+function staleTokenVersion(current: number, tokenVersion: number | undefined): boolean {
+  return tokenVersion !== undefined && tokenVersion !== current;
+}
 
 const authUserCache = new Map<number, AuthCacheEntry>();
 
@@ -72,11 +83,15 @@ export async function toAuthUser(user: User): Promise<AuthUser> {
   return buildAuthUser(user);
 }
 
-/** The signed-in user by id (cached briefly), or null if missing or disabled. */
-export async function loadAuthUser(userId: number): Promise<AuthUser | null> {
+/**
+ * The signed-in user by id (cached briefly), or null if missing or disabled. Pass the
+ * token's version for session tokens, so one issued before the last password change is
+ * refused.
+ */
+export async function loadAuthUser(userId: number, tokenVersion?: number): Promise<AuthUser | null> {
   const cached = authUserCache.get(userId);
   if (cached && Date.now() - cached.at < AUTH_USER_TTL_MS) {
-    return cached.user;
+    return staleTokenVersion(cached.tokenVersion, tokenVersion) ? null : cached.user;
   }
 
   const [row] = await db
@@ -109,8 +124,8 @@ export async function loadAuthUser(userId: number): Promise<AuthUser | null> {
     apps: access.apps,
     pendingApps: access.pendingApps,
   };
-  authUserCache.set(userId, { at: Date.now(), user: authUser });
-  return authUser;
+  authUserCache.set(userId, { at: Date.now(), user: authUser, tokenVersion: row.user.tokenVersion });
+  return staleTokenVersion(row.user.tokenVersion, tokenVersion) ? null : authUser;
 }
 
 export const authPlugin = new Elysia({ name: "auth" })
@@ -139,7 +154,8 @@ export const authPlugin = new Elysia({ name: "auth" })
       return { user: null as AuthUser | null };
     }
 
-    return { user: await loadAuthUser(userId) };
+    const tokenVersion = typeof payload.ver === "number" ? payload.ver : 0;
+    return { user: await loadAuthUser(userId, tokenVersion) };
   });
 
 export function requireUser(user: AuthUser | null): AuthUser {

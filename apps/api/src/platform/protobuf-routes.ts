@@ -7,7 +7,7 @@ export const platformProtobufRoutes: Record<string, string> = {
   "POST /auth/register": "platform.AuthSession",
   "POST /auth/login": "platform.AuthSession",
   "POST /auth/steam-id": "platform.AuthUserResponse",
-  "POST /auth/password": "platform.OkResponse",
+  "POST /auth/password": "platform.ChangePasswordResponse",
   "POST /auth/avatar": "platform.AuthUserResponse",
   "DELETE /auth/avatar": "platform.AuthUserResponse",
   "GET /auth/me": "platform.AuthUser",

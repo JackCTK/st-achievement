@@ -119,7 +119,9 @@ export function useAuth() {
   async function changePassword(currentPassword: string, newPassword: string) {
     loading.value = true;
     try {
-      await api.changePassword(currentPassword, newPassword);
+      const { token } = await api.changePassword(currentPassword, newPassword);
+      // Every earlier token is void now, this device's included: keep it signed in.
+      if (token) setToken(token);
     } finally {
       loading.value = false;
     }

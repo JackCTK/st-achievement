@@ -3,6 +3,7 @@ import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { ebooks, pushSubscriptions } from "../../db/schema";
 import { authPlugin, requireUser } from "../auth/plugin";
+import { isAllowedPushEndpoint } from "./endpoint";
 import { isPushConfigured, sendPushToUser } from "./web-push";
 import { env } from "../../env";
 
@@ -51,6 +52,8 @@ export const pushRoutes = new Elysia({ prefix: "/push" })
       const p256dh = body.keys.p256dh.trim();
       const auth = body.keys.auth.trim();
       if (!endpoint || !p256dh || !auth) throw new Error("INVALID_SUBSCRIPTION");
+      // The server later POSTs to this URL, so only browser push services are accepted.
+      if (!isAllowedPushEndpoint(endpoint)) throw new Error("INVALID_SUBSCRIPTION");
 
       const [existing] = await db
         .select()

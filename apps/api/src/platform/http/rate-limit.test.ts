@@ -1,0 +1,59 @@
+import { describe, expect, test } from "bun:test";
+import { clientIp, createRateLimiter } from "./rate-limit";
+
+function clock(start = 1_000_000) {
+  let t = start;
+  return { now: () => t, advance: (ms: number) => (t += ms) };
+}
+
+describe("createRateLimiter", () => {
+  test("allows up to max events per window, then reports the wait", () => {
+    const c = clock();
+    const limiter = createRateLimiter({ max: 3, windowMs: 60_000, now: c.now });
+    for (let i = 0; i < 3; i++) {
+      expect(limiter.retryAfter("a")).toBe(0);
+      limiter.hit("a");
+    }
+    expect(limiter.retryAfter("a")).toBe(60);
+    c.advance(45_000);
+    expect(limiter.retryAfter("a")).toBe(15);
+  });
+
+  test("starts a fresh window once the old one ends", () => {
+    const c = clock();
+    const limiter = createRateLimiter({ max: 1, windowMs: 1000, now: c.now });
+    limiter.hit("a");
+    expect(limiter.retryAfter("a")).toBe(1);
+    c.advance(1000);
+    expect(limiter.retryAfter("a")).toBe(0);
+    limiter.hit("a");
+    expect(limiter.retryAfter("a")).toBe(1);
+  });
+
+  test("keys are independent and reset clears one", () => {
+    const limiter = createRateLimiter({ max: 1, windowMs: 1000 });
+    limiter.hit("a");
+    expect(limiter.retryAfter("a")).toBeGreaterThan(0);
+    expect(limiter.retryAfter("b")).toBe(0);
+    limiter.reset("a");
+    expect(limiter.retryAfter("a")).toBe(0);
+  });
+
+  test("memory stays bounded when an attacker sends endless distinct keys", () => {
+    const limiter = createRateLimiter({ max: 1, windowMs: 60_000, maxKeys: 100 });
+    for (let i = 0; i < 1000; i++) limiter.hit(`k${i}`);
+    // The oldest keys were dropped (free again); the newest are still limited.
+    expect(limiter.retryAfter("k0")).toBe(0);
+    expect(limiter.retryAfter("k999")).toBeGreaterThan(0);
+  });
+});
+
+describe("clientIp", () => {
+  const req = (headers: Record<string, string>) => new Request("http://x", { headers });
+  test("prefers Cloudflare, then Fly, then X-Forwarded-For", () => {
+    expect(clientIp(req({ "cf-connecting-ip": "1.1.1.1", "fly-client-ip": "2.2.2.2" }))).toBe("1.1.1.1");
+    expect(clientIp(req({ "fly-client-ip": "2.2.2.2", "x-forwarded-for": "3.3.3.3" }))).toBe("2.2.2.2");
+    expect(clientIp(req({ "x-forwarded-for": "3.3.3.3, 4.4.4.4" }))).toBe("3.3.3.3");
+    expect(clientIp(req({}))).toBe("unknown");
+  });
+});
