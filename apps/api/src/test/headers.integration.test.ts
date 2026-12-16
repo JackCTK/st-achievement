@@ -119,6 +119,32 @@ describe("Swagger", () => {
   });
 });
 
+describe("validation errors", () => {
+  test("do not echo the request body or the schema back", async () => {
+    const password = "hunter2-should-not-come-back";
+    const res = await request("/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: 5, password }),
+    });
+    expect(res.status).toBe(422);
+    const text = await res.text();
+    expect(text).not.toContain(password);
+    expect(text).not.toContain("found");
+    expect(JSON.parse(text)).toEqual({ error: "Invalid request" });
+  });
+});
+
+describe("Strict-Transport-Security", () => {
+  test("is sent in production only", async () => {
+    expect((await request("/health")).headers.get("strict-transport-security")).toBeNull();
+    await asProduction({}, async (app) => {
+      const res = await app.handle(new Request("http://localhost/health"));
+      expect(res.headers.get("strict-transport-security")).toBe("max-age=31536000");
+    });
+  });
+});
+
 describe("CORS in production", () => {
   const acao = (app: ReturnType<typeof createApp>, origin: string) =>
     app.handle(new Request("http://localhost/health", { headers: { origin } })).then((r) => r.headers.get("access-control-allow-origin"));

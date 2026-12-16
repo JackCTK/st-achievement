@@ -18,6 +18,7 @@ import { gamesRoutes } from "./modules/games/routes";
 import { pdfSplitRoutes } from "./modules/ebooks/pdf-split-routes";
 import { cacheControlPlugin } from "./platform/http/cache-control";
 import { securityHeadersPlugin } from "./platform/http/security-headers";
+import { validationErrorsPlugin } from "./platform/http/validation-errors";
 import { protobufPlugin } from "./platform/protobuf/plugin";
 import { pushRoutes } from "./platform/push/routes";
 import { gunplaRoutes } from "./modules/gunpla/routes";
@@ -65,6 +66,7 @@ export function createApp() {
     },
   })
     .use(securityHeadersPlugin)
+    .use(validationErrorsPlugin)
     .use(cacheControlPlugin)
     .use(protobufPlugin)
     .use(

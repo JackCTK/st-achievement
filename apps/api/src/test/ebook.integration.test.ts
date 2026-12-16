@@ -244,4 +244,17 @@ describe("ebook api", () => {
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
   });
+
+  test("rejects a file that is named and typed as a PDF but is not one", async () => {
+    // Elysia checks the bytes of a typed file upload; the route repeats the check on content.
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("ebookfake");
+    const form = new FormData();
+    form.append("file", new File(["<html><script>alert(1)</script></html>"], "book.pdf", { type: "application/pdf" }));
+    const res = await json("/ebooks/", { method: "POST", token: session.token, body: form });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBeLessThan(500);
+    const list = await json<{ ebooks: unknown[] }>("/ebooks/", { token: session.token });
+    expect(list.body.ebooks).toHaveLength(0);
+  });
 });

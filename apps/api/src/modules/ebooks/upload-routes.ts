@@ -5,7 +5,7 @@ import { env } from "../../env";
 import { isPdfFile, titleFromFilename, toEbookDto } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
-import { assembleUploadChunks, deleteTmpUpload, deleteUploadFile, fileStartsWithPdf, makePdfCoverStorageKey, makePdfStorageKey, MAX_CHUNK_BYTES, readUploadMeta, writeUploadChunk, writeUploadFile, writeUploadMeta } from "../../platform/storage/ebook-storage";
+import { assembleUploadChunks, bytesStartWithPdf, deleteTmpUpload, deleteUploadFile, fileStartsWithPdf, makePdfCoverStorageKey, makePdfStorageKey, MAX_CHUNK_BYTES, readUploadMeta, writeUploadChunk, writeUploadFile, writeUploadMeta } from "../../platform/storage/ebook-storage";
 import { schedulePdfCover } from "./pdf-cover";
 import { resolveOwnedFolderId, ebookErrors } from "./route-shared";
 
@@ -26,6 +26,9 @@ export const ebookUploadRoutes = new Elysia({ prefix: "/ebooks" })
       }
 
       const bytes = new Uint8Array(await file.arrayBuffer());
+      // The name and type come from the client; the chunked upload already checks the
+      // content, so do the same here before anything is written.
+      if (!bytesStartWithPdf(bytes)) throw new Error("INVALID_FILE");
       const storageKey = makePdfStorageKey(current.id);
       await writeUploadFile(storageKey, bytes);
 
