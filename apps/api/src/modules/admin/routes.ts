@@ -22,6 +22,7 @@ import {
   MAX_COPY_VALUE_LENGTH,
 } from "../copy/helpers";
 import { loadOverrides } from "../copy/routes";
+import { hashPassword } from "../../platform/auth/password";
 import { escapeLike, generateTemporaryPassword } from "./helpers";
 
 const adminUserDto = t.Object({
@@ -224,11 +225,13 @@ export const adminRoutes = new Elysia({ prefix: "/admin" })
         return { error: "User not found" };
       }
       const temporaryPassword = generateTemporaryPassword();
-      const passwordHash = await Bun.password.hash(temporaryPassword, {
-        algorithm: "bcrypt",
-        cost: 10,
-      });
-      await db.update(users).set({ passwordHash }).where(eq(users.id, id));
+      const passwordHash = await hashPassword(temporaryPassword);
+      // Signs the user out everywhere: tokens issued before the reset stop working.
+      await db
+        .update(users)
+        .set({ passwordHash, tokenVersion: sql`${users.tokenVersion} + 1` })
+        .where(eq(users.id, id));
+      invalidateAuthUserCache(id);
       return { temporaryPassword };
     },
     {

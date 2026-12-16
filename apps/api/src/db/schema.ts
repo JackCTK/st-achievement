@@ -28,6 +28,8 @@ export const users = pgTable(
     role: varchar("role", { length: 16 }).notNull().default("user"),
     /** Set when an admin suspends the account; login and tokens are rejected. */
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    /** Bumped when the password changes or is reset; session tokens carry the version they were issued under. */
+    tokenVersion: integer("token_version").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

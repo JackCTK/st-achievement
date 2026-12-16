@@ -561,7 +561,8 @@ export const api = {
       body: JSON.stringify({ steamId }),
     }),
   changePassword: (currentPassword: string, newPassword: string) =>
-    request<{ ok: boolean }>("/auth/password", {
+    // The server voids every earlier token and answers with a fresh one for this device.
+    request<{ ok: boolean; token: string }>("/auth/password", {
       method: "POST",
       body: JSON.stringify({ currentPassword, newPassword }),
     }),

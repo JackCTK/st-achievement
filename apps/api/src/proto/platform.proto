@@ -36,9 +36,16 @@ message ConfigResponse {
   UserConfig config = 1;
 }
 
-// { ok: true } from password change and the push write routes.
+// { ok: true } from the push write routes.
 message OkResponse {
   bool ok = 1;
+}
+
+// Password change: every earlier token stops working, so the response carries a fresh
+// session token for the device that made the change.
+message ChangePasswordResponse {
+  bool ok = 1;
+  string token = 2;
 }
 
 message VapidPublicKeyResponse {

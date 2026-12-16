@@ -29,6 +29,11 @@ export async function json<T = unknown>(
 ): Promise<{ status: number; body: T }> {
   const headers = new Headers(init.headers);
   if (init.token) headers.set("authorization", `Bearer ${init.token}`);
+  // Registration is limited to 10 per address per hour; every test registers from its own
+  // address, except the tests of the limit itself, which pass a fixed one.
+  if (path === "/auth/register" && !headers.has("cf-connecting-ip")) {
+    headers.set("cf-connecting-ip", `10.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`);
+  }
   if (init.body && !(init.body instanceof FormData) && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }

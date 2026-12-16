@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { users } from "../../db/schema";
@@ -9,6 +9,9 @@ import {
   toAuthUser,
 } from "./plugin";
 import { isValidUsername, normalizeUsername } from "./helpers";
+import { clientIp } from "../http/rate-limit";
+import { loginGuard, registerLimiter } from "./login-guard";
+import { hashPassword, needsRehash, verifyAgainstDummy, verifyPassword } from "./password";
 import { signUrlToken, URL_TOKEN_SCOPES } from "./url-token";
 import { convertImageToWebp } from "../image/image-webp";
 import { sniffImage } from "../image/image";
@@ -56,6 +59,14 @@ const authBody = t.Object({
   locale: t.Optional(t.Union([t.Literal("en"), t.Literal("th")])),
 });
 
+const TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a while and try again.";
+
+/** A session token: 30 days, carrying the user's token version so a password change can void it. */
+type Signer = { sign: (payload: { sub: string; ver: number }) => Promise<string> };
+function signSession(jwt: Signer, user: { id: number; tokenVersion: number }): Promise<string> {
+  return jwt.sign({ sub: String(user.id), ver: user.tokenVersion });
+}
+
 async function deleteLocalAvatar(url: string | null | undefined) {
   if (!url) return;
   const key = storageKeyFromPublicAvatarUrl(url);
@@ -80,7 +91,16 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
   })
   .post(
     "/register",
-    async ({ body, jwt, set }) => {
+    async ({ body, jwt, set, request }) => {
+      const ip = clientIp(request);
+      const wait = registerLimiter.retryAfter(ip);
+      if (wait > 0) {
+        set.status = 429;
+        set.headers["retry-after"] = String(wait);
+        return { error: TOO_MANY_ATTEMPTS };
+      }
+      registerLimiter.hit(ip);
+
       const username = normalizeUsername(body.username);
       if (!isValidUsername(username)) {
         set.status = 400;
@@ -99,10 +119,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         return { error: "Username already taken" };
       }
 
-      const passwordHash = await Bun.password.hash(body.password, {
-        algorithm: "bcrypt",
-        cost: 10,
-      });
+      const passwordHash = await hashPassword(body.password);
 
       const [user] = await db
         .insert(users)
@@ -118,7 +135,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
       const initialLocale = isAppLocale(body.locale) ? body.locale : "en";
       await getOrCreateUserConfig(user!.id, initialLocale);
 
-      const token = await jwt.sign({ sub: String(user!.id) });
+      const token = await signSession(jwt, user!);
       set.status = 201;
       return { token, user: await toAuthUser(user!) };
     },
@@ -132,13 +149,22 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         201: t.Object({ token: t.String(), user: userResponse }),
         400: t.Object({ error: t.String() }),
         409: t.Object({ error: t.String() }),
+        429: t.Object({ error: t.String() }),
       },
     },
   )
   .post(
     "/login",
-    async ({ body, jwt, set }) => {
+    async ({ body, jwt, set, request }) => {
       const username = normalizeUsername(body.username);
+      const ip = clientIp(request);
+      const wait = loginGuard.retryAfter(ip, username);
+      if (wait > 0) {
+        set.status = 429;
+        set.headers["retry-after"] = String(wait);
+        return { error: TOO_MANY_ATTEMPTS };
+      }
+
       const [user] = await db
         .select()
         .from(users)
@@ -146,12 +172,16 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         .limit(1);
 
       if (!user || user.passwordHash === "!") {
+        // Same work as a wrong password, so timing does not reveal which usernames exist.
+        await verifyAgainstDummy(body.password);
+        loginGuard.recordFailure(ip, username);
         set.status = 401;
         return { error: "Invalid username or password" };
       }
 
-      const ok = await Bun.password.verify(body.password, user.passwordHash);
+      const ok = await verifyPassword(body.password, user.passwordHash);
       if (!ok) {
+        loginGuard.recordFailure(ip, username);
         set.status = 401;
         return { error: "Invalid username or password" };
       }
@@ -161,7 +191,18 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         return { error: "This account has been suspended" };
       }
 
-      const token = await jwt.sign({ sub: String(user.id) });
+      loginGuard.recordSuccess(ip, username);
+
+      // Move older hashes to the current bcrypt cost now that the password is known.
+      if (needsRehash(user.passwordHash)) {
+        await db
+          .update(users)
+          .set({ passwordHash: await hashPassword(body.password) })
+          .where(eq(users.id, user.id))
+          .catch(() => undefined);
+      }
+
+      const token = await signSession(jwt, user);
       return { token, user: await toAuthUser(user) };
     },
     {
@@ -174,6 +215,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         200: t.Object({ token: t.String(), user: userResponse }),
         401: t.Object({ error: t.String() }),
         403: t.Object({ error: t.String() }),
+        429: t.Object({ error: t.String() }),
       },
     },
   )
@@ -240,7 +282,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
   )
   .post(
     "/password",
-    async ({ user, body, set }) => {
+    async ({ user, body, set, jwt }) => {
       try {
         const current = requireUser(user);
         const [row] = await db.select().from(users).where(eq(users.id, current.id)).limit(1);
@@ -249,7 +291,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
           return { error: "Password change is not available for this account" };
         }
 
-        const ok = await Bun.password.verify(body.currentPassword, row.passwordHash);
+        const ok = await verifyPassword(body.currentPassword, row.passwordHash);
         if (!ok) {
           set.status = 401;
           return { error: "Current password is incorrect" };
@@ -265,13 +307,17 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
           return { error: "New password must be different from the current password" };
         }
 
-        const passwordHash = await Bun.password.hash(body.newPassword, {
-          algorithm: "bcrypt",
-          cost: 10,
-        });
+        const passwordHash = await hashPassword(body.newPassword);
 
-        await db.update(users).set({ passwordHash }).where(eq(users.id, current.id));
-        return { ok: true as const };
+        // Bumping the version voids every token issued so far (including a thief's);
+        // this session gets a fresh one in the response.
+        const [updated] = await db
+          .update(users)
+          .set({ passwordHash, tokenVersion: sql`${users.tokenVersion} + 1` })
+          .where(eq(users.id, current.id))
+          .returning();
+        invalidateAuthUserCache(current.id);
+        return { ok: true as const, token: await signSession(jwt, updated!) };
       } catch (error) {
         if (error instanceof Error && error.message === "UNAUTHORIZED") {
           set.status = 401;
@@ -291,7 +337,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         newPassword: t.String({ minLength: 8, maxLength: 128 }),
       }),
       response: {
-        200: t.Object({ ok: t.Boolean() }),
+        200: t.Object({ ok: t.Boolean(), token: t.String() }),
         400: t.Object({ error: t.String() }),
         401: t.Object({ error: t.String() }),
       },
