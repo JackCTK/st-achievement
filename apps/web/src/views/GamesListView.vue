@@ -431,7 +431,7 @@ onMounted(async () => {
         <li
           v-for="(game, gameIndex) in sortedGames"
           :key="game.appId"
-          class="overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 transition hover:border-[color:var(--color-signal)]/50"
+          class="cv-auto-card overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/70 transition hover:border-[color:var(--color-signal)]/50"
         >
           <div class="flex flex-col sm:grid sm:h-32 sm:grid-cols-[168px_1fr_auto]">
             <RouterLink
