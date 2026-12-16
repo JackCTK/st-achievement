@@ -530,7 +530,7 @@ onMounted(async () => {
       <li
         v-for="(item, index) in items"
         :key="item.id"
-        class="relative flex gap-3 overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-3 transition hover:border-[color:var(--color-signal)]/40"
+        class="cv-auto-row relative flex gap-3 overflow-hidden rounded-2xl border border-[color:var(--color-line)] bg-[color:var(--color-panel)]/80 p-3 transition hover:border-[color:var(--color-signal)]/40"
       >
         <RouterLink
           :to="detailTo(item)"

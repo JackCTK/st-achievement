@@ -9,6 +9,7 @@ import { getToken } from "../auth/token";
 import { AppShell, EmptyState } from "../design-system";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
+import { onEnter } from "../lib/enter-submit";
 import { formatCompletion, formatLastPlayed } from "../lib/format";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
 import { listCachedPdfIds, removeCachedPdfs } from "../lib/pdf-cache";
@@ -800,7 +801,7 @@ onUnmounted(() => {
       <li
         v-for="(ebook, ebookIndex) in ebooks"
         :key="ebook.id"
-        class="rounded-2xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-panel)] p-4 shadow-[0_8px_24px_rgba(28,25,23,0.04)] sm:p-5"
+        class="cv-auto-row rounded-2xl border border-[color:var(--color-paper-edge)] bg-[color:var(--color-panel)] p-4 shadow-[0_8px_24px_rgba(28,25,23,0.04)] sm:p-5"
       >
         <div class="flex gap-4">
           <button
@@ -954,7 +955,7 @@ onUnmounted(() => {
         v-model="newFolderName"
         maxlength="128"
         fluid
-        @keyup.enter="createFolder"
+        @keydown.enter="onEnter($event, createFolder)"
       />
       <template #footer>
         <Button :label="t('common.cancel')" severity="secondary" outlined @click="newFolderOpen = false" />
@@ -979,7 +980,7 @@ onUnmounted(() => {
         v-model="renameEbookTitle"
         maxlength="512"
         fluid
-        @keyup.enter="confirmRenameEbook"
+        @keydown.enter="onEnter($event, confirmRenameEbook)"
       />
       <template #footer>
         <Button :label="t('common.cancel')" severity="secondary" outlined @click="renameEbookOpen = false" />
@@ -1003,7 +1004,7 @@ onUnmounted(() => {
         v-model="renameFolderName"
         maxlength="128"
         fluid
-        @keyup.enter="confirmRenameFolder"
+        @keydown.enter="onEnter($event, confirmRenameFolder)"
       />
       <template #footer>
         <Button :label="t('common.cancel')" severity="secondary" outlined @click="renameFolderOpen = false" />

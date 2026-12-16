@@ -138,6 +138,22 @@ html.theme-dark {
   :where(h1, main)[tabindex="-1"]:focus {
     outline: none;
   }
+  /* Short headings that wrap break into even lines instead of leaving one word alone. */
+  :where(h1, h2, h3) {
+    text-wrap: balance;
+  }
+}
+
+/* Rows of a long list skip layout and paint while off screen. `auto` in the intrinsic size
+   makes the browser remember each row's real height once it has been shown, so the
+   scrollbar does not jump. The rows clip anything that spills out of them. */
+@utility cv-auto-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 9rem;
+}
+@utility cv-auto-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 15rem;
 }
 
 @layer components {

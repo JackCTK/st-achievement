@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { onEnter } from "../lib/enter-submit";
 import {
   api,
   type GunplaKitDetail,
@@ -914,7 +915,7 @@ onMounted(async () => {
                           v-model="editingPartNumber"
                           class="min-w-0 flex-1"
                           :placeholder="t('gunpla.partNumberPlaceholder')"
-                          @keyup.enter="savePartNumber(part)"
+                          @keydown.enter="onEnter($event, () => savePartNumber(part))"
                         />
                         <Button
                           type="button"
@@ -1198,7 +1199,7 @@ onMounted(async () => {
                         v-model="editingPartNumber"
                         class="min-w-0 flex-1"
                         :placeholder="t('gunpla.partNumberPlaceholder')"
-                        @keyup.enter="savePartNumber(part)"
+                        @keydown.enter="onEnter($event, () => savePartNumber(part))"
                       />
                       <Button
                         type="button"
@@ -1370,7 +1371,7 @@ onMounted(async () => {
           class="mt-1 w-full"
           maxlength="80"
           :placeholder="t('gunpla.sectionNamePlaceholder')"
-          @keyup.enter="confirmDuplicateSection"
+          @keydown.enter="onEnter($event, confirmDuplicateSection)"
         />
       </label>
       <template #footer>

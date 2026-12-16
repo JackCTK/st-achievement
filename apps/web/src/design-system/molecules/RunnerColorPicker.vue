@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { onEnter } from "../../lib/enter-submit";
 import {
   type CustomColor,
   formatCustomColor,
@@ -237,7 +238,7 @@ function presetLabel(id: string) {
           class="mt-1 w-full"
           :disabled="disabled"
           :placeholder="t('gunpla.runnerColorsCustomPlaceholder')"
-          @keyup.enter="addCustom"
+          @keydown.enter="onEnter($event, addCustom)"
         />
       </label>
       <label :for="hexId" class="flex flex-col text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
