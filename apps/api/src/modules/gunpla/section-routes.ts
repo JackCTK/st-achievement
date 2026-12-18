@@ -70,34 +70,39 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
       );
       if (!name) throw new Error("INVALID_NAME");
 
-      const [{ maxSort } = { maxSort: -1 }] = await db
-        .select({ maxSort: sql<number>`coalesce(max(${gunplaSections.sortOrder}), -1)` })
-        .from(gunplaSections)
-        .where(eq(gunplaSections.kitId, source.kitId));
+      // The copy and its part links commit together: no half-copied section on failure.
+      const section = await db.transaction(async (tx) => {
+        const [{ maxSort } = { maxSort: -1 }] = await tx
+          .select({ maxSort: sql<number>`coalesce(max(${gunplaSections.sortOrder}), -1)` })
+          .from(gunplaSections)
+          .where(eq(gunplaSections.kitId, source.kitId));
 
-      const [section] = await db
-        .insert(gunplaSections)
-        .values({
-          kitId: source.kitId,
-          name,
-          sortOrder: Number(maxSort) + 1,
-        })
-        .returning();
+        const [created] = await tx
+          .insert(gunplaSections)
+          .values({
+            kitId: source.kitId,
+            name,
+            sortOrder: Number(maxSort) + 1,
+          })
+          .returning();
 
-      const links = await db
-        .select({ partId: gunplaSectionParts.partId })
-        .from(gunplaSectionParts)
-        .where(eq(gunplaSectionParts.sectionId, source.id));
-      if (links.length) {
-        await db.insert(gunplaSectionParts).values(
-          links.map((link) => ({
-            sectionId: section.id,
-            partId: link.partId,
-          })),
-        );
-      }
+        const links = await tx
+          .select({ partId: gunplaSectionParts.partId })
+          .from(gunplaSectionParts)
+          .where(eq(gunplaSectionParts.sectionId, source.id));
+        if (links.length) {
+          await tx.insert(gunplaSectionParts).values(
+            links.map((link) => ({
+              sectionId: created.id,
+              partId: link.partId,
+            })),
+          );
+        }
 
-      await touchKit(source.kitId);
+        await touchKit(source.kitId, tx);
+        return created;
+      });
+
       set.status = 201;
       return {
         kit: await loadKitDetail(current.id, source.kitId),

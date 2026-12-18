@@ -8,6 +8,7 @@ import {
   parsePlateCount,
   sortPartsForCountSync,
   summarizeParts,
+  uniqueViolationConstraint,
   summarizeSections,
 } from "./helpers";
 
@@ -67,5 +68,26 @@ describe("gunpla kit status", () => {
     expect(isGunplaKitStatus("done")).toBe(false);
     expect(isGunplaKitStatus("")).toBe(false);
     expect(isGunplaKitStatus(null)).toBe(false);
+  });
+});
+
+describe("uniqueViolationConstraint", () => {
+  test("reads the constraint from a driver error wrapped in cause", () => {
+    const driver = Object.assign(new Error("duplicate key"), {
+      code: "23505",
+      constraint_name: "gunpla_runners_kit_code_unique",
+    });
+    const wrapped = new Error("Failed query", { cause: driver });
+    expect(uniqueViolationConstraint(wrapped)).toBe("gunpla_runners_kit_code_unique");
+  });
+
+  test("returns empty string when the constraint name is missing", () => {
+    expect(uniqueViolationConstraint({ code: "23505" })).toBe("");
+  });
+
+  test("returns null for other errors", () => {
+    expect(uniqueViolationConstraint(new Error("NOT_FOUND"))).toBeNull();
+    expect(uniqueViolationConstraint({ code: "23503" })).toBeNull();
+    expect(uniqueViolationConstraint(null)).toBeNull();
   });
 });
