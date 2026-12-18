@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { GunplaKitDetail, GunplaPart } from "../api/client";
-import { withPatchedParts, withSectionMembership } from "./gunpla-kit";
+import {
+  comparePartsByNumber,
+  partNumberWithPlate,
+  unlinkedPartNumberCount,
+  withPatchedParts,
+  withSectionMembership,
+} from "./gunpla-kit";
 
 function part(overrides: Partial<GunplaPart> & Pick<GunplaPart, "id">): GunplaPart {
   return {
@@ -9,6 +15,7 @@ function part(overrides: Partial<GunplaPart> & Pick<GunplaPart, "id">): GunplaPa
     sectionIds: [100],
     sectionNames: ["Head"],
     partNumber: String(overrides.id),
+    plateIndex: 1,
     runnerCode: "A",
     runnerColors: "white",
     label: `A-${overrides.id}`,
@@ -91,5 +98,33 @@ describe("withPatchedParts", () => {
     );
     expect(next.parts.find((row) => row.id === 1)?.sectionIds).toEqual([100, 200]);
     expect(next.parts.find((row) => row.id === 1)?.sectionNames).toEqual(["Head", "Right arm"]);
+  });
+});
+
+describe("plate copies", () => {
+  test("sorts by number, then plate", () => {
+    const parts = [
+      part({ id: 1, partNumber: "10", plateIndex: 1 }),
+      part({ id: 2, partNumber: "2", plateIndex: 2 }),
+      part({ id: 3, partNumber: "B1", plateIndex: 1 }),
+      part({ id: 4, partNumber: "2", plateIndex: 1 }),
+    ];
+    expect(parts.toSorted(comparePartsByNumber).map((p) => p.id)).toEqual([4, 2, 1, 3]);
+  });
+
+  test("shows the plate only on multi-plate runners", () => {
+    expect(partNumberWithPlate(part({ id: 5, plateIndex: 2 }), 2)).toBe("5 (2)");
+    expect(partNumberWithPlate(part({ id: 5 }), 1)).toBe("5");
+  });
+
+  test("counts part numbers with no copy in the section", () => {
+    const parts = [
+      part({ id: 1, partNumber: "1", plateIndex: 1, sectionIds: [100] }),
+      part({ id: 2, partNumber: "1", plateIndex: 2, sectionIds: [] }),
+      part({ id: 3, partNumber: "2", plateIndex: 1, sectionIds: [200] }),
+      part({ id: 4, partNumber: "2", plateIndex: 2, sectionIds: [] }),
+    ];
+    expect(unlinkedPartNumberCount(parts, 100)).toBe(1);
+    expect(unlinkedPartNumberCount(parts, 300)).toBe(2);
   });
 });

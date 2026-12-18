@@ -31,6 +31,8 @@ message GunplaPart {
   bool is_cut = 10;
   optional string cut_at = 11;
   string created_at = 12;
+  // Physical plate (1…runner plate_count) this copy of the part is on.
+  int32 plate_index = 13;
 }
 
 message GunplaSection {

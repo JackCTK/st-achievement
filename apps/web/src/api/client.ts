@@ -401,8 +401,11 @@ export type GunplaPart = {
   sectionIds: number[];
   sectionNames: string[];
   partNumber: string;
+  /** Physical plate (1…runner plateCount); a ×2 runner has A-5 (1) and A-5 (2). */
+  plateIndex: number;
   runnerCode: string;
   runnerColors: string;
+  /** "A-5", or "A-5 (2)" on a multi-plate runner. */
   label: string;
   isCut: boolean;
   cutAt: string | null;

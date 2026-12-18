@@ -148,3 +148,78 @@ export function uniqueViolationConstraint(error: unknown): string | null {
   }
   return null;
 }
+
+/**
+ * Display label for a part. Runners with more than one physical plate show the
+ * plate in brackets so identical pieces can be told apart: "A-5 (2)".
+ */
+export function partLabel(
+  runnerCode: string,
+  partNumber: string,
+  plateIndex: number,
+  plateCount: number,
+): string {
+  const base = `${runnerCode}-${partNumber}`;
+  return plateCount > 1 ? `${base} (${plateIndex})` : base;
+}
+
+/**
+ * Choose which plate copy of one part number to link into a section: the
+ * lowest plate not yet linked to any section, else plate 1 (shared, as with a
+ * single-plate runner). `copies` are the rows for one runner + part number.
+ */
+export function pickPlateCopy<T extends { id: number; plateIndex: number }>(
+  copies: T[],
+  linkedIds: Set<number>,
+): T | null {
+  const sorted = [...copies].sort((a, b) => a.plateIndex - b.plateIndex || a.id - b.id);
+  return sorted.find((copy) => !linkedIds.has(copy.id)) ?? sorted[0] ?? null;
+}
+
+type PlatePart = { id: number; partNumber: string; plateIndex: number };
+
+/**
+ * Work out how a runner's part rows change to reach `targetCount` part numbers
+ * on each of `plateCount` plates. Plate 1 is the source of truth for part
+ * numbers (trimmed/appended like before); every other plate mirrors it.
+ * `targetCount` null keeps plate 1's current numbers (plate count change only).
+ */
+export function planRunnerPartSync<T extends PlatePart>(
+  existing: T[],
+  targetCount: number | null,
+  plateCount: number,
+): { remove: T[]; insert: { partNumber: string; plateIndex: number }[] } {
+  const remove: T[] = [];
+  const insert: { partNumber: string; plateIndex: number }[] = [];
+
+  const plateOne = sortPartsForCountSync(existing.filter((part) => part.plateIndex === 1));
+  let numbers = plateOne.map((part) => part.partNumber);
+  if (targetCount != null && targetCount < plateOne.length) {
+    remove.push(...plateOne.slice(targetCount));
+    numbers = numbers.slice(0, targetCount);
+  } else if (targetCount != null && targetCount > plateOne.length) {
+    const added = nextAppendPartNumbers(numbers, targetCount - plateOne.length);
+    for (const partNumber of added) insert.push({ partNumber, plateIndex: 1 });
+    numbers = [...numbers, ...added];
+  }
+
+  const wanted = new Set(numbers);
+  for (let plate = 2; plate <= plateCount; plate += 1) {
+    const onPlate = existing.filter((part) => part.plateIndex === plate);
+    const have = new Set<string>();
+    for (const part of onPlate) {
+      if (wanted.has(part.partNumber) && !have.has(part.partNumber)) {
+        have.add(part.partNumber);
+      } else {
+        remove.push(part);
+      }
+    }
+    for (const partNumber of numbers) {
+      if (!have.has(partNumber)) insert.push({ partNumber, plateIndex: plate });
+    }
+  }
+  for (const part of existing) {
+    if (part.plateIndex > plateCount || part.plateIndex < 1) remove.push(part);
+  }
+  return { remove, insert };
+}

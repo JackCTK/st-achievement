@@ -2,10 +2,10 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { gunplaParts, gunplaRunners, gunplaSectionParts, gunplaSections } from "../../db/schema";
-import { normalizeSectionName } from "./helpers";
+import { normalizeSectionName, pickPlateCopy } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
-import { kitDetailDto, requireOwnedKit, touchKit, loadKitDetail, gunplaErrors } from "./route-shared";
+import { kitDetailDto, requireOwnedKit, touchKit, loadKitDetail, gunplaErrors, linkedPartIds } from "./route-shared";
 
 export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
   .use(authPlugin)
@@ -87,14 +87,51 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
           .returning();
 
         const links = await tx
-          .select({ partId: gunplaSectionParts.partId })
+          .select({
+            partId: gunplaSectionParts.partId,
+            runnerId: gunplaParts.runnerId,
+            partNumber: gunplaParts.partNumber,
+          })
           .from(gunplaSectionParts)
+          .innerJoin(gunplaParts, eq(gunplaParts.id, gunplaSectionParts.partId))
           .where(eq(gunplaSectionParts.sectionId, source.id));
         if (links.length) {
+          // Duplicating "Left arm" into "Right arm" should use the other plate of
+          // a ×2 runner: each part moves to its lowest plate copy that no section
+          // uses yet, and stays shared only when every copy is taken.
+          const kitParts = await tx
+            .select({
+              id: gunplaParts.id,
+              runnerId: gunplaParts.runnerId,
+              partNumber: gunplaParts.partNumber,
+              plateIndex: gunplaParts.plateIndex,
+            })
+            .from(gunplaParts)
+            .where(eq(gunplaParts.kitId, source.kitId));
+          const copiesByKey = new Map<string, typeof kitParts>();
+          for (const part of kitParts) {
+            const key = `${part.runnerId}:${part.partNumber}`;
+            const list = copiesByKey.get(key) ?? [];
+            list.push(part);
+            copiesByKey.set(key, list);
+          }
+          const taken = await linkedPartIds(
+            kitParts.map((part) => part.id),
+            tx,
+          );
+          const targetIds = new Set<number>();
+          for (const link of links) {
+            const copies = copiesByKey.get(`${link.runnerId}:${link.partNumber}`) ?? [];
+            const free = copies.filter((copy) => !taken.has(copy.id));
+            const target = free.length ? pickPlateCopy(free, taken) : null;
+            const partId = target?.id ?? link.partId;
+            taken.add(partId);
+            targetIds.add(partId);
+          }
           await tx.insert(gunplaSectionParts).values(
-            links.map((link) => ({
+            [...targetIds].map((partId) => ({
               sectionId: created.id,
-              partId: link.partId,
+              partId,
             })),
           );
         }
@@ -112,7 +149,7 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Duplicate a section and copy its part memberships (shared parts)",
+        summary: "Duplicate a section, linking the next free plate copy of each part",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
@@ -213,7 +250,11 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
       if (!runner) throw new Error("NOT_FOUND");
 
       const runnerParts = await db
-        .select({ id: gunplaParts.id })
+        .select({
+          id: gunplaParts.id,
+          partNumber: gunplaParts.partNumber,
+          plateIndex: gunplaParts.plateIndex,
+        })
         .from(gunplaParts)
         .where(
           and(eq(gunplaParts.kitId, section.kitId), eq(gunplaParts.runnerId, runner.id)),
@@ -235,7 +276,20 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
           ),
         );
       const alreadySet = new Set(already.map((row) => row.partId));
-      const toLink = runnerParts.filter((part) => !alreadySet.has(part.id));
+      // One copy per part number: a section needs A-5 once, not on every plate.
+      const copiesByNumber = new Map<string, typeof runnerParts>();
+      for (const part of runnerParts) {
+        const list = copiesByNumber.get(part.partNumber) ?? [];
+        list.push(part);
+        copiesByNumber.set(part.partNumber, list);
+      }
+      const linkedAnywhere = await linkedPartIds(runnerParts.map((part) => part.id));
+      const toLink: typeof runnerParts = [];
+      for (const copies of copiesByNumber.values()) {
+        if (copies.some((copy) => alreadySet.has(copy.id))) continue;
+        const pick = pickPlateCopy(copies, linkedAnywhere);
+        if (pick) toLink.push(pick);
+      }
       if (toLink.length) {
         await db.insert(gunplaSectionParts).values(
           toLink.map((part) => ({
@@ -250,7 +304,7 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Link every part on a runner that is not yet in this section",
+        summary: "Link each part number on a runner not yet in this section (next free plate copy)",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),

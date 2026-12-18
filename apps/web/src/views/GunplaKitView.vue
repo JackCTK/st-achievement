@@ -16,7 +16,13 @@ import { AppShell, Breadcrumb, PageHeader, RunnerColorDots, RunnerColorPicker } 
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
 import { useSavedColors } from "../lib/gunpla-saved-colors";
-import { withPatchedParts, withSectionMembership } from "../lib/gunpla-kit";
+import {
+  comparePartsByNumber,
+  partNumberWithPlate,
+  unlinkedPartNumberCount,
+  withPatchedParts,
+  withSectionMembership,
+} from "../lib/gunpla-kit";
 import { errorMessage, runOptimistic } from "../lib/optimistic";
 
 type KitTab = "overview" | "runners" | "sections" | "summary";
@@ -114,22 +120,16 @@ const linkParts = computed(() => {
         part.sectionNames.some((name) => name.toUpperCase().includes(q))
       );
     })
-    .toSorted((a, b) => {
-      const aNum = /^\d+$/.test(a.partNumber) ? Number(a.partNumber) : null;
-      const bNum = /^\d+$/.test(b.partNumber) ? Number(b.partNumber) : null;
-      if (aNum != null && bNum != null && aNum !== bNum) return aNum - bNum;
-      return a.partNumber.localeCompare(b.partNumber);
-    });
+    .toSorted(comparePartsByNumber);
 });
 
 /** Parts on this runner not yet linked to the active section. */
 const emptyOnLinkRunnerCount = computed(() => {
   if (!kit.value || linkRunnerId.value == null || activeSectionId.value == null) return 0;
-  const sectionId = activeSectionId.value;
-  return kit.value.parts.filter(
-    (part) =>
-      part.runnerId === linkRunnerId.value && !part.sectionIds.includes(sectionId),
-  ).length;
+  return unlinkedPartNumberCount(
+    kit.value.parts.filter((part) => part.runnerId === linkRunnerId.value),
+    activeSectionId.value,
+  );
 });
 
 const overviewLabel = computed(() => {
@@ -142,15 +142,6 @@ const overviewLabel = computed(() => {
     sectionTotal: kit.value.sectionCount,
   });
 });
-
-function comparePartNumber(a: Pick<GunplaPart, "partNumber">, b: Pick<GunplaPart, "partNumber">) {
-  const aNum = Number(a.partNumber);
-  const bNum = Number(b.partNumber);
-  const aRank = Number.isFinite(aNum) ? aNum : Number.MAX_SAFE_INTEGER;
-  const bRank = Number.isFinite(bNum) ? bNum : Number.MAX_SAFE_INTEGER;
-  if (aRank !== bRank) return aRank - bRank;
-  return a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true, sensitivity: "base" });
-}
 
 const summaryBySection = computed(() => {
   if (!kit.value) return [];
@@ -191,7 +182,7 @@ const summaryBySection = computed(() => {
           const partCount = entry.partIds.length;
           return {
             ...entry,
-            parts: entry.parts.toSorted(comparePartNumber),
+            parts: entry.parts.toSorted(comparePartsByNumber),
             allCut: partCount > 0 && entry.cutCount === partCount,
             someCut: entry.cutCount > 0 && entry.cutCount < partCount,
           };
@@ -275,12 +266,7 @@ function pickRunnerForLink(runnerId: number) {
 function runnerParts(runnerId: number) {
   return (kit.value?.parts ?? [])
     .filter((part) => part.runnerId === runnerId)
-    .toSorted((a, b) => {
-      const aNum = /^\d+$/.test(a.partNumber) ? Number(a.partNumber) : null;
-      const bNum = /^\d+$/.test(b.partNumber) ? Number(b.partNumber) : null;
-      if (aNum != null && bNum != null && aNum !== bNum) return aNum - bNum;
-      return a.partNumber.localeCompare(b.partNumber);
-    });
+    .toSorted(comparePartsByNumber);
 }
 
 function sectionMeta(section: GunplaSection) {
@@ -1300,10 +1286,10 @@ onMounted(async () => {
                           :inputId="`summary-part-cut-${part.id}`"
                           binary
                           :model-value="part.isCut"
-                          :aria-label="t('gunpla.summaryPartCut', { number: part.partNumber })"
+                          :aria-label="t('gunpla.summaryPartCut', { number: partNumberWithPlate(part, runner.plateCount) })"
                           @update:model-value="(value: boolean) => setCut(part, value)"
                         />
-                        {{ t("gunpla.summaryPartCut", { number: part.partNumber }) }}
+                        {{ t("gunpla.summaryPartCut", { number: partNumberWithPlate(part, runner.plateCount) }) }}
                       </label>
                     </li>
                   </ul>

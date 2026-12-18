@@ -4,8 +4,8 @@ import { db, type Db } from "../../db";
 import { gunplaKits, gunplaParts, gunplaRunners, gunplaSectionParts, gunplaSections } from "../../db/schema";
 import {
   iso,
-  nextAppendPartNumbers,
-  sortPartsForCountSync,
+  partLabel,
+  planRunnerPartSync,
   summarizeParts,
   summarizeSections,
   uniqueRunnerCodes,
@@ -35,6 +35,8 @@ export const partDto = t.Object({
   sectionIds: t.Array(t.Number()),
   sectionNames: t.Array(t.String()),
   partNumber: t.String(),
+  /** Physical plate (1…runner plateCount) this copy of the part is on. */
+  plateIndex: t.Number(),
   runnerCode: t.String(),
   runnerColors: t.String(),
   label: t.String(),
@@ -96,7 +98,7 @@ export const kitDetailDto = t.Object({
 
 export function toPartDto(
   row: typeof gunplaParts.$inferSelect,
-  runner: { code: string; colors: string },
+  runner: { code: string; colors: string; plateCount: number },
   sectionIds: number[],
   sectionNames: string[],
 ) {
@@ -107,9 +109,10 @@ export function toPartDto(
     sectionIds,
     sectionNames,
     partNumber: row.partNumber,
+    plateIndex: row.plateIndex,
     runnerCode: runner.code,
     runnerColors: runner.colors,
-    label: `${runner.code}-${row.partNumber}`,
+    label: partLabel(runner.code, row.partNumber, row.plateIndex, runner.plateCount),
     isCut: row.isCut,
     cutAt: iso(row.cutAt),
     createdAt: row.createdAt.toISOString(),
@@ -147,14 +150,18 @@ export async function linkedPartIds(
 }
 
 /**
- * Brings a runner's part rows to `targetCount` (append new numbers / trim unlinked tail).
+ * Brings a runner's part rows to `targetCount` part numbers on each of `plateCount`
+ * plates (one row per number per plate). `targetCount` null keeps the current numbers
+ * and only adds/removes plates. Refuses to drop rows linked to a section:
+ * PLATES_LINKED when a removed plate is in use, otherwise PARTS_LINKED.
  * Call it inside a transaction: it locks the runner row so concurrent syncs of the same
  * runner run one after another instead of racing on part numbers.
  */
 export async function syncRunnerParts(
   kitId: number,
   runnerId: number,
-  targetCount: number,
+  targetCount: number | null,
+  plateCount: number,
   exec: DbExecutor = db,
 ) {
   await exec
@@ -168,42 +175,30 @@ export async function syncRunnerParts(
     .from(gunplaParts)
     .where(and(eq(gunplaParts.kitId, kitId), eq(gunplaParts.runnerId, runnerId)));
 
-  const sorted = sortPartsForCountSync(existing);
-  if (targetCount < sorted.length) {
-    const keep = sorted.slice(0, targetCount);
-    const remove = sorted.slice(targetCount);
+  const plan = planRunnerPartSync(existing, targetCount, plateCount);
+  if (plan.remove.length) {
     const linked = await linkedPartIds(
-      remove.map((part) => part.id),
+      plan.remove.map((part) => part.id),
       exec,
     );
-    if (linked.size > 0) throw new Error("PARTS_LINKED");
-    if (remove.length) {
-      await exec.delete(gunplaParts).where(
-        inArray(
-          gunplaParts.id,
-          remove.map((part) => part.id),
-        ),
+    if (linked.size > 0) {
+      const plateDropped = plan.remove.some(
+        (part) => linked.has(part.id) && part.plateIndex > plateCount,
       );
+      throw new Error(plateDropped ? "PLATES_LINKED" : "PARTS_LINKED");
     }
-    return keep.length;
-  }
-
-  if (targetCount > sorted.length) {
-    const numbers = nextAppendPartNumbers(
-      sorted.map((part) => part.partNumber),
-      targetCount - sorted.length,
+    await exec.delete(gunplaParts).where(
+      inArray(
+        gunplaParts.id,
+        plan.remove.map((part) => part.id),
+      ),
     );
-    if (numbers.length) {
-      await exec.insert(gunplaParts).values(
-        numbers.map((partNumber) => ({
-          kitId,
-          runnerId,
-          partNumber,
-        })),
-      );
-    }
   }
-  return targetCount;
+  if (plan.insert.length) {
+    await exec.insert(gunplaParts).values(
+      plan.insert.map((row) => ({ kitId, runnerId, ...row })),
+    );
+  }
 }
 
 export async function loadKitDetail(userId: number, kitId: number) {
@@ -222,7 +217,7 @@ export async function loadKitDetail(userId: number, kitId: number) {
     .select()
     .from(gunplaParts)
     .where(eq(gunplaParts.kitId, kit.id))
-    .orderBy(asc(gunplaParts.id));
+    .orderBy(asc(gunplaParts.plateIndex), asc(gunplaParts.id));
 
   const memberships = parts.length
     ? await db
@@ -255,7 +250,11 @@ export async function loadKitDetail(userId: number, kitId: number) {
       .filter((name): name is string => Boolean(name));
     return toPartDto(
       part,
-      { code: runner?.code ?? "?", colors: runner?.colors ?? "" },
+      {
+        code: runner?.code ?? "?",
+        colors: runner?.colors ?? "",
+        plateCount: runner?.plateCount ?? 1,
+      },
       sectionIds,
       sectionNames,
     );
@@ -336,7 +335,7 @@ export async function loadKitDetail(userId: number, kitId: number) {
 /** Unique constraints a concurrent request can trip, mapped to the matching friendly 409. */
 const UNIQUE_CONFLICT_MESSAGES: Record<string, string> = {
   gunpla_runners_kit_code_unique: "Runner code already exists on this kit",
-  gunpla_parts_kit_runner_number_unique: "That runner part number is already used",
+  gunpla_parts_kit_runner_number_plate_unique: "That runner part number is already used",
 };
 
 export const gunplaErrors = new Elysia({ name: "gunpla-errors" })
@@ -389,6 +388,10 @@ export const gunplaErrors = new Elysia({ name: "gunpla-errors" })
     if (error instanceof Error && error.message === "PARTS_LINKED") {
       set.status = 409;
       return { error: "Unlink parts from sections before reducing the piece count" };
+    }
+    if (error instanceof Error && error.message === "PLATES_LINKED") {
+      set.status = 409;
+      return { error: "Unlink parts on the removed plates before reducing the plate count" };
     }
     if (error instanceof Error && error.message === "RUNNER_HAS_LINKS") {
       set.status = 409;

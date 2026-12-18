@@ -85,3 +85,42 @@ export function withSectionMembership(
           : part.sectionNames,
   };
 }
+
+/** Orders parts by number (numeric first), then plate: A-5 (1), A-5 (2), A-6 (1). */
+export function comparePartsByNumber(
+  a: Pick<GunplaPart, "partNumber" | "plateIndex">,
+  b: Pick<GunplaPart, "partNumber" | "plateIndex">,
+): number {
+  const aNum = /^\d+$/.test(a.partNumber) ? Number(a.partNumber) : null;
+  const bNum = /^\d+$/.test(b.partNumber) ? Number(b.partNumber) : null;
+  if (aNum != null && bNum != null && aNum !== bNum) return aNum - bNum;
+  if (aNum != null && bNum == null) return -1;
+  if (aNum == null && bNum != null) return 1;
+  const byNumber = a.partNumber.localeCompare(b.partNumber, undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+  return byNumber || (a.plateIndex ?? 1) - (b.plateIndex ?? 1);
+}
+
+/** Part number beside a runner code; a multi-plate runner adds the plate: "5 (2)". */
+export function partNumberWithPlate(
+  part: Pick<GunplaPart, "partNumber" | "plateIndex">,
+  plateCount: number,
+): string {
+  return plateCount > 1 ? `${part.partNumber} (${part.plateIndex ?? 1})` : part.partNumber;
+}
+
+/**
+ * Part numbers on a runner with no plate copy in the section yet. "Link all"
+ * links one copy per number, so this is what the button will add.
+ */
+export function unlinkedPartNumberCount(parts: GunplaPart[], sectionId: number): number {
+  const linked = new Set<string>();
+  const all = new Set<string>();
+  for (const part of parts) {
+    all.add(part.partNumber);
+    if (part.sectionIds.includes(sectionId)) linked.add(part.partNumber);
+  }
+  return all.size - linked.size;
+}

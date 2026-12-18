@@ -524,15 +524,21 @@ export const gunplaParts = pgTable(
       .references(() => gunplaRunners.id, { onDelete: "cascade" }),
     /** Number/code on the runner for this piece, e.g. "1" or "A12". */
     partNumber: varchar("part_number", { length: 32 }).notNull(),
+    /**
+     * Which physical copy of the runner this piece is on (1…runner.plate_count).
+     * A ×2 runner has two rows per part number so each copy is cut separately.
+     */
+    plateIndex: integer("plate_index").notNull().default(1),
     isCut: boolean("is_cut").notNull().default(false),
     cutAt: timestamp("cut_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    unique("gunpla_parts_kit_runner_number_unique").on(
+    unique("gunpla_parts_kit_runner_number_plate_unique").on(
       table.kitId,
       table.runnerId,
       table.partNumber,
+      table.plateIndex,
     ),
     index("gunpla_parts_kit_idx").on(table.kitId),
     index("gunpla_parts_runner_idx").on(table.runnerId),
