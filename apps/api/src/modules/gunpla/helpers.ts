@@ -130,3 +130,21 @@ export const DEFAULT_GUNPLA_KIT_STATUS: GunplaKitStatus = "not_started";
 export function isGunplaKitStatus(value: unknown): value is GunplaKitStatus {
   return typeof value === "string" && (GUNPLA_KIT_STATUSES as readonly string[]).includes(value);
 }
+
+/**
+ * When `error` (or any error in its `cause` chain) is a Postgres unique violation (23505),
+ * returns the violated constraint's name ("" if the driver did not report one); otherwise null.
+ * Drizzle wraps driver errors, so the Postgres fields usually sit on `cause`.
+ */
+export function uniqueViolationConstraint(error: unknown): string | null {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth += 1) {
+    const record = current as { code?: unknown; constraint_name?: unknown; constraint?: unknown; cause?: unknown };
+    if (record.code === "23505") {
+      const name = record.constraint_name ?? record.constraint;
+      return typeof name === "string" ? name : "";
+    }
+    current = record.cause;
+  }
+  return null;
+}

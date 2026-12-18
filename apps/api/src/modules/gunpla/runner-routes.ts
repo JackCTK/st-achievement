@@ -23,32 +23,36 @@ export const gunplaRunnerRoutes = new Elysia({ prefix: "/gunpla" })
       const plateCount = parsePlateCount(body.plateCount ?? 1);
       if (plateCount === null) throw new Error("INVALID_PLATE_COUNT");
 
-      const [dup] = await db
-        .select({ id: gunplaRunners.id })
-        .from(gunplaRunners)
-        .where(and(eq(gunplaRunners.kitId, kit.id), eq(gunplaRunners.code, code)))
-        .limit(1);
-      if (dup) throw new Error("DUPLICATE_RUNNER");
+      // Runner row, its parts and the kit timestamp commit together or not at all.
+      const runner = await db.transaction(async (tx) => {
+        const [dup] = await tx
+          .select({ id: gunplaRunners.id })
+          .from(gunplaRunners)
+          .where(and(eq(gunplaRunners.kitId, kit.id), eq(gunplaRunners.code, code)))
+          .limit(1);
+        if (dup) throw new Error("DUPLICATE_RUNNER");
 
-      const [{ maxSort } = { maxSort: -1 }] = await db
-        .select({ maxSort: sql<number>`coalesce(max(${gunplaRunners.sortOrder}), -1)` })
-        .from(gunplaRunners)
-        .where(eq(gunplaRunners.kitId, kit.id));
+        const [{ maxSort } = { maxSort: -1 }] = await tx
+          .select({ maxSort: sql<number>`coalesce(max(${gunplaRunners.sortOrder}), -1)` })
+          .from(gunplaRunners)
+          .where(eq(gunplaRunners.kitId, kit.id));
 
-      const [runner] = await db
-        .insert(gunplaRunners)
-        .values({
-          kitId: kit.id,
-          code,
-          colors: normalizeColors(body.colors),
-          plateCount,
-          pieceCountEstimate,
-          sortOrder: Number(maxSort) + 1,
-        })
-        .returning();
+        const [created] = await tx
+          .insert(gunplaRunners)
+          .values({
+            kitId: kit.id,
+            code,
+            colors: normalizeColors(body.colors),
+            plateCount,
+            pieceCountEstimate,
+            sortOrder: Number(maxSort) + 1,
+          })
+          .returning();
 
-      await syncRunnerParts(kit.id, runner.id, pieceCountEstimate);
-      await touchKit(kit.id);
+        await syncRunnerParts(kit.id, created.id, pieceCountEstimate, tx);
+        await touchKit(kit.id, tx);
+        return created;
+      });
       set.status = 201;
       const detail = await loadKitDetail(current.id, kit.id);
       return {
@@ -88,40 +92,44 @@ export const gunplaRunnerRoutes = new Elysia({ prefix: "/gunpla" })
       if (!runner) throw new Error("NOT_FOUND");
       await requireOwnedKit(current.id, runner.kitId);
 
-      const updates: Partial<typeof gunplaRunners.$inferInsert> = {};
-      if (body.code !== undefined) {
-        const code = normalizeRunnerCode(body.code);
-        if (!code) throw new Error("INVALID_RUNNER");
-        const [dup] = await db
-          .select({ id: gunplaRunners.id })
-          .from(gunplaRunners)
-          .where(
-            and(
-              eq(gunplaRunners.kitId, runner.kitId),
-              eq(gunplaRunners.code, code),
-              sql`${gunplaRunners.id} <> ${runner.id}`,
-            ),
-          )
-          .limit(1);
-        if (dup) throw new Error("DUPLICATE_RUNNER");
-        updates.code = code;
-      }
-      if (body.colors !== undefined) updates.colors = normalizeColors(body.colors);
-      if (body.plateCount !== undefined) {
-        const plateCount = parsePlateCount(body.plateCount);
-        if (plateCount === null) throw new Error("INVALID_PLATE_COUNT");
-        updates.plateCount = plateCount;
-      }
-      if (body.pieceCountEstimate !== undefined) {
-        const pieceCountEstimate = parseNonNegativeInt(body.pieceCountEstimate);
-        if (pieceCountEstimate === null) throw new Error("INVALID_AMOUNT");
-        updates.pieceCountEstimate = pieceCountEstimate;
-        await syncRunnerParts(runner.kitId, runner.id, pieceCountEstimate);
-      }
-      if (Object.keys(updates).length) {
-        await db.update(gunplaRunners).set(updates).where(eq(gunplaRunners.id, runner.id));
-        await touchKit(runner.kitId);
-      }
+      // Part sync and the runner update commit together, so a failed update never
+      // leaves parts resized without the matching piece count.
+      await db.transaction(async (tx) => {
+        const updates: Partial<typeof gunplaRunners.$inferInsert> = {};
+        if (body.code !== undefined) {
+          const code = normalizeRunnerCode(body.code);
+          if (!code) throw new Error("INVALID_RUNNER");
+          const [dup] = await tx
+            .select({ id: gunplaRunners.id })
+            .from(gunplaRunners)
+            .where(
+              and(
+                eq(gunplaRunners.kitId, runner.kitId),
+                eq(gunplaRunners.code, code),
+                sql`${gunplaRunners.id} <> ${runner.id}`,
+              ),
+            )
+            .limit(1);
+          if (dup) throw new Error("DUPLICATE_RUNNER");
+          updates.code = code;
+        }
+        if (body.colors !== undefined) updates.colors = normalizeColors(body.colors);
+        if (body.plateCount !== undefined) {
+          const plateCount = parsePlateCount(body.plateCount);
+          if (plateCount === null) throw new Error("INVALID_PLATE_COUNT");
+          updates.plateCount = plateCount;
+        }
+        if (body.pieceCountEstimate !== undefined) {
+          const pieceCountEstimate = parseNonNegativeInt(body.pieceCountEstimate);
+          if (pieceCountEstimate === null) throw new Error("INVALID_AMOUNT");
+          updates.pieceCountEstimate = pieceCountEstimate;
+          await syncRunnerParts(runner.kitId, runner.id, pieceCountEstimate, tx);
+        }
+        if (Object.keys(updates).length) {
+          await tx.update(gunplaRunners).set(updates).where(eq(gunplaRunners.id, runner.id));
+          await touchKit(runner.kitId, tx);
+        }
+      });
       return { kit: await loadKitDetail(current.id, runner.kitId) };
     },
     {

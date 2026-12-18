@@ -1,8 +1,19 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Elysia, t } from "elysia";
-import { db } from "../../db";
+import { db, type Db } from "../../db";
 import { gunplaKits, gunplaParts, gunplaRunners, gunplaSectionParts, gunplaSections } from "../../db/schema";
-import { iso, nextAppendPartNumbers, sortPartsForCountSync, summarizeParts, summarizeSections, uniqueRunnerCodes } from "./helpers";
+import {
+  iso,
+  nextAppendPartNumbers,
+  sortPartsForCountSync,
+  summarizeParts,
+  summarizeSections,
+  uniqueRunnerCodes,
+  uniqueViolationConstraint,
+} from "./helpers";
+
+/** The pool or an open transaction, so multi-step writes can share one `db.transaction()`. */
+export type DbExecutor = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export const runnerDto = t.Object({
   id: t.Number(),
@@ -105,9 +116,9 @@ export function toPartDto(
   };
 }
 
-export async function requireOwnedKit(userId: number, kitId: number) {
+export async function requireOwnedKit(userId: number, kitId: number, exec: DbExecutor = db) {
   if (!Number.isFinite(kitId) || kitId <= 0) throw new Error("NOT_FOUND");
-  const [kit] = await db
+  const [kit] = await exec
     .select()
     .from(gunplaKits)
     .where(and(eq(gunplaKits.id, kitId), eq(gunplaKits.userId, userId)))
@@ -116,28 +127,43 @@ export async function requireOwnedKit(userId: number, kitId: number) {
   return kit;
 }
 
-export async function touchKit(kitId: number) {
-  await db
+export async function touchKit(kitId: number, exec: DbExecutor = db) {
+  await exec
     .update(gunplaKits)
     .set({ updatedAt: new Date() })
     .where(eq(gunplaKits.id, kitId));
 }
 
-export async function linkedPartIds(partIds: number[]): Promise<Set<number>> {
+export async function linkedPartIds(
+  partIds: number[],
+  exec: DbExecutor = db,
+): Promise<Set<number>> {
   if (!partIds.length) return new Set();
-  const rows = await db
+  const rows = await exec
     .select({ partId: gunplaSectionParts.partId })
     .from(gunplaSectionParts)
     .where(inArray(gunplaSectionParts.partId, partIds));
   return new Set(rows.map((row) => row.partId));
 }
 
+/**
+ * Brings a runner's part rows to `targetCount` (append new numbers / trim unlinked tail).
+ * Call it inside a transaction: it locks the runner row so concurrent syncs of the same
+ * runner run one after another instead of racing on part numbers.
+ */
 export async function syncRunnerParts(
   kitId: number,
   runnerId: number,
   targetCount: number,
+  exec: DbExecutor = db,
 ) {
-  const existing = await db
+  await exec
+    .select({ id: gunplaRunners.id })
+    .from(gunplaRunners)
+    .where(eq(gunplaRunners.id, runnerId))
+    .for("update");
+
+  const existing = await exec
     .select()
     .from(gunplaParts)
     .where(and(eq(gunplaParts.kitId, kitId), eq(gunplaParts.runnerId, runnerId)));
@@ -146,10 +172,13 @@ export async function syncRunnerParts(
   if (targetCount < sorted.length) {
     const keep = sorted.slice(0, targetCount);
     const remove = sorted.slice(targetCount);
-    const linked = await linkedPartIds(remove.map((part) => part.id));
+    const linked = await linkedPartIds(
+      remove.map((part) => part.id),
+      exec,
+    );
     if (linked.size > 0) throw new Error("PARTS_LINKED");
     if (remove.length) {
-      await db.delete(gunplaParts).where(
+      await exec.delete(gunplaParts).where(
         inArray(
           gunplaParts.id,
           remove.map((part) => part.id),
@@ -165,7 +194,7 @@ export async function syncRunnerParts(
       targetCount - sorted.length,
     );
     if (numbers.length) {
-      await db.insert(gunplaParts).values(
+      await exec.insert(gunplaParts).values(
         numbers.map((partNumber) => ({
           kitId,
           runnerId,
@@ -304,8 +333,23 @@ export async function loadKitDetail(userId: number, kitId: number) {
   };
 }
 
+/** Unique constraints a concurrent request can trip, mapped to the matching friendly 409. */
+const UNIQUE_CONFLICT_MESSAGES: Record<string, string> = {
+  gunpla_runners_kit_code_unique: "Runner code already exists on this kit",
+  gunpla_parts_kit_runner_number_unique: "That runner part number is already used",
+};
+
 export const gunplaErrors = new Elysia({ name: "gunpla-errors" })
   .onError({ as: "scoped" }, ({ error, set }) => {
+    // A request that lost a race to a concurrent one hits the unique constraint
+    // after its own duplicate check passed: that is a conflict, not a server error.
+    const constraint = uniqueViolationConstraint(error);
+    if (constraint !== null) {
+      set.status = 409;
+      return {
+        error: UNIQUE_CONFLICT_MESSAGES[constraint] ?? "This change conflicts with another one; reload and try again",
+      };
+    }
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       set.status = 401;
       return { error: "Unauthorized" };
