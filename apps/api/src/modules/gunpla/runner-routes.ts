@@ -49,7 +49,7 @@ export const gunplaRunnerRoutes = new Elysia({ prefix: "/gunpla" })
           })
           .returning();
 
-        await syncRunnerParts(kit.id, created.id, pieceCountEstimate, tx);
+        await syncRunnerParts(kit.id, created.id, pieceCountEstimate, plateCount, tx);
         await touchKit(kit.id, tx);
         return created;
       });
@@ -63,7 +63,7 @@ export const gunplaRunnerRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Add a runner and materialize 1…N parts from piece count",
+        summary: "Add a runner and materialize 1…N parts on each plate from piece count",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
@@ -123,7 +123,16 @@ export const gunplaRunnerRoutes = new Elysia({ prefix: "/gunpla" })
           const pieceCountEstimate = parseNonNegativeInt(body.pieceCountEstimate);
           if (pieceCountEstimate === null) throw new Error("INVALID_AMOUNT");
           updates.pieceCountEstimate = pieceCountEstimate;
-          await syncRunnerParts(runner.kitId, runner.id, pieceCountEstimate, tx);
+        }
+        if (updates.pieceCountEstimate !== undefined || updates.plateCount !== undefined) {
+          // A plate count change alone keeps the current part numbers (null).
+          await syncRunnerParts(
+            runner.kitId,
+            runner.id,
+            updates.pieceCountEstimate ?? null,
+            updates.plateCount ?? runner.plateCount,
+            tx,
+          );
         }
         if (Object.keys(updates).length) {
           await tx.update(gunplaRunners).set(updates).where(eq(gunplaRunners.id, runner.id));
@@ -135,7 +144,7 @@ export const gunplaRunnerRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Update runner; piece count syncs part rows (append / guarded trim)",
+        summary: "Update runner; piece and plate count sync part rows (append / guarded trim)",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),

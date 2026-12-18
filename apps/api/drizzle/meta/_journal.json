@@ -253,6 +253,13 @@
       "when": 1796300000000,
       "tag": "0035_token_version",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796400000000,
+      "tag": "0036_gunpla_part_plates",
+      "breakpoints": true
     }
   ]
 }

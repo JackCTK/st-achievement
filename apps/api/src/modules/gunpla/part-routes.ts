@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { gunplaParts, gunplaSectionParts, gunplaSections } from "../../db/schema";
@@ -25,11 +25,12 @@ export const gunplaPartRoutes = new Elysia({ prefix: "/gunpla" })
       if (!part) throw new Error("NOT_FOUND");
       await requireOwnedKit(current.id, part.kitId);
 
-      const updates: Partial<typeof gunplaParts.$inferInsert> = {};
+      let renameTo: string | null = null;
 
       if (body.partNumber !== undefined) {
         const partNumber = normalizePartNumber(body.partNumber);
         if (!partNumber) throw new Error("INVALID_PART");
+        // Every plate copy carries the same number, so a rename moves them all.
         const [dup] = await db
           .select({ id: gunplaParts.id })
           .from(gunplaParts)
@@ -38,12 +39,12 @@ export const gunplaPartRoutes = new Elysia({ prefix: "/gunpla" })
               eq(gunplaParts.kitId, part.kitId),
               eq(gunplaParts.runnerId, part.runnerId),
               eq(gunplaParts.partNumber, partNumber),
-              sql`${gunplaParts.id} <> ${part.id}`,
+              ne(gunplaParts.partNumber, part.partNumber),
             ),
           )
           .limit(1);
         if (dup) throw new Error("DUPLICATE_PART");
-        updates.partNumber = partNumber;
+        if (partNumber !== part.partNumber) renameTo = partNumber;
       }
 
       if (body.linkSectionId !== undefined) {
@@ -76,8 +77,17 @@ export const gunplaPartRoutes = new Elysia({ prefix: "/gunpla" })
           );
       }
 
-      if (Object.keys(updates).length) {
-        await db.update(gunplaParts).set(updates).where(eq(gunplaParts.id, part.id));
+      if (renameTo) {
+        await db
+          .update(gunplaParts)
+          .set({ partNumber: renameTo })
+          .where(
+            and(
+              eq(gunplaParts.kitId, part.kitId),
+              eq(gunplaParts.runnerId, part.runnerId),
+              eq(gunplaParts.partNumber, part.partNumber),
+            ),
+          );
       }
       await touchKit(part.kitId);
       return { kit: await loadKitDetail(current.id, part.kitId) };
@@ -85,7 +95,7 @@ export const gunplaPartRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Rename a part and/or add/remove a section membership",
+        summary: "Rename a part (all plate copies) and/or add/remove a section membership",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
@@ -127,7 +137,7 @@ export const gunplaPartRoutes = new Elysia({ prefix: "/gunpla" })
     {
       detail: {
         tags: ["Gunpla"],
-        summary: "Mark a part cut (or uncut) — kit-wide status",
+        summary: "Mark one plate copy of a part cut (or uncut) — kit-wide status",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),

@@ -6,6 +6,9 @@ import {
   normalizePartNumber,
   normalizeRunnerCode,
   parsePlateCount,
+  partLabel,
+  pickPlateCopy,
+  planRunnerPartSync,
   sortPartsForCountSync,
   summarizeParts,
   uniqueViolationConstraint,
@@ -68,6 +71,75 @@ describe("gunpla kit status", () => {
     expect(isGunplaKitStatus("done")).toBe(false);
     expect(isGunplaKitStatus("")).toBe(false);
     expect(isGunplaKitStatus(null)).toBe(false);
+  });
+
+  test("part label shows the plate only for multi-plate runners", () => {
+    expect(partLabel("A", "5", 1, 1)).toBe("A-5");
+    expect(partLabel("A", "5", 1, 2)).toBe("A-5 (1)");
+    expect(partLabel("A", "5", 2, 2)).toBe("A-5 (2)");
+  });
+
+  test("pickPlateCopy prefers the lowest unlinked plate, else plate 1", () => {
+    const copies = [
+      { id: 12, plateIndex: 2 },
+      { id: 11, plateIndex: 1 },
+    ];
+    expect(pickPlateCopy(copies, new Set())?.id).toBe(11);
+    expect(pickPlateCopy(copies, new Set([11]))?.id).toBe(12);
+    expect(pickPlateCopy(copies, new Set([11, 12]))?.id).toBe(11);
+    expect(pickPlateCopy([], new Set())).toBeNull();
+  });
+
+  describe("planRunnerPartSync", () => {
+    const part = (id: number, partNumber: string, plateIndex: number) => ({
+      id,
+      partNumber,
+      plateIndex,
+    });
+
+    test("new runner ×2 creates every number on both plates", () => {
+      const plan = planRunnerPartSync([], 2, 2);
+      expect(plan.remove).toEqual([]);
+      expect(plan.insert).toEqual([
+        { partNumber: "1", plateIndex: 1 },
+        { partNumber: "2", plateIndex: 1 },
+        { partNumber: "1", plateIndex: 2 },
+        { partNumber: "2", plateIndex: 2 },
+      ]);
+    });
+
+    test("raising the plate count copies plate 1's numbers", () => {
+      const plan = planRunnerPartSync([part(1, "1", 1), part(2, "B3", 1)], null, 2);
+      expect(plan.remove).toEqual([]);
+      expect(plan.insert).toEqual([
+        { partNumber: "1", plateIndex: 2 },
+        { partNumber: "B3", plateIndex: 2 },
+      ]);
+    });
+
+    test("lowering the plate count removes the extra plate", () => {
+      const existing = [part(1, "1", 1), part(2, "1", 2)];
+      const plan = planRunnerPartSync(existing, null, 1);
+      expect(plan.remove.map((row) => row.id)).toEqual([2]);
+      expect(plan.insert).toEqual([]);
+    });
+
+    test("trimming the piece count trims every plate", () => {
+      const existing = [
+        part(1, "1", 1),
+        part(2, "2", 1),
+        part(3, "1", 2),
+        part(4, "2", 2),
+      ];
+      const plan = planRunnerPartSync(existing, 1, 2);
+      expect(plan.remove.map((row) => row.id).sort()).toEqual([2, 4]);
+      expect(plan.insert).toEqual([]);
+    });
+
+    test("in-sync runner needs no change", () => {
+      const existing = [part(1, "1", 1), part(2, "1", 2)];
+      expect(planRunnerPartSync(existing, 1, 2)).toEqual({ remove: [], insert: [] });
+    });
   });
 });
 
