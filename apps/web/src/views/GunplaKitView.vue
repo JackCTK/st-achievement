@@ -38,6 +38,8 @@ const kit = ref<GunplaKitDetail | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const busy = ref(false);
+/** Summary tab: hide sections whose every linked part is cut. */
+const hideDoneSections = ref(false);
 
 const activeSectionId = ref<number | null>(null);
 const sectionStep = ref<SectionStep>("list");
@@ -190,6 +192,12 @@ const summaryBySection = computed(() => {
     };
   });
 });
+
+const visibleSummaryBlocks = computed(() =>
+  hideDoneSections.value
+    ? summaryBySection.value.filter((block) => !block.section.isComplete)
+    : summaryBySection.value,
+);
 
 const kitStatusOptions = computed(() => [
   { label: t("gunpla.statusNotStarted"), value: "not_started" as const },
@@ -1234,16 +1242,51 @@ onMounted(async () => {
           {{ t("gunpla.summaryTitle") }}
         </h2>
         <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.summaryHint") }}</p>
+        <label
+          v-if="summaryBySection.length"
+          for="summary-hide-done"
+          class="mt-3 flex items-center gap-2 text-sm text-[color:var(--color-ink)]"
+        >
+          <Checkbox v-model="hideDoneSections" inputId="summary-hide-done" binary />
+          {{ t("gunpla.summaryHideDone") }}
+        </label>
 
         <div class="mt-4 space-y-4">
           <article
-            v-for="block in summaryBySection"
+            v-for="block in visibleSummaryBlocks"
             :key="block.section.id"
-            class="rounded-[6px] border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4"
+            class="rounded-[6px] border-[2px] p-4"
+            :class="
+              block.section.isComplete
+                ? 'border-[#3ecf8e] bg-[color:var(--color-bg)]'
+                : 'border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)]'
+            "
           >
-            <h3 class="m-0 text-base font-bold text-[color:var(--color-ink)]">
-              {{ block.section.name }}
-            </h3>
+            <div class="flex items-start justify-between gap-3">
+              <h3 class="m-0 text-base font-bold text-[color:var(--color-ink)]">
+                <i
+                  v-if="block.section.isComplete"
+                  class="pi pi-check-circle mr-1 text-[#3ecf8e]"
+                  aria-hidden="true"
+                />
+                {{ block.section.name }}
+              </h3>
+              <ctk-badge v-if="block.section.isComplete" variant="success">
+                {{ t("gunpla.summaryDone") }}
+              </ctk-badge>
+            </div>
+            <ctk-progress
+              v-if="block.section.partCount"
+              class="mt-2 block"
+              :value.prop="(block.section.cutCount / block.section.partCount) * 100"
+              :max.prop="100"
+              :label="
+                t('gunpla.summaryCutCount', {
+                  cut: block.section.cutCount,
+                  total: block.section.partCount,
+                })
+              "
+            />
             <p
               v-if="!block.runners.length"
               class="mt-2 text-sm text-[color:var(--color-mist)]"
@@ -1273,15 +1316,33 @@ onMounted(async () => {
                   "
                 />
                 <div class="min-w-0 flex-1">
-                  <p class="m-0 font-semibold text-[color:var(--color-ink)]">
+                  <p class="m-0 flex flex-wrap items-center gap-2 font-semibold text-[color:var(--color-ink)]">
                     {{ runnerTitle(runner) }}
+                    <span
+                      class="text-xs font-semibold"
+                      :class="runner.allCut ? 'text-[#1f9d63]' : 'text-[color:var(--color-mist)]'"
+                    >
+                      <i v-if="runner.allCut" class="pi pi-check mr-0.5 text-[10px]" aria-hidden="true" />
+                      {{
+                        runner.allCut
+                          ? t("gunpla.summaryDone")
+                          : t("gunpla.summaryCutCount", {
+                              cut: runner.cutCount,
+                              total: runner.partIds.length,
+                            })
+                      }}
+                    </span>
                   </p>
                   <p class="m-0 mt-0.5 text-sm">
                     <RunnerColorDots :colors="runner.colors" />
                   </p>
                   <ul class="m-0 mt-2 flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
                     <li v-for="part in runner.parts" :key="part.id">
-                      <label :for="`summary-part-cut-${part.id}`" class="flex items-center gap-1.5 text-sm text-[color:var(--color-ink)]">
+                      <label
+                        :for="`summary-part-cut-${part.id}`"
+                        class="flex items-center gap-1.5 text-sm"
+                        :class="part.isCut ? 'text-[color:var(--color-mist)] line-through' : 'text-[color:var(--color-ink)]'"
+                      >
                         <Checkbox
                           :inputId="`summary-part-cut-${part.id}`"
                           binary
@@ -1289,7 +1350,7 @@ onMounted(async () => {
                           :aria-label="t('gunpla.summaryPartCut', { number: partNumberWithPlate(part, runner.plateCount) })"
                           @update:model-value="(value: boolean) => setCut(part, value)"
                         />
-                        {{ t("gunpla.summaryPartCut", { number: partNumberWithPlate(part, runner.plateCount) }) }}
+                        {{ partNumberWithPlate(part, runner.plateCount) }}
                       </label>
                     </li>
                   </ul>
@@ -1299,6 +1360,12 @@ onMounted(async () => {
           </article>
           <p v-if="!summaryBySection.length" class="text-sm text-[color:var(--color-mist)]">
             {{ t("gunpla.overviewNoSections") }}
+          </p>
+          <p
+            v-else-if="!visibleSummaryBlocks.length"
+            class="text-sm text-[color:var(--color-mist)]"
+          >
+            {{ t("gunpla.summaryAllDone") }}
           </p>
         </div>
       </section>
