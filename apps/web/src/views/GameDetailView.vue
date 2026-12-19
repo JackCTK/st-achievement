@@ -167,9 +167,9 @@ onMounted(async () => {
 
     <template v-else-if="game">
       <section
-        class="overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]"
+        class="grid overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)] md:grid-cols-2"
       >
-        <div class="flex min-h-48 items-center justify-center bg-[color:var(--color-bg-soft)] sm:min-h-64">
+        <div class="flex aspect-[460/215] items-center justify-center bg-[color:var(--color-bg-soft)]">
           <img
             v-if="game.headerImage && !imageFailed"
             :src="game.headerImage"
@@ -177,12 +177,12 @@ onMounted(async () => {
             width="460"
             height="215"
             fetchpriority="high"
-            class="block max-h-[32rem] w-full object-contain"
+            class="block h-full w-full object-cover"
             @error="imageFailed = true"
           />
           <div
             v-else
-            class="flex h-48 w-full items-center justify-center text-[color:var(--color-mist)] sm:h-64"
+            class="flex h-full w-full items-center justify-center text-[color:var(--color-mist)]"
             role="img"
             :aria-label="game.name"
           >
@@ -190,7 +190,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="p-4 sm:p-8">
+        <div class="flex flex-col justify-center p-4 sm:p-8">
           <p
             class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.25em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.3em]"
           >
@@ -202,21 +202,29 @@ onMounted(async () => {
             {{ game.name }}
           </h1>
           <div
-            class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[color:var(--color-mist)] sm:mt-4 sm:gap-4 sm:text-sm"
+            class="mt-4 grid grid-cols-2 gap-2 text-xs text-[color:var(--color-mist)] sm:gap-3 sm:text-sm"
           >
-            <span>{{ t("gameDetail.played", { playtime: formatPlaytime(game.playtimeMinutes) }) }}</span>
-            <span>{{
-              t("gameDetail.unlocked", {
-                unlocked: game.achievementsUnlocked,
-                total: game.achievementsTotal,
-              })
-            }}</span>
-            <span>{{ t("gameDetail.lastPlayed", { when: formatLastPlayed(game.lastPlayedAt) }) }}</span>
-            <ctk-badge v-if="isLikelyFamilyShared(game)" variant="muted">
-              {{ t("gameDetail.familyShare") }}
-            </ctk-badge>
+            <span class="rounded-md bg-[color:var(--color-bg-soft)] p-3">
+              {{ t("gameDetail.played", { playtime: formatPlaytime(game.playtimeMinutes) }) }}
+            </span>
+            <span class="rounded-md bg-[color:var(--color-bg-soft)] p-3">
+              {{
+                t("gameDetail.unlocked", {
+                  unlocked: game.achievementsUnlocked,
+                  total: game.achievementsTotal,
+                })
+              }}
+            </span>
+            <span class="rounded-md bg-[color:var(--color-bg-soft)] p-3">
+              {{ t("gameDetail.lastPlayed", { when: formatLastPlayed(game.lastPlayedAt) }) }}
+            </span>
+            <div v-if="isLikelyFamilyShared(game)" class="flex items-center">
+              <ctk-badge variant="muted">
+                {{ t("gameDetail.familyShare") }}
+              </ctk-badge>
+            </div>
           </div>
-          <div class="mt-4 max-w-2xl sm:mt-6">
+          <div class="mt-4 sm:mt-6">
             <div
               class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-[family-name:var(--font-display)] text-sm text-[color:var(--color-foam)] sm:text-base"
             >
