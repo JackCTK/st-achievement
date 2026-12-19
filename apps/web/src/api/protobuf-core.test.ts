@@ -95,6 +95,26 @@ describe("generic decode", () => {
     expect(decoded.item.seasons[0]!.watchedAt).toBeNull();
   });
 
+  test("keeps a large custom provider id exact (bigger than int32)", () => {
+    const customId = -1797676720879005;
+    const bytes = encode("watchlist.DetailResponse", {
+      item: {
+        id: 2,
+        title: "Show",
+        providers: [
+          { id: 8, name: "Netflix", offerType: "flatrate", custom: false },
+          { id: customId, name: "My NAS", offerType: "flatrate", custom: true },
+        ],
+      },
+    });
+    const decoded = decodeMessage<{ item: { providers: Array<{ id: number }> } }>(
+      root,
+      "watchlist.DetailResponse",
+      bytes,
+    );
+    expect(decoded.item.providers.map((row) => row.id)).toEqual([8, customId]);
+  });
+
   test("a zero value on an optional field stays 0, not null", () => {
     const bytes = encode("watchlist.SearchResponse", {
       results: [{ title: "x", year: 0, rating: 0 }],
