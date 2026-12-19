@@ -13,8 +13,10 @@ import {
 } from "../api/client";
 import { getToken } from "../auth/token";
 import { AppShell, Breadcrumb, PageHeader, RunnerColorDots, RunnerColorPicker } from "../design-system";
+import GunplaDeleteKitDialog from "../components/GunplaDeleteKitDialog.vue";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
+import { matchesDeleteConfirm } from "../lib/delete-confirm";
 import { useSavedColors } from "../lib/gunpla-saved-colors";
 import {
   comparePartsByNumber,
@@ -73,6 +75,10 @@ const runnerCount = ref(0);
 const sectionName = ref("");
 
 const deleteKitOpen = ref(false);
+const deleteKitConfirm = ref("");
+const canDeleteKit = computed(() =>
+  matchesDeleteConfirm(deleteKitConfirm.value, kit.value?.name ?? ""),
+);
 const deleteSectionTarget = ref<GunplaSection | null>(null);
 const deleteRunnerId = ref<number | null>(null);
 const duplicateSectionTarget = ref<GunplaSection | null>(null);
@@ -893,16 +899,27 @@ async function confirmDeleteRunner() {
   }
 }
 
+function openDeleteKit() {
+  deleteKitConfirm.value = "";
+  deleteKitOpen.value = true;
+}
+
+function closeDeleteKit() {
+  deleteKitOpen.value = false;
+  deleteKitConfirm.value = "";
+}
+
 async function confirmDeleteKit() {
+  if (!canDeleteKit.value || busy.value) return;
   busy.value = true;
   try {
     await api.deleteGunplaKit(kitId.value);
+    closeDeleteKit();
     await router.replace({ name: "gunpla" });
   } catch (e) {
     showError(errorMessage(e, t("common.saveFailed")));
   } finally {
     busy.value = false;
-    deleteKitOpen.value = false;
   }
 }
 
@@ -951,7 +968,7 @@ onMounted(async () => {
           outlined
           icon="pi pi-trash"
           :aria-label="t('common.delete')"
-          @click="deleteKitOpen = true"
+          @click="openDeleteKit"
         />
       </template>
     </PageHeader>
@@ -1806,13 +1823,14 @@ onMounted(async () => {
       </section>
     </template>
 
-    <Dialog v-model:visible="deleteKitOpen" modal :header="t('gunpla.deleteKitHeader')">
-      <p class="m-0 text-sm">{{ t("gunpla.deleteKitBody") }}</p>
-      <template #footer>
-        <Button :label="t('common.cancel')" severity="secondary" outlined @click="deleteKitOpen = false" />
-        <Button :label="t('common.delete')" severity="danger" :loading="busy" @click="confirmDeleteKit" />
-      </template>
-    </Dialog>
+    <GunplaDeleteKitDialog
+      :visible="deleteKitOpen"
+      v-model:confirm-text="deleteKitConfirm"
+      :kit-name="kit?.name ?? ''"
+      :loading="busy"
+      @update:visible="(value: boolean) => (value ? openDeleteKit() : closeDeleteKit())"
+      @confirm="confirmDeleteKit"
+    />
 
     <Dialog
       :visible="Boolean(deleteSectionTarget)"
