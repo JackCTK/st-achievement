@@ -15,5 +15,8 @@
     "db:generate": "bun run --filter api db:generate",
     "db:migrate": "bun run --filter api db:migrate",
     "db:push": "bun run --filter api db:push"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
   }
 }

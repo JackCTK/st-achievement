@@ -19,16 +19,16 @@
     "@elysiajs/jwt": "^1.4.2",
     "@elysiajs/openapi": "^1.4.17",
     "drizzle-orm": "^0.45.4",
-    "elysia": "^1.4.32",
+    "elysia": "^1.4.33",
     "postgres": "^4.1.1",
     "protobufjs": "8",
     "sharp": "^0.35.5",
     "web-push": "^4.0.0"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.5.0",
     "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11",
-    "typescript": "^5.9.3"
+    "typescript": "^7.1.2"
   }
 }
