@@ -386,6 +386,7 @@
     "metaUpdated": "อัปเดต {count} เรื่อง",
     "metaUpToDate": "ข้อมูลครบแล้ว",
     "metaFailed": "ดึงข้อมูลไม่สำเร็จ",
+    "metaRefreshed": "อัปเดตข้อมูลแล้ว",
     "addHeader": "เพิ่มในรายการดู",
     "searchPlaceholder": "ค้นหาชื่อ…",
     "removeTitle": "ลบเรื่องนี้?",

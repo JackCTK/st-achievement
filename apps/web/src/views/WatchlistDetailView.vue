@@ -157,6 +157,24 @@ async function loadItem() {
   }
 }
 
+const refreshingMeta = ref(false);
+
+async function getMetaData() {
+  const current = item.value;
+  if (!current || refreshingMeta.value) return;
+  refreshingMeta.value = true;
+  try {
+    await api.refreshWatchlistMeta(false, current.id);
+    const data = await api.getWatchlistItem(current.id);
+    item.value = data.item;
+    showSuccess(t("watchlist.metaRefreshed"));
+  } catch (e) {
+    showError(errorMessage(e, t("watchlist.metaFailed")));
+  } finally {
+    refreshingMeta.value = false;
+  }
+}
+
 async function toggleWatched() {
   const current = item.value;
   if (!current || busy.value) return;
@@ -412,6 +430,17 @@ onMounted(async () => {
                 :icon="item.isWatched ? 'pi pi-eye-slash' : 'pi pi-check'"
                 :loading="busy"
                 @click="toggleWatched"
+              />
+              <Button
+                v-if="item.externalSource !== 'manual'"
+                type="button"
+                severity="secondary"
+                outlined
+                icon="pi pi-refresh"
+                :label="t('watchlist.getMeta')"
+                :loading="refreshingMeta"
+                :disabled="busy || refreshingMeta"
+                @click="getMetaData"
               />
               <Button
                 type="button"
