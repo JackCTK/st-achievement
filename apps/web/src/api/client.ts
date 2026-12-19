@@ -985,10 +985,10 @@ export const api = {
         body: JSON.stringify({ isWatched }),
       },
     ),
-  refreshWatchlistMeta: (onlyMissing = true) =>
+  refreshWatchlistMeta: (onlyMissing = true, itemId?: number) =>
     request<{ updated: number; total: number }>("/watchlist/refresh-meta", {
       method: "POST",
-      body: JSON.stringify({ onlyMissing }),
+      body: JSON.stringify({ onlyMissing, itemId }),
     }),
   deleteWatchlistItem: (id: number) =>
     request<void>(`/watchlist/${id}`, { method: "DELETE" }),

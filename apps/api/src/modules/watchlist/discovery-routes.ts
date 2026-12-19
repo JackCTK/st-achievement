@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { watchlistItems } from "../../db/schema";
@@ -86,12 +86,18 @@ export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
     "/refresh-meta",
     async ({ user, body }) => {
       const current = requireUser(user);
-      const onlyMissing = body?.onlyMissing !== false;
+      const itemId = body?.itemId;
+      // A single item is a manual request from its detail page, so always refetch it.
+      const onlyMissing = itemId === undefined && body?.onlyMissing !== false;
 
       const rows = await db
         .select()
         .from(watchlistItems)
-        .where(eq(watchlistItems.userId, current.id));
+        .where(
+          itemId === undefined
+            ? eq(watchlistItems.userId, current.id)
+            : and(eq(watchlistItems.userId, current.id), eq(watchlistItems.id, itemId)),
+        );
 
       const tvTmdbIds = rows
         .filter((row) => row.mediaType === "tv" && row.externalSource === "tmdb")
@@ -175,6 +181,7 @@ export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
       body: t.Optional(
         t.Object({
           onlyMissing: t.Optional(t.Boolean()),
+          itemId: t.Optional(t.Integer({ minimum: 1 })),
         }),
       ),
       response: {
