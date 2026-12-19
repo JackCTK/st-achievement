@@ -21,7 +21,7 @@ const createOpen = ref(false);
 const creating = ref(false);
 const formName = ref("");
 const formNotes = ref("");
-const statusFilter = ref<"all" | GunplaKitStatus>("all");
+const statusFilter = ref<"all" | GunplaKitStatus>("building");
 
 const statusTabs = computed(() => {
   const count = (status: GunplaKitStatus) =>
