@@ -51,6 +51,52 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
       },
     },
   )
+  .put(
+    "/kits/:id/sections/order",
+    async ({ user, params, body }) => {
+      const current = requireUser(user);
+      const kit = await requireOwnedKit(current.id, Number(params.id));
+      const existing = await db
+        .select({ id: gunplaSections.id })
+        .from(gunplaSections)
+        .where(eq(gunplaSections.kitId, kit.id));
+      // The list must name every section of the kit exactly once: a stale
+      // client that missed an add or delete gets a conflict, not a half order.
+      const ids = body.sectionIds;
+      const known = new Set(existing.map((row) => row.id));
+      if (
+        ids.length !== known.size ||
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => !known.has(id))
+      ) {
+        throw new Error("STALE_ORDER");
+      }
+      await db.transaction(async (tx) => {
+        for (const [index, id] of ids.entries()) {
+          await tx
+            .update(gunplaSections)
+            .set({ sortOrder: index })
+            .where(and(eq(gunplaSections.id, id), eq(gunplaSections.kitId, kit.id)));
+        }
+        await touchKit(kit.id, tx);
+      });
+      return { kit: await loadKitDetail(current.id, kit.id) };
+    },
+    {
+      detail: {
+        tags: ["Gunpla"],
+        summary: "Reorder a kit's body sections (send every section id in the new order)",
+        security: [{ bearerAuth: [] }],
+      },
+      params: t.Object({ id: t.String() }),
+      body: t.Object({
+        sectionIds: t.Array(t.Number(), { maxItems: 500 }),
+      }),
+      response: {
+        200: t.Object({ kit: kitDetailDto }),
+      },
+    },
+  )
   .post(
     "/sections/:id/duplicate",
     async ({ user, params, body, set }) => {

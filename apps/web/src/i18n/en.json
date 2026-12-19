@@ -222,8 +222,6 @@
     "chooseRunner": "Choose a runner",
     "chooseRunnerHint": "One plate at a time. You’ll return here to pick the next.",
     "searchParts": "Search part codes…",
-    "linkAllEmpty": "Link remaining on this plate ({count})",
-    "linkedEmpty": "Remaining parts linked",
     "donePickAnother": "Done — pick another runner",
     "noMatchingParts": "No parts match this search.",
     "duplicateSection": "Duplicate section",

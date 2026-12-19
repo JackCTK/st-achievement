@@ -14,6 +14,7 @@ export const gunplaProtobufRoutes: Record<string, string> = {
   "POST /gunpla/kits/:id/runners": "gunpla.GunplaRunnerCreateResponse",
   "PATCH /gunpla/runners/:id": "gunpla.GunplaKitResponse",
   "POST /gunpla/kits/:id/sections": "gunpla.GunplaSectionMutationResponse",
+  "PUT /gunpla/kits/:id/sections/order": "gunpla.GunplaKitResponse",
   "POST /gunpla/sections/:id/duplicate": "gunpla.GunplaSectionMutationResponse",
   "PATCH /gunpla/sections/:id": "gunpla.GunplaKitResponse",
   "POST /gunpla/sections/:id/link-empty": "gunpla.GunplaKitResponse",

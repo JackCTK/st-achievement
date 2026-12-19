@@ -19,7 +19,6 @@ import { useSavedColors } from "../lib/gunpla-saved-colors";
 import {
   comparePartsByNumber,
   partNumberWithPlate,
-  unlinkedPartNumberCount,
   withPatchedParts,
   withSectionMembership,
 } from "../lib/gunpla-kit";
@@ -123,15 +122,6 @@ const linkParts = computed(() => {
       );
     })
     .toSorted(comparePartsByNumber);
-});
-
-/** Parts on this runner not yet linked to the active section. */
-const emptyOnLinkRunnerCount = computed(() => {
-  if (!kit.value || linkRunnerId.value == null || activeSectionId.value == null) return 0;
-  return unlinkedPartNumberCount(
-    kit.value.parts.filter((part) => part.runnerId === linkRunnerId.value),
-    activeSectionId.value,
-  );
 });
 
 const overviewLabel = computed(() => {
@@ -515,23 +505,6 @@ async function setPartLinked(part: GunplaPart, linked: boolean) {
     });
   } catch (e) {
     showError(errorMessage(e, t("common.saveFailed")));
-  }
-}
-
-async function linkAllEmpty() {
-  if (!activeSectionId.value || linkRunnerId.value == null) return;
-  busy.value = true;
-  try {
-    const { kit: next } = await api.linkGunplaEmptyParts(
-      activeSectionId.value,
-      linkRunnerId.value,
-    );
-    applyKit(next);
-    showSuccess(t("gunpla.linkedEmpty"));
-  } catch (e) {
-    showError(errorMessage(e, t("common.saveFailed")));
-  } finally {
-    busy.value = false;
   }
 }
 
@@ -1160,16 +1133,6 @@ onMounted(async () => {
             @ctk-input="onPartSearch"
           />
 
-          <Button
-            type="button"
-            class="mt-3 w-full"
-            severity="secondary"
-            outlined
-            :label="t('gunpla.linkAllEmpty', { count: emptyOnLinkRunnerCount })"
-            :disabled="busy || emptyOnLinkRunnerCount === 0"
-            :loading="busy"
-            @click="linkAllEmpty"
-          />
 
           <ul class="mt-4 space-y-2">
             <li
@@ -1226,13 +1189,16 @@ onMounted(async () => {
             </li>
           </ul>
 
-          <Button
-            type="button"
-            class="mt-4 w-full"
-            severity="secondary"
-            :label="t('gunpla.donePickAnother')"
-            @click="sectionStep = 'pick-runner'; linkRunnerId = null; partSearch = ''"
-          />
+          <!-- Pinned to the viewport bottom so a long runner never needs a scroll to move on. -->
+          <div class="gunpla-done-bar">
+            <Button
+              type="button"
+              class="w-full"
+              severity="secondary"
+              :label="t('gunpla.donePickAnother')"
+              @click="sectionStep = 'pick-runner'; linkRunnerId = null; partSearch = ''"
+            />
+          </div>
         </template>
       </section>
 
