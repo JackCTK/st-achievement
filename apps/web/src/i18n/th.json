@@ -382,6 +382,10 @@
   "watchlist": {
     "eyebrow": "รายการดู",
     "title": "รายการหนังและซีรีส์",
+    "getMeta": "ดึงข้อมูลเมตา",
+    "metaUpdated": "อัปเดต {count} เรื่อง",
+    "metaUpToDate": "ข้อมูลครบแล้ว",
+    "metaFailed": "ดึงข้อมูลไม่สำเร็จ",
     "addHeader": "เพิ่มในรายการดู",
     "searchPlaceholder": "ค้นหาชื่อ…",
     "removeTitle": "ลบเรื่องนี้?",

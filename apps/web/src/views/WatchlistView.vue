@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
@@ -23,7 +23,7 @@ const PAGE_SIZE = 24;
 const router = useRouter();
 const { t } = useI18n();
 const { isAuthenticated, bootstrap, loading: authLoading } = useAuth();
-const { showError } = useAppToast();
+const { showError, showSuccess } = useAppToast();
 
 const items = ref<WatchlistListItem[]>([]);
 const totalCount = ref(0);
@@ -175,7 +175,7 @@ function resultKey(result: WatchlistSearchResult): string {
   return `${result.mediaType}:${result.externalSource}:${result.externalId}`;
 }
 
-async function loadList(opts: { refreshMissing?: boolean; silent?: boolean } = {}) {
+async function loadList(opts: { silent?: boolean } = {}) {
   if (!opts.silent) {
     loading.value = true;
     error.value = null;
@@ -210,25 +210,25 @@ async function loadList(opts: { refreshMissing?: boolean; silent?: boolean } = {
   } finally {
     if (!opts.silent) loading.value = false;
   }
-
-  if (opts.refreshMissing) {
-    // Let posters finish loading first; this call can take seconds and competes for bandwidth.
-    refreshTimer = window.setTimeout(() => void refreshMissingInBackground(), REFRESH_META_DELAY_MS);
-  }
 }
 
-const REFRESH_META_DELAY_MS = 3000;
-let refreshTimer: number | undefined;
-onBeforeUnmount(() => window.clearTimeout(refreshTimer));
+const refreshingMeta = ref(false);
 
-async function refreshMissingInBackground() {
+async function getMetaData() {
+  if (refreshingMeta.value) return;
+  refreshingMeta.value = true;
   try {
     const result = await api.refreshWatchlistMeta(true);
     if (result.updated > 0) {
       await loadList({ silent: true });
+      showSuccess(t("watchlist.metaUpdated", { count: result.updated }));
+    } else {
+      showSuccess(t("watchlist.metaUpToDate"));
     }
-  } catch {
-    // Keep the already-rendered list snapshot.
+  } catch (e) {
+    showError(e instanceof Error ? e.message : t("watchlist.metaFailed"));
+  } finally {
+    refreshingMeta.value = false;
   }
 }
 
@@ -442,7 +442,7 @@ onMounted(async () => {
     await router.replace({ name: "login" });
     return;
   }
-  await loadList({ refreshMissing: true });
+  await loadList();
 });
 </script>
 
@@ -461,6 +461,17 @@ onMounted(async () => {
       "
     >
       <template #actions>
+        <Button
+          type="button"
+          :label="t('watchlist.getMeta')"
+          icon="pi pi-refresh"
+          severity="secondary"
+          outlined
+          class="w-full sm:w-auto"
+          :loading="refreshingMeta"
+          :disabled="refreshingMeta"
+          @click="getMetaData"
+        />
         <Button
           type="button"
           :label="t('common.add')"

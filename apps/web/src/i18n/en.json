@@ -382,6 +382,10 @@
   "watchlist": {
     "eyebrow": "Watchlist",
     "title": "Movie & TV Watchlist",
+    "getMeta": "Get meta data",
+    "metaUpdated": "Updated {count} items",
+    "metaUpToDate": "Everything is up to date",
+    "metaFailed": "Could not fetch meta data",
     "addHeader": "Add to watchlist",
     "searchPlaceholder": "Search title…",
     "removeTitle": "Remove title?",
