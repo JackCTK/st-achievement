@@ -377,6 +377,10 @@ export const gunplaErrors = new Elysia({ name: "gunpla-errors" })
       set.status = 400;
       return { error: "Plate count must be an integer of at least 1" };
     }
+    if (error instanceof Error && error.message === "STALE_ORDER") {
+      set.status = 409;
+      return { error: "Sections changed since this list was loaded; reload and try again" };
+    }
     if (error instanceof Error && error.message === "DUPLICATE_RUNNER") {
       set.status = 409;
       return { error: "Runner code already exists on this kit" };

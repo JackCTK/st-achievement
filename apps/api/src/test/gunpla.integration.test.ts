@@ -141,4 +141,33 @@ describe("gunpla multi-step writes", () => {
     expect(copied?.name).toBe("Head (copy)");
     expect(copied?.partCount).toBe(3);
   });
+
+  test("section order saves and rejects a stale list", async () => {
+    const kit = await createKit();
+    const ids: number[] = [];
+    for (const name of ["Head", "Torso", "Legs"]) {
+      const res = await json<{ kit: Kit; sectionId: number }>(`/gunpla/kits/${kit.id}/sections`, {
+        method: "POST",
+        token: session.token,
+        body: JSON.stringify({ name }),
+      });
+      expect(res.status).toBe(201);
+      ids.push(res.body.sectionId);
+    }
+
+    const reordered = await json<{ kit: Kit }>(`/gunpla/kits/${kit.id}/sections/order`, {
+      method: "PUT",
+      token: session.token,
+      body: JSON.stringify({ sectionIds: [ids[2], ids[0], ids[1]] }),
+    });
+    expect(reordered.status).toBe(200);
+    expect(reordered.body.kit.sections.map((item) => item.name)).toEqual(["Legs", "Head", "Torso"]);
+
+    const stale = await json(`/gunpla/kits/${kit.id}/sections/order`, {
+      method: "PUT",
+      token: session.token,
+      body: JSON.stringify({ sectionIds: [ids[0], ids[1]] }),
+    });
+    expect(stale.status).toBe(409);
+  });
 });
