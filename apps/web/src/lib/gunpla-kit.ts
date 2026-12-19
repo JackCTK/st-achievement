@@ -124,3 +124,38 @@ export function unlinkedPartNumberCount(parts: GunplaPart[], sectionId: number):
   }
   return all.size - linked.size;
 }
+
+export type DoneSplitRow<T> =
+  | { kind: "open-heading"; count: number }
+  | { kind: "done-heading"; count: number }
+  | { kind: "item"; item: T; done: boolean };
+
+/**
+ * Lists unfinished items first, then a "done" heading and, when shown, the
+ * finished items, so one v-for renders both groups in reading order.
+ */
+export function splitByDone<T>(
+  items: T[],
+  isDone: (item: T) => boolean,
+  showDone: boolean,
+): DoneSplitRow<T>[] {
+  if (!items.length) return [];
+  const open = items.filter((item) => !isDone(item));
+  const done = items.filter(isDone);
+  const rows: DoneSplitRow<T>[] = [{ kind: "open-heading", count: open.length }];
+  for (const item of open) rows.push({ kind: "item", item, done: false });
+  if (done.length) {
+    rows.push({ kind: "done-heading", count: done.length });
+    if (showDone) for (const item of done) rows.push({ kind: "item", item, done: true });
+  }
+  return rows;
+}
+
+/** Moves one entry of an order list; out-of-range moves return the list unchanged. */
+export function moveInOrder<T>(order: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= order.length || to >= order.length) return order;
+  const next = [...order];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved as T);
+  return next;
+}

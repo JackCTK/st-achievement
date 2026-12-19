@@ -774,3 +774,103 @@ html.theme-dark {
 html:has(.gunpla-done-bar) {
   scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Gunpla lists: "Not done" / "Done" group headings. */
+.gunpla-group-heading {
+  list-style: none;
+  padding-top: 0.5rem;
+}
+
+.gunpla-group-heading h3 {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.gunpla-group-heading button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+
+.gunpla-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-gunpla-ink);
+}
+
+/* Gunpla section reorder mode. */
+.gunpla-reorder-list {
+  position: relative;
+  list-style: none;
+  padding: 0;
+  --drop-marker-color: var(--color-gunpla-ink);
+}
+
+.gunpla-reorder-item {
+  position: relative;
+  scroll-margin: 1rem;
+}
+
+.gunpla-reorder-item.is-dragging {
+  z-index: 2;
+  scale: 1.02;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+
+.gunpla-reorder-handle {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 2.75rem;
+  cursor: grab;
+  color: var(--color-ink-soft);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.is-reordering,
+html.is-reordering * {
+  cursor: grabbing !important;
+}
+
+/* Drop marker: a line in the gap where the item will land. */
+.gunpla-reorder-list[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--drop-y) - 2px);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--drop-marker-color);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .gunpla-reorder-list[data-drop]::after {
+    background: Highlight;
+  }
+}
+
+.gunpla-reorder-move {
+  transition: transform 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gunpla-reorder-move {
+    transition: none;
+  }
+}
