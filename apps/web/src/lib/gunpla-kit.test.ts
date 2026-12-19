@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { GunplaKitDetail, GunplaPart } from "../api/client";
 import {
   comparePartsByNumber,
+  moveInOrder,
+  splitByDone,
   partNumberWithPlate,
   unlinkedPartNumberCount,
   withPatchedParts,
@@ -126,5 +128,49 @@ describe("plate copies", () => {
     ];
     expect(unlinkedPartNumberCount(parts, 100)).toBe(1);
     expect(unlinkedPartNumberCount(parts, 300)).toBe(2);
+  });
+});
+
+describe("splitByDone", () => {
+  const items = [1, 2, 3, 4];
+  const isDone = (n: number) => n % 2 === 0;
+
+  test("lists open items, then a done heading", () => {
+    expect(splitByDone(items, isDone, false)).toEqual([
+      { kind: "open-heading", count: 2 },
+      { kind: "item", item: 1, done: false },
+      { kind: "item", item: 3, done: false },
+      { kind: "done-heading", count: 2 },
+    ]);
+  });
+
+  test("shows done items when expanded", () => {
+    const rows = splitByDone(items, isDone, true);
+    expect(rows.slice(-2)).toEqual([
+      { kind: "item", item: 2, done: true },
+      { kind: "item", item: 4, done: true },
+    ]);
+  });
+
+  test("no rows for an empty list and no done heading when nothing is done", () => {
+    expect(splitByDone([], isDone, true)).toEqual([]);
+    expect(splitByDone([1, 3], isDone, true).map((row) => row.kind)).toEqual([
+      "open-heading",
+      "item",
+      "item",
+    ]);
+  });
+});
+
+describe("moveInOrder", () => {
+  test("moves an entry up and down", () => {
+    expect(moveInOrder(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
+    expect(moveInOrder(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
+  });
+
+  test("ignores out-of-range moves", () => {
+    const order = ["a", "b"];
+    expect(moveInOrder(order, 0, 2)).toBe(order);
+    expect(moveInOrder(order, -1, 0)).toBe(order);
   });
 });

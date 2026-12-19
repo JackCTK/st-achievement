@@ -1135,6 +1135,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ name }),
     }),
+  reorderGunplaSections: (kitId: number, sectionIds: number[]) =>
+    request<{ kit: GunplaKitDetail }>(`/gunpla/kits/${kitId}/sections/order`, {
+      method: "PUT",
+      body: JSON.stringify({ sectionIds }),
+    }),
   deleteGunplaSection: (id: number) =>
     request<void>(`/gunpla/sections/${id}`, { method: "DELETE" }),
   linkGunplaEmptyParts: (sectionId: number, runnerId: number) =>

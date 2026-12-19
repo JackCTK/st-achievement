@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { onEnter } from "../lib/enter-submit";
@@ -18,7 +18,9 @@ import { useAuth } from "../composables/useAuth";
 import { useSavedColors } from "../lib/gunpla-saved-colors";
 import {
   comparePartsByNumber,
+  moveInOrder,
   partNumberWithPlate,
+  splitByDone,
   withPatchedParts,
   withSectionMembership,
 } from "../lib/gunpla-kit";
@@ -37,8 +39,10 @@ const kit = ref<GunplaKitDetail | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const busy = ref(false);
-/** Summary tab: hide sections whose every linked part is cut. */
-const hideDoneSections = ref(false);
+/** Each list folds its finished items into a "Done" group, closed by default. */
+const showDoneSections = ref(false);
+const showDoneRunners = ref(false);
+const showDoneSummary = ref(false);
 
 const activeSectionId = ref<number | null>(null);
 const sectionStep = ref<SectionStep>("list");
@@ -183,11 +187,32 @@ const summaryBySection = computed(() => {
   });
 });
 
-const visibleSummaryBlocks = computed(() =>
-  hideDoneSections.value
-    ? summaryBySection.value.filter((block) => !block.section.isComplete)
-    : summaryBySection.value,
+const summaryRows = computed(() =>
+  splitByDone(summaryBySection.value, (block) => block.section.isComplete, showDoneSummary.value),
 );
+
+const sectionRows = computed(() =>
+  splitByDone(kit.value?.sections ?? [], (section) => section.isComplete, showDoneSections.value),
+);
+
+/** A runner is done once it has parts and every one of them is cut. */
+function runnerCutCount(runnerId: number) {
+  return runnerParts(runnerId).filter((part) => part.isCut).length;
+}
+
+function isRunnerDone(runner: GunplaRunner) {
+  const total = runnerParts(runner.id).length;
+  return total > 0 && runnerCutCount(runner.id) === total;
+}
+
+const runnerRows = computed(() =>
+  splitByDone(kit.value?.runners ?? [], isRunnerDone, showDoneRunners.value),
+);
+
+function rowKey(row: { kind: string; item?: { id?: number; section?: { id: number } } }) {
+  if (row.kind !== "item") return row.kind;
+  return `item-${row.item?.id ?? row.item?.section?.id}`;
+}
 
 const kitStatusOptions = computed(() => [
   { label: t("gunpla.statusNotStarted"), value: "not_started" as const },
@@ -540,6 +565,275 @@ async function confirmDuplicateSection() {
   }
 }
 
+// ---- Rename section ----
+const renameSectionTarget = ref<GunplaSection | null>(null);
+const renameSectionName = ref("");
+
+function openRenameSection(section: GunplaSection) {
+  renameSectionTarget.value = section;
+  renameSectionName.value = section.name;
+}
+
+function closeRenameSection() {
+  renameSectionTarget.value = null;
+  renameSectionName.value = "";
+}
+
+async function confirmRenameSection() {
+  const section = renameSectionTarget.value;
+  if (!section) return;
+  const name = renameSectionName.value.trim();
+  if (!name) {
+    showError(t("gunpla.enterSectionName"));
+    return;
+  }
+  if (name === section.name) {
+    closeRenameSection();
+    return;
+  }
+  busy.value = true;
+  try {
+    const { kit: next } = await api.updateGunplaSection(section.id, name);
+    closeRenameSection();
+    applyKit(next);
+    showSuccess(t("gunpla.sectionRenamed"));
+  } catch (e) {
+    showError(errorMessage(e, t("common.saveFailed")));
+  } finally {
+    busy.value = false;
+  }
+}
+
+// ---- Reorder sections ----
+// The draft order stays local until Save, so one request writes the whole list.
+const reorderIds = ref<number[] | null>(null);
+const reorderListEl = ref<{ $el: HTMLElement } | null>(null);
+const reorderStatus = ref("");
+const draggingId = ref<number | null>(null);
+const dragDy = ref(0);
+/** Insert position in reorderIds for the active drag; null hides the marker. */
+const dropIndex = ref<number | null>(null);
+const dropMarkerY = ref(0);
+let dragPointerId: number | null = null;
+let dragHandle: HTMLElement | null = null;
+let dragStartY = 0;
+let dragStartScroll = 0;
+let lastPointerY = 0;
+let scrollFrame = 0;
+let lastFrameTime = 0;
+let statusTimer: ReturnType<typeof setTimeout> | undefined;
+
+const sectionsById = computed(
+  () => new Map((kit.value?.sections ?? []).map((section) => [section.id, section])),
+);
+
+watch(activeTab, () => cancelReorder());
+
+function startReorder() {
+  reorderIds.value = (kit.value?.sections ?? []).map((section) => section.id);
+  reorderStatus.value = "";
+}
+
+function cancelReorder() {
+  endDrag();
+  reorderIds.value = null;
+}
+
+async function saveReorder() {
+  const ids = reorderIds.value;
+  if (!ids || !kit.value) return;
+  if (ids.join(",") === kit.value.sections.map((section) => section.id).join(",")) {
+    reorderIds.value = null;
+    return;
+  }
+  busy.value = true;
+  try {
+    const { kit: next } = await api.reorderGunplaSections(kit.value.id, ids);
+    applyKit(next);
+    reorderIds.value = null;
+    showSuccess(t("gunpla.orderSaved"));
+  } catch (e) {
+    showError(errorMessage(e, t("common.saveFailed")));
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** One polite announcement per move, delayed past the focus re-announcement. */
+function announce(message: string) {
+  clearTimeout(statusTimer);
+  reorderStatus.value = "";
+  statusTimer = setTimeout(() => {
+    reorderStatus.value = message;
+  }, 500);
+}
+
+function announceMove(id: number) {
+  const ids = reorderIds.value ?? [];
+  announce(
+    t("gunpla.sectionMoved", {
+      name: sectionsById.value.get(id)?.name ?? "",
+      position: ids.indexOf(id) + 1,
+      total: ids.length,
+    }),
+  );
+}
+
+function reorderItems(): HTMLElement[] {
+  const list = reorderListEl.value?.$el;
+  return list ? (Array.from(list.children) as HTMLElement[]) : [];
+}
+
+function scrollItemIntoView(id: number) {
+  const item = reorderItems().find((el) => el.dataset.id === String(id));
+  item?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  return item;
+}
+
+async function moveSectionBy(index: number, delta: -1 | 1) {
+  const ids = reorderIds.value;
+  if (!ids) return;
+  const id = ids[index];
+  const next = moveInOrder(ids, index, index + delta);
+  if (next === ids || id == null) return;
+  reorderIds.value = next;
+  await nextTick();
+  // Moving the row re-inserts it, which drops focus: put it back on the same
+  // button, or on its sibling when the row reached the end of the list.
+  const item = scrollItemIntoView(id);
+  const newIndex = next.indexOf(id);
+  const atEdge = delta < 0 ? newIndex === 0 : newIndex === next.length - 1;
+  const same = delta < 0 ? "up" : "down";
+  const other = delta < 0 ? "down" : "up";
+  const target = item?.querySelector<HTMLElement>(`[data-move="${atEdge ? other : same}"]`);
+  target?.focus({ preventScroll: true });
+  announceMove(id);
+}
+
+function onHandlePointerDown(event: PointerEvent, id: number) {
+  if (event.button !== 0 || draggingId.value != null || busy.value) return;
+  event.preventDefault();
+  dragHandle = event.currentTarget as HTMLElement;
+  dragHandle.setPointerCapture(event.pointerId);
+  dragPointerId = event.pointerId;
+  dragStartY = event.clientY;
+  lastPointerY = event.clientY;
+  dragStartScroll = window.scrollY;
+  draggingId.value = id;
+  dragDy.value = 0;
+  dropIndex.value = null;
+  document.documentElement.classList.add("is-reordering");
+  dragHandle.addEventListener("pointermove", onDragMove);
+  dragHandle.addEventListener("pointerup", onDragUp);
+  dragHandle.addEventListener("pointercancel", onDragCancel);
+  dragHandle.addEventListener("lostpointercapture", onDragCancel);
+  document.addEventListener("keydown", onDragKey);
+  lastFrameTime = performance.now();
+  scrollFrame = requestAnimationFrame(autoScroll);
+}
+
+function updateDropSpot() {
+  const list = reorderListEl.value?.$el;
+  const ids = reorderIds.value;
+  if (!list || !ids || draggingId.value == null) return;
+  dragDy.value = lastPointerY - dragStartY + (window.scrollY - dragStartScroll);
+  // Find the drop spot from layout midpoints, which ignore the lifted item's translate.
+  const rect = list.getBoundingClientRect();
+  const y = Math.min(Math.max(lastPointerY, rect.top), rect.bottom) - rect.top - list.clientTop;
+  const items = reorderItems();
+  let spot = items.findIndex((item) => item.offsetTop + item.offsetHeight / 2 > y);
+  if (spot === -1) spot = items.length;
+  const from = ids.indexOf(draggingId.value);
+  if (spot === from || spot === from + 1) {
+    dropIndex.value = null;
+    return;
+  }
+  dropIndex.value = spot;
+  const before = items[spot - 1];
+  const after = items[spot];
+  dropMarkerY.value = after
+    ? before
+      ? (before.offsetTop + before.offsetHeight + after.offsetTop) / 2
+      : after.offsetTop - 4
+    : (before?.offsetTop ?? 0) + (before?.offsetHeight ?? 0) + 4;
+}
+
+function onDragMove(event: PointerEvent) {
+  if (event.pointerId !== dragPointerId) return;
+  lastPointerY = event.clientY;
+  updateDropSpot();
+}
+
+/** Scroll the page while the pointer sits near the top or bottom edge. */
+function autoScroll(now: number) {
+  if (draggingId.value == null) return;
+  const elapsed = Math.min(now - lastFrameTime, 50);
+  lastFrameTime = now;
+  const zone = Math.min(96, window.innerHeight / 3);
+  let depth = 0;
+  if (lastPointerY < zone) depth = -(zone - lastPointerY) / zone;
+  else if (lastPointerY > window.innerHeight - zone) {
+    depth = (lastPointerY - (window.innerHeight - zone)) / zone;
+  }
+  if (depth) {
+    const speed = Math.max(-1.5, Math.min(1.5, depth)) * 0.6; // px per ms
+    window.scrollBy(0, speed * elapsed);
+    updateDropSpot();
+  }
+  scrollFrame = requestAnimationFrame(autoScroll);
+}
+
+function onDragUp(event: PointerEvent) {
+  if (event.pointerId !== dragPointerId) return;
+  const id = draggingId.value;
+  const spot = dropIndex.value;
+  const ids = reorderIds.value;
+  endDrag();
+  if (id == null || spot == null || !ids) return;
+  const from = ids.indexOf(id);
+  reorderIds.value = moveInOrder(ids, from, spot > from ? spot - 1 : spot);
+  void nextTick(() => scrollItemIntoView(id));
+  announceMove(id);
+}
+
+function onDragCancel(event: Event) {
+  if (event instanceof PointerEvent && event.pointerId !== dragPointerId) return;
+  if (draggingId.value == null) return;
+  endDrag();
+}
+
+function onDragKey(event: KeyboardEvent) {
+  if (event.key !== "Escape" || draggingId.value == null) return;
+  event.preventDefault();
+  endDrag();
+  announce(t("gunpla.reorderCancelled"));
+}
+
+function endDrag() {
+  cancelAnimationFrame(scrollFrame);
+  document.removeEventListener("keydown", onDragKey);
+  if (dragHandle) {
+    dragHandle.removeEventListener("pointermove", onDragMove);
+    dragHandle.removeEventListener("pointerup", onDragUp);
+    dragHandle.removeEventListener("pointercancel", onDragCancel);
+    dragHandle.removeEventListener("lostpointercapture", onDragCancel);
+    if (dragPointerId != null && dragHandle.hasPointerCapture(dragPointerId)) {
+      dragHandle.releasePointerCapture(dragPointerId);
+    }
+  }
+  document.documentElement.classList.remove("is-reordering");
+  dragHandle = null;
+  dragPointerId = null;
+  draggingId.value = null;
+  dragDy.value = 0;
+  dropIndex.value = null;
+}
+
+onBeforeUnmount(() => {
+  endDrag();
+  clearTimeout(statusTimer);
+});
+
 function startEditPart(part: GunplaPart) {
   editingPartId.value = part.id;
   editingPartNumber.value = part.partNumber;
@@ -790,10 +1084,32 @@ onMounted(async () => {
         <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.runnersHint") }}</p>
 
         <ul class="mt-4 space-y-2">
+          <template v-for="row in runnerRows" :key="rowKey(row)">
+          <li v-if="row.kind === 'open-heading'" class="gunpla-group-heading">
+            <h3>{{ t("gunpla.groupOpen", { count: row.count }) }}</h3>
+          </li>
+          <li v-else-if="row.kind === 'done-heading'" class="gunpla-group-heading">
+            <h3>
+              <button
+                type="button"
+                :aria-expanded="showDoneRunners"
+                @click="showDoneRunners = !showDoneRunners"
+              >
+                <span>{{ t("gunpla.groupDone", { count: row.count }) }}</span>
+                <span class="gunpla-group-toggle">
+                  <i :class="showDoneRunners ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" aria-hidden="true" />
+                  {{ showDoneRunners ? t("gunpla.groupHide") : t("gunpla.groupShow") }}
+                </span>
+              </button>
+            </h3>
+          </li>
+          <template v-else>
+          <!-- One-item loop names the row's runner for the card below. -->
           <li
-            v-for="runner in kit.runners"
+            v-for="runner in [row.item]"
             :key="runner.id"
-            class="rounded border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)]"
+            class="rounded border-[2px] bg-[color:var(--color-bg-soft)]"
+            :class="row.done ? 'border-[#3ecf8e]' : 'border-[color:var(--color-panel-ink)]'"
           >
             <div class="flex items-center justify-between gap-2 px-3 py-2">
               <button
@@ -802,13 +1118,23 @@ onMounted(async () => {
                 :aria-expanded="expandedRunnerId === runner.id"
                 @click="expandedRunnerId = expandedRunnerId === runner.id ? null : runner.id"
               >
-                <p class="m-0 font-bold text-[color:var(--color-ink)]">{{ runnerTitle(runner) }}</p>
+                <p class="m-0 font-bold text-[color:var(--color-ink)]">
+                  <i v-if="row.done" class="pi pi-check-circle mr-1 text-[#3ecf8e]" aria-hidden="true" />
+                  {{ runnerTitle(runner) }}
+                </p>
                 <p class="m-0 flex min-w-0 items-center gap-1.5 truncate text-xs text-[color:var(--color-ink-soft)]">
                   <RunnerColorDots :colors="runner.colors" class="min-w-0" />
                   <span class="shrink-0">
                     · {{ t("gunpla.runnerPartStats", { count: runner.partCount, linked: runner.linkedCount }) }}
                   </span>
                 </p>
+                <ctk-progress
+                  v-if="runnerParts(runner.id).length"
+                  class="mt-2 block"
+                  :value.prop="(runnerCutCount(runner.id) / runnerParts(runner.id).length) * 100"
+                  :max.prop="100"
+                  :label="t('gunpla.summaryCutCount', { cut: runnerCutCount(runner.id), total: runnerParts(runner.id).length })"
+                />
               </button>
               <Button
                 type="button"
@@ -916,6 +1242,8 @@ onMounted(async () => {
               </ul>
             </div>
           </li>
+          </template>
+          </template>
           <li v-if="!kit.runners.length" class="text-sm text-[color:var(--color-mist)]">
             {{ t("gunpla.runnersEmpty") }}
           </li>
@@ -976,45 +1304,164 @@ onMounted(async () => {
           :current.prop="sectionStepIndex"
         />
         <!-- List -->
-        <template v-if="sectionStep === 'list'">
+        <template v-if="sectionStep === 'list' && reorderIds">
           <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
             {{ t("gunpla.sections") }}
           </h2>
-          <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.sectionsHint") }}</p>
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              :label="t('common.cancel')"
+              severity="secondary"
+              outlined
+              :disabled="busy"
+              @click="cancelReorder"
+            />
+            <h3 class="m-0 text-base font-bold text-[color:var(--color-ink)]">
+              {{ t("gunpla.reorderSections") }}
+            </h3>
+            <Button type="button" :label="t('common.save')" :loading="busy" @click="saveReorder" />
+          </div>
+          <p class="mt-2 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.reorderHint") }}</p>
 
-          <ul class="mt-4 space-y-2">
+          <TransitionGroup
+            ref="reorderListEl"
+            tag="ol"
+            name="gunpla-reorder"
+            class="gunpla-reorder-list mt-3 space-y-2"
+            :data-drop="dropIndex != null ? '' : undefined"
+            :style="{ '--drop-y': `${dropMarkerY}px` }"
+          >
             <li
-              v-for="section in kit.sections"
-              :key="section.id"
-              class="flex items-stretch gap-1 rounded-[6px] border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)]"
+              v-for="(id, index) in reorderIds"
+              :key="id"
+              :data-id="id"
+              class="gunpla-reorder-item flex items-center gap-1 rounded-[6px] border-[2px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] py-1 pe-1"
+              :class="{ 'is-dragging': draggingId === id }"
+              :style="draggingId === id ? { translate: `0 ${dragDy}px` } : undefined"
             >
-              <button
-                type="button"
-                class="flex min-w-0 flex-1 items-start justify-between gap-3 px-3 py-3 text-left"
-                @click="openSection(section.id)"
+              <!-- Pointer-only handle: the up/down buttons are the keyboard path. -->
+              <span
+                class="gunpla-reorder-handle"
+                aria-hidden="true"
+                @pointerdown="onHandlePointerDown($event, id)"
               >
-                <span class="min-w-0">
-                  <span class="block font-bold text-[color:var(--color-ink)]">{{ section.name }}</span>
-                  <span class="mt-0.5 block text-xs text-[color:var(--color-ink-soft)]">
-                    {{ sectionMeta(section) }}
-                  </span>
-                </span>
-                <span class="shrink-0 text-xs font-semibold text-[color:var(--color-mist)]">
-                  {{ section.cutCount }}/{{ section.partCount }}
-                </span>
-              </button>
+                <i class="pi pi-bars" />
+              </span>
+              <span class="min-w-0 flex-1 truncate font-bold text-[color:var(--color-ink)]">
+                {{ sectionsById.get(id)?.name }}
+              </span>
               <Button
                 type="button"
-                icon="pi pi-copy"
+                icon="pi pi-arrow-up"
                 severity="secondary"
                 text
                 rounded
-                class="shrink-0 self-center"
-                :aria-label="t('gunpla.duplicateSection')"
-                :disabled="busy"
-                @click.stop="openDuplicateSection(section)"
+                data-move="up"
+                :aria-label="t('gunpla.moveSectionUp', { name: sectionsById.get(id)?.name })"
+                :disabled="busy || index === 0"
+                @click="moveSectionBy(index, -1)"
+              />
+              <Button
+                type="button"
+                icon="pi pi-arrow-down"
+                severity="secondary"
+                text
+                rounded
+                data-move="down"
+                :aria-label="t('gunpla.moveSectionDown', { name: sectionsById.get(id)?.name })"
+                :disabled="busy || index === reorderIds.length - 1"
+                @click="moveSectionBy(index, 1)"
               />
             </li>
+          </TransitionGroup>
+          <p role="status" class="sr-only">{{ reorderStatus }}</p>
+        </template>
+
+        <template v-else-if="sectionStep === 'list'">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="m-0 font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
+                {{ t("gunpla.sections") }}
+              </h2>
+              <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.sectionsHint") }}</p>
+            </div>
+            <Button
+              v-if="kit.sections.length > 1"
+              type="button"
+              icon="pi pi-sort"
+              :label="t('gunpla.reorderSections')"
+              severity="secondary"
+              outlined
+              class="shrink-0"
+              :disabled="busy"
+              @click="startReorder"
+            />
+          </div>
+
+          <ul class="mt-4 space-y-2">
+            <template v-for="row in sectionRows" :key="rowKey(row)">
+              <li v-if="row.kind === 'open-heading'" class="gunpla-group-heading">
+                <h3>{{ t("gunpla.groupOpen", { count: row.count }) }}</h3>
+              </li>
+              <li v-else-if="row.kind === 'done-heading'" class="gunpla-group-heading">
+                <h3>
+                  <button
+                    type="button"
+                    :aria-expanded="showDoneSections"
+                    @click="showDoneSections = !showDoneSections"
+                  >
+                    <span>{{ t("gunpla.groupDone", { count: row.count }) }}</span>
+                    <span class="gunpla-group-toggle">
+                      <i :class="showDoneSections ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" aria-hidden="true" />
+                      {{ showDoneSections ? t("gunpla.groupHide") : t("gunpla.groupShow") }}
+                    </span>
+                  </button>
+                </h3>
+              </li>
+              <li
+                v-else
+                class="flex items-stretch gap-1 rounded-[6px] border-[2px] bg-[color:var(--color-bg-soft)]"
+                :class="row.done ? 'border-[#3ecf8e]' : 'border-[color:var(--color-panel-ink)]'"
+              >
+                <button
+                  type="button"
+                  class="flex min-w-0 flex-1 items-start justify-between gap-3 px-3 py-3 text-left"
+                  @click="openSection(row.item.id)"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-bold text-[color:var(--color-ink)]">
+                      <i v-if="row.done" class="pi pi-check-circle mr-1 text-[#3ecf8e]" aria-hidden="true" />
+                      {{ row.item.name }}
+                    </span>
+                    <span class="mt-0.5 block text-xs text-[color:var(--color-ink-soft)]">
+                      {{ sectionMeta(row.item) }}
+                    </span>
+                    <ctk-progress
+                      v-if="row.item.partCount"
+                      class="mt-2 block"
+                      :value.prop="(row.item.cutCount / row.item.partCount) * 100"
+                      :max.prop="100"
+                      :label="t('gunpla.summaryCutCount', { cut: row.item.cutCount, total: row.item.partCount })"
+                    />
+                  </span>
+                  <span class="shrink-0 text-xs font-semibold text-[color:var(--color-mist)]">
+                    {{ row.item.cutCount }}/{{ row.item.partCount }}
+                  </span>
+                </button>
+                <Button
+                  type="button"
+                  icon="pi pi-copy"
+                  severity="secondary"
+                  text
+                  rounded
+                  class="shrink-0 self-center"
+                  :aria-label="t('gunpla.duplicateSection')"
+                  :disabled="busy"
+                  @click.stop="openDuplicateSection(row.item)"
+                />
+              </li>
+            </template>
             <li v-if="!kit.sections.length" class="text-sm text-[color:var(--color-mist)]">
               {{ t("gunpla.overviewNoSections") }}
             </li>
@@ -1055,6 +1502,16 @@ onMounted(async () => {
               </p>
             </div>
             <div class="flex shrink-0 items-center gap-1">
+              <Button
+                type="button"
+                icon="pi pi-pencil"
+                severity="secondary"
+                text
+                rounded
+                :aria-label="t('gunpla.renameSection')"
+                :disabled="busy"
+                @click="openRenameSection(activeSection)"
+              />
               <Button
                 type="button"
                 icon="pi pi-copy"
@@ -1208,18 +1665,34 @@ onMounted(async () => {
           {{ t("gunpla.summaryTitle") }}
         </h2>
         <p class="mt-1 text-sm text-[color:var(--color-mist)]">{{ t("gunpla.summaryHint") }}</p>
-        <label
-          v-if="summaryBySection.length"
-          for="summary-hide-done"
-          class="mt-3 flex items-center gap-2 text-sm text-[color:var(--color-ink)]"
-        >
-          <Checkbox v-model="hideDoneSections" inputId="summary-hide-done" binary />
-          {{ t("gunpla.summaryHideDone") }}
-        </label>
 
         <div class="mt-4 space-y-4">
+          <template v-for="row in summaryRows" :key="rowKey(row)">
+          <div v-if="row.kind === 'open-heading'" class="gunpla-group-heading">
+            <h3>{{ t("gunpla.groupOpen", { count: row.count }) }}</h3>
+            <p v-if="!row.count" class="mt-1 text-sm font-normal normal-case text-[color:var(--color-mist)]">
+              {{ t("gunpla.summaryAllDone") }}
+            </p>
+          </div>
+          <div v-else-if="row.kind === 'done-heading'" class="gunpla-group-heading">
+            <h3>
+              <button
+                type="button"
+                :aria-expanded="showDoneSummary"
+                @click="showDoneSummary = !showDoneSummary"
+              >
+                <span>{{ t("gunpla.groupDone", { count: row.count }) }}</span>
+                <span class="gunpla-group-toggle">
+                  <i :class="showDoneSummary ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" aria-hidden="true" />
+                  {{ showDoneSummary ? t("gunpla.groupHide") : t("gunpla.groupShow") }}
+                </span>
+              </button>
+            </h3>
+          </div>
+          <template v-else>
+          <!-- One-item loop names the row's block for the card below. -->
           <article
-            v-for="block in visibleSummaryBlocks"
+            v-for="block in [row.item]"
             :key="block.section.id"
             class="rounded-[6px] border-[2px] p-4"
             :class="
@@ -1324,14 +1797,10 @@ onMounted(async () => {
               </li>
             </ul>
           </article>
+          </template>
+          </template>
           <p v-if="!summaryBySection.length" class="text-sm text-[color:var(--color-mist)]">
             {{ t("gunpla.overviewNoSections") }}
-          </p>
-          <p
-            v-else-if="!visibleSummaryBlocks.length"
-            class="text-sm text-[color:var(--color-mist)]"
-          >
-            {{ t("gunpla.summaryAllDone") }}
           </p>
         </div>
       </section>
@@ -1405,6 +1874,40 @@ onMounted(async () => {
           :label="t('gunpla.duplicateSection')"
           :loading="busy"
           @click="confirmDuplicateSection"
+        />
+      </template>
+    </Dialog>
+
+    <Dialog
+      :visible="Boolean(renameSectionTarget)"
+      modal
+      :header="t('gunpla.renameSection')"
+      @update:visible="(value: boolean) => { if (!value) closeRenameSection() }"
+    >
+      <label for="rename-section-name" class="block text-xs font-semibold uppercase tracking-wide text-[color:var(--color-mist)]">
+        {{ t("gunpla.sectionName") }}
+        <InputText
+          id="rename-section-name"
+          v-model="renameSectionName"
+          class="mt-1 w-full"
+          maxlength="80"
+          autofocus
+          @keydown.enter="onEnter($event, confirmRenameSection)"
+        />
+      </label>
+      <template #footer>
+        <Button
+          :label="t('common.cancel')"
+          severity="secondary"
+          outlined
+          :disabled="busy"
+          @click="closeRenameSection"
+        />
+        <Button
+          :label="t('common.save')"
+          :loading="busy"
+          :disabled="!renameSectionName.trim()"
+          @click="confirmRenameSection"
         />
       </template>
     </Dialog>
