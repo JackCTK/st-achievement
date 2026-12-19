@@ -234,6 +234,9 @@ export async function syncGameForUser(
       achievementsTotal: total,
       completionPercent: completion,
       syncedAt: new Date(),
+      // New games start "on hold"; the conflict branch leaves status untouched,
+      // so re-syncing an existing game keeps the status the user picked.
+      status: "on_hold",
     })
     .onConflictDoUpdate({
       target: [trackedGames.userId, trackedGames.appId],
