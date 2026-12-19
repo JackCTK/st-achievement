@@ -13,10 +13,11 @@ import {
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
 import { sendPushToUser } from "../../platform/push/web-push";
+import { Int32 } from "../../platform/http/int32";
 
 const itemDto = t.Object({
-  id: t.Number(),
-  userId: t.Number(),
+  id: Int32(),
+  userId: Int32(),
   name: t.String(),
   quantity: t.Number(),
   unit: t.String(),
@@ -146,9 +147,9 @@ export const suppliesRoutes = new Elysia({ prefix: "/supplies" })
       response: {
         200: t.Object({
           items: t.Array(itemDto),
-          totalCount: t.Number(),
-          lowCount: t.Number(),
-          okCount: t.Number(),
+          totalCount: Int32(),
+          lowCount: Int32(),
+          okCount: Int32(),
         }),
       },
     },
@@ -361,7 +362,7 @@ export const suppliesRoutes = new Elysia({ prefix: "/supplies" })
       response: {
         200: t.Object({
           sent: t.Boolean(),
-          lowCount: t.Number(),
+          lowCount: Int32(),
         }),
       },
     },

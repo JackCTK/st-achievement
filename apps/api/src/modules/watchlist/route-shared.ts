@@ -2,6 +2,7 @@ import { Elysia, t } from "elysia";
 import { type WatchlistMediaType, type WatchlistProvider, type WatchlistSearchResult, type WatchlistSource } from "./helpers";
 import { fetchAnilistAnime } from "./anilist";
 import { fetchTmdbMovie, fetchTmdbTv, fetchTmdbWatchProviders } from "./tmdb";
+import { Int32 } from "../../platform/http/int32";
 
 export const REFRESH_META_CONCURRENCY = 3;
 
@@ -41,11 +42,11 @@ export const providerDto = t.Object({
 });
 
 export const listItemDto = t.Object({
-  id: t.Number(),
+  id: Int32(),
   mediaType: t.Union([t.Literal("movie"), t.Literal("tv"), t.Literal("anime")]),
   title: t.String(),
   posterUrl: t.String(),
-  year: t.Union([t.Number(), t.Null()]),
+  year: t.Union([Int32(), t.Null()]),
   isWatched: t.Boolean(),
   watchedAt: t.Union([t.String(), t.Null()]),
   providers: t.Array(providerDto),
@@ -68,17 +69,17 @@ export const airingStatusDto = t.Union([
 ]);
 
 export const seasonDto = t.Object({
-  seasonNumber: t.Number(),
+  seasonNumber: Int32(),
   name: t.String(),
-  episodeCount: t.Union([t.Number(), t.Null()]),
+  episodeCount: t.Union([Int32(), t.Null()]),
   airDate: t.String(),
   isWatched: t.Boolean(),
   watchedAt: t.Union([t.String(), t.Null()]),
 });
 
 export const itemDto = t.Object({
-  id: t.Number(),
-  userId: t.Number(),
+  id: Int32(),
+  userId: Int32(),
   mediaType: t.Union([t.Literal("movie"), t.Literal("tv"), t.Literal("anime")]),
   externalSource: t.Union([
     t.Literal("tmdb"),
@@ -90,12 +91,12 @@ export const itemDto = t.Object({
   originalTitle: t.String(),
   posterUrl: t.String(),
   backdropUrl: t.String(),
-  year: t.Union([t.Number(), t.Null()]),
-  episodeCount: t.Union([t.Number(), t.Null()]),
+  year: t.Union([Int32(), t.Null()]),
+  episodeCount: t.Union([Int32(), t.Null()]),
   airingStatus: airingStatusDto,
   overview: t.String(),
   rating: t.Union([t.Number(), t.Null()]),
-  ratingCount: t.Union([t.Number(), t.Null()]),
+  ratingCount: t.Union([Int32(), t.Null()]),
   providers: t.Array(providerDto),
   providersRegion: t.String(),
   isWatched: t.Boolean(),
@@ -118,12 +119,12 @@ export const searchResultDto = t.Object({
   originalTitle: t.String(),
   posterUrl: t.String(),
   backdropUrl: t.String(),
-  year: t.Union([t.Number(), t.Null()]),
-  episodeCount: t.Union([t.Number(), t.Null()]),
+  year: t.Union([Int32(), t.Null()]),
+  episodeCount: t.Union([Int32(), t.Null()]),
   airingStatus: airingStatusDto,
   overview: t.String(),
   rating: t.Union([t.Number(), t.Null()]),
-  ratingCount: t.Union([t.Number(), t.Null()]),
+  ratingCount: t.Union([Int32(), t.Null()]),
 });
 
 export async function resolveMeta(input: {

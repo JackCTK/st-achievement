@@ -18,12 +18,13 @@ import {
 } from "../../platform/auth/plugin";
 import { diffGrants, toAccessRequestDto, type AccessRequestDto } from "./helpers";
 import { verifyUrlToken } from "../../platform/auth/url-token";
+import { Int32 } from "../../platform/http/int32";
 
 const errorBody = t.Object({ error: t.String() });
 
 const requestDto = t.Object({
-  id: t.Number(),
-  userId: t.Number(),
+  id: Int32(),
+  userId: Int32(),
   username: t.String(),
   personaName: t.String(),
   app: t.String(),
@@ -177,7 +178,7 @@ export const adminAccessRoutes = new Elysia({ prefix: "/admin/access" })
     {
       detail: { tags: ["Access"], summary: "Pending access requests", security: [{ bearerAuth: [] }] },
       response: {
-        200: t.Object({ requests: t.Array(requestDto), total: t.Number() }),
+        200: t.Object({ requests: t.Array(requestDto), total: Int32() }),
         401: errorBody,
         403: errorBody,
       },
@@ -191,7 +192,7 @@ export const adminAccessRoutes = new Elysia({ prefix: "/admin/access" })
     },
     {
       detail: { tags: ["Access"], summary: "Number of pending access requests", security: [{ bearerAuth: [] }] },
-      response: { 200: t.Object({ pending: t.Number() }), 401: errorBody, 403: errorBody },
+      response: { 200: t.Object({ pending: Int32() }), 401: errorBody, 403: errorBody },
     },
   )
   .post(

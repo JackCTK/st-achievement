@@ -6,22 +6,23 @@ import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
 import { countColorUsage, presetUsageList, savedColorUseCount, type ColorUsage } from "./color-usage";
 import { iso } from "./helpers";
+import { Int32 } from "../../platform/http/int32";
 
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
 /** Characters the runner color text uses as separators or as the hex marker. */
 const RESERVED_IN_NAME = /[/|,#]/;
 
 const savedColorDto = t.Object({
-  id: t.Number(),
+  id: Int32(),
   name: t.String(),
   hex: t.String(),
   createdAt: t.String(),
   updatedAt: t.String(),
   /** Runners using this color. Only filled in by the list and update routes. */
-  useCount: t.Number(),
+  useCount: Int32(),
 });
 
-const presetUsageDto = t.Object({ id: t.String(), count: t.Number() });
+const presetUsageDto = t.Object({ id: t.String(), count: Int32() });
 
 type SavedColorRow = typeof gunplaSavedColors.$inferSelect;
 

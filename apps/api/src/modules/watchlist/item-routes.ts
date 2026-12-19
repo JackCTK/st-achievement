@@ -7,6 +7,7 @@ import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
 import { listSeasonsForItem, setSeasonWatched, syncSeasonsFromTmdb } from "./seasons";
 import { listItemDto, airingStatusDto, seasonDto, itemDto, resolveMeta, resolveProviders, watchlistErrors } from "./route-shared";
+import { Int32 } from "../../platform/http/int32";
 
 export const watchlistItemRoutes = new Elysia({ prefix: "/watchlist" })
   .use(authPlugin)
@@ -112,16 +113,16 @@ export const watchlistItemRoutes = new Elysia({ prefix: "/watchlist" })
       response: {
         200: t.Object({
           items: t.Array(listItemDto),
-          page: t.Number(),
-          pageSize: t.Number(),
-          pageCount: t.Number(),
-          filteredCount: t.Number(),
-          totalCount: t.Number(),
-          watchedCount: t.Number(),
-          unwatchedCount: t.Number(),
-          movieCount: t.Number(),
-          tvCount: t.Number(),
-          animeCount: t.Number(),
+          page: Int32(),
+          pageSize: Int32(),
+          pageCount: Int32(),
+          filteredCount: Int32(),
+          totalCount: Int32(),
+          watchedCount: Int32(),
+          unwatchedCount: Int32(),
+          movieCount: Int32(),
+          tvCount: Int32(),
+          animeCount: Int32(),
         }),
       },
     },

@@ -9,6 +9,7 @@ import { fetchTmdbProviderDirectory, searchTmdbMovies, searchTmdbTv } from "./tm
 import { countSeasonsForItems, syncSeasonsFromTmdb } from "./seasons";
 import { metaChanged, needsMetaRefresh } from "./meta-refresh";
 import { REFRESH_META_CONCURRENCY, mapPool, platformOptionDto, searchResultDto, resolveMeta, resolveProviders, watchlistErrors } from "./route-shared";
+import { Int32 } from "../../platform/http/int32";
 
 export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
   .use(authPlugin)
@@ -186,8 +187,8 @@ export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
       ),
       response: {
         200: t.Object({
-          updated: t.Number(),
-          total: t.Number(),
+          updated: Int32(),
+          total: Int32(),
         }),
       },
     },

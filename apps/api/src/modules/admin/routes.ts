@@ -24,9 +24,10 @@ import {
 import { loadOverrides } from "../copy/routes";
 import { hashPassword } from "../../platform/auth/password";
 import { escapeLike, generateTemporaryPassword } from "./helpers";
+import { Int32 } from "../../platform/http/int32";
 
 const adminUserDto = t.Object({
-  id: t.Number(),
+  id: Int32(),
   username: t.String(),
   steamId: t.Union([t.String(), t.Null()]),
   personaName: t.String(),
@@ -124,7 +125,7 @@ export const adminRoutes = new Elysia({ prefix: "/admin" })
         offset: t.Optional(t.String()),
       }),
       response: {
-        200: t.Object({ users: t.Array(adminUserDto), total: t.Number() }),
+        200: t.Object({ users: t.Array(adminUserDto), total: Int32() }),
         401: errorBody,
         403: errorBody,
       },

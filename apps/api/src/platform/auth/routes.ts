@@ -33,6 +33,7 @@ import {
   storageKeyFromPublicAvatarUrl,
   writeUploadFile,
 } from "../storage/ebook-storage";
+import { Int32 } from "../http/int32";
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
@@ -42,7 +43,7 @@ const configResponse = t.Object({
 });
 
 const userResponse = t.Object({
-  id: t.Number(),
+  id: Int32(),
   username: t.String(),
   steamId: t.Union([t.String(), t.Null()]),
   personaName: t.String(),

@@ -12,10 +12,11 @@ import {
   suggestAreas,
   toContactDto,
 } from "./helpers";
+import { Int32 } from "../../platform/http/int32";
 
 const contactDto = t.Object({
-  id: t.Number(),
-  userId: t.Number(),
+  id: Int32(),
+  userId: Int32(),
   name: t.String(),
   address: t.String(),
   subdistrict: t.String(),
@@ -101,7 +102,7 @@ export const parcelsRoutes = new Elysia({ prefix: "/parcels" })
       },
       query: t.Object({ q: t.Optional(t.String({ maxLength: 120 })) }),
       response: {
-        200: t.Object({ items: t.Array(contactDto), totalCount: t.Number() }),
+        200: t.Object({ items: t.Array(contactDto), totalCount: Int32() }),
       },
     },
   )
@@ -135,7 +136,7 @@ export const parcelsRoutes = new Elysia({ prefix: "/parcels" })
               district: t.String(),
               province: t.String(),
               postalCode: t.String(),
-              count: t.Number(),
+              count: Int32(),
             }),
           ),
         }),

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   compareWatchlistTitles,
+  createCustomProvider,
   compareWatchlistYears,
   MAX_WATCHLIST_SEARCH_LENGTH,
   normalizeWatchlistSearch,
@@ -19,6 +20,7 @@ import {
   normalizeTmdbAiringStatus,
   yearFromDate,
 } from "./helpers";
+import { encodeMessage, getMessageType } from "../../platform/protobuf/codec";
 
 describe("isWatchlistMediaType", () => {
   test("accepts known types", () => {
@@ -286,5 +288,36 @@ describe("sortWatchlistRows", () => {
 
   test("handles an empty list", () => {
     expect(sortWatchlistRows([], "year")).toEqual([]);
+  });
+});
+
+describe("createCustomProvider", () => {
+  test("makes a negative, unique id flagged as custom", () => {
+    const a = createCustomProvider({ name: "  My NAS  ", url: "https://nas.local/" })!;
+    const b = createCustomProvider({ name: "Plex" })!;
+    expect(a.id).toBeLessThan(0);
+    expect(Number.isSafeInteger(a.id)).toBe(true);
+    expect(a.id).not.toBe(b.id);
+    expect(a).toMatchObject({ name: "My NAS", offerType: "flatrate", custom: true });
+  });
+
+  test("rejects blank names and unknown offer types", () => {
+    expect(createCustomProvider({ name: "   " })).toBeNull();
+    expect(createCustomProvider({ name: "x", offerType: "stream" as never })).toBeNull();
+  });
+
+  test("its id survives JSON storage and the protobuf response unchanged", () => {
+    const provider = createCustomProvider({ name: "My NAS" })!;
+    const [stored] = parseProvidersJson(serializeProviders([provider]));
+    expect(stored!.id).toBe(provider.id);
+
+    const type = getMessageType("watchlist.DetailResponse");
+    const bytes = encodeMessage("watchlist.DetailResponse", {
+      item: { id: 1, title: "x", providers: [stored] },
+    });
+    const decoded = type.toObject(type.decode(bytes)) as {
+      item: { providers: Array<{ id: number }> };
+    };
+    expect(decoded.item.providers[0]!.id).toBe(provider.id);
   });
 });

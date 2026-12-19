@@ -6,6 +6,7 @@ import { normalizeSectionName, pickPlateCopy } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
 import { kitDetailDto, requireOwnedKit, touchKit, loadKitDetail, gunplaErrors, linkedPartIds } from "./route-shared";
+import { Int32 } from "../../platform/http/int32";
 
 export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
   .use(authPlugin)
@@ -47,7 +48,7 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
         name: t.String({ minLength: 1, maxLength: 80 }),
       }),
       response: {
-        201: t.Object({ kit: kitDetailDto, sectionId: t.Number() }),
+        201: t.Object({ kit: kitDetailDto, sectionId: Int32() }),
       },
     },
   )
@@ -203,7 +204,7 @@ export const gunplaSectionRoutes = new Elysia({ prefix: "/gunpla" })
         name: t.Optional(t.String({ maxLength: 80 })),
       }),
       response: {
-        201: t.Object({ kit: kitDetailDto, sectionId: t.Number() }),
+        201: t.Object({ kit: kitDetailDto, sectionId: Int32() }),
       },
     },
   )
