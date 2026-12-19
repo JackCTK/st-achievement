@@ -757,3 +757,20 @@ html.theme-dark {
     }
   }
 }
+
+/* Gunpla link step: "Done — pick another runner" stays at the viewport bottom. */
+.gunpla-done-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-line);
+}
+
+/* Keep focused part checkboxes clear of the pinned bar. */
+html:has(.gunpla-done-bar) {
+  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}

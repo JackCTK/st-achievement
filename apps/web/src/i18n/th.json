@@ -222,8 +222,6 @@
     "chooseRunner": "เลือกแผง",
     "chooseRunnerHint": "ทีละแผ่น เมื่อจบจะกลับมาเลือกแผ่นถัดไป",
     "searchParts": "ค้นหารหัสชิ้น…",
-    "linkAllEmpty": "ผูกชิ้นที่ยังไม่อยู่ในส่วนนี้ทั้งแผ่น ({count})",
-    "linkedEmpty": "ผูกชิ้นที่เหลือแล้ว",
     "donePickAnother": "เสร็จ — เลือกแผงอื่น",
     "noMatchingParts": "ไม่พบชิ้นที่ตรงคำค้น",
     "duplicateSection": "ทำสำเนาส่วน",
