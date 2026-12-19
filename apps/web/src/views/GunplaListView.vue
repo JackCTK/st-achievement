@@ -5,14 +5,16 @@ import { useRouter } from "vue-router";
 import { api, type GunplaKitStatus, type GunplaKitSummary } from "../api/client";
 import { getToken } from "../auth/token";
 import { AppShell, EmptyState, PageHeader } from "../design-system";
+import GunplaDeleteKitDialog from "../components/GunplaDeleteKitDialog.vue";
 import { useAppToast } from "../composables/useAppToast";
 import { useAuth } from "../composables/useAuth";
+import { matchesDeleteConfirm } from "../lib/delete-confirm";
 import { errorMessage } from "../lib/optimistic";
 
 const router = useRouter();
 const { t } = useI18n();
 const { isAuthenticated, bootstrap } = useAuth();
-const { showError } = useAppToast();
+const { showError, showSuccess } = useAppToast();
 
 const kits = ref<GunplaKitSummary[]>([]);
 const loading = ref(true);
@@ -22,6 +24,12 @@ const creating = ref(false);
 const formName = ref("");
 const formNotes = ref("");
 const statusFilter = ref<"all" | GunplaKitStatus>("building");
+const deleteTarget = ref<GunplaKitSummary | null>(null);
+const deleteKitConfirm = ref("");
+const deletingId = ref<number | null>(null);
+const canDeleteKit = computed(() =>
+  matchesDeleteConfirm(deleteKitConfirm.value, deleteTarget.value?.name ?? ""),
+);
 
 const statusTabs = computed(() => {
   const count = (status: GunplaKitStatus) =>
@@ -90,6 +98,34 @@ async function createKit() {
   }
 }
 
+function openDeleteKit(kit: GunplaKitSummary) {
+  if (deletingId.value != null) return;
+  deleteKitConfirm.value = "";
+  deleteTarget.value = kit;
+}
+
+function closeDeleteKit() {
+  deleteTarget.value = null;
+  deleteKitConfirm.value = "";
+}
+
+async function confirmDeleteKit() {
+  const target = deleteTarget.value;
+  if (!target || deletingId.value != null) return;
+  if (!canDeleteKit.value) return;
+  deletingId.value = target.id;
+  try {
+    await api.deleteGunplaKit(target.id);
+    kits.value = kits.value.filter((kit) => kit.id !== target.id);
+    closeDeleteKit();
+    showSuccess(t("gunpla.kitDeleted", { name: target.name }));
+  } catch (e) {
+    showError(errorMessage(e, t("gunpla.deleteKitFailed", { name: target.name })));
+  } finally {
+    deletingId.value = null;
+  }
+}
+
 function progressLabel(kit: GunplaKitSummary) {
   if (kit.partCount === 0) return t("gunpla.noPartsYet");
   return t("gunpla.cutProgress", {
@@ -155,30 +191,46 @@ onMounted(async () => {
 
     <ul v-else class="mt-5 space-y-3">
       <li v-for="kit in visibleKits" :key="kit.id">
-        <RouterLink
-          :to="{ name: 'gunpla-detail', params: { id: String(kit.id) } }"
-          class="block rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] p-4 transition hover:-translate-y-0.5"
+        <div
+          class="flex items-stretch gap-1 rounded-[6px] border-[2.5px] border-[color:var(--color-panel-ink)] bg-[color:var(--color-bg-soft)] transition hover:-translate-y-0.5"
         >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="m-0 truncate font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
-                {{ kit.name }}
-              </h2>
-              <p class="mt-1 text-sm text-[color:var(--color-ink-soft)]">
-                {{ progressLabel(kit) }}
-              </p>
+          <RouterLink
+            :to="{ name: 'gunpla-detail', params: { id: String(kit.id) } }"
+            class="block min-w-0 flex-1 p-4"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h2 class="m-0 truncate font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
+                  {{ kit.name }}
+                </h2>
+                <p class="mt-1 text-sm text-[color:var(--color-ink-soft)]">
+                  {{ progressLabel(kit) }}
+                </p>
+              </div>
+              <ctk-badge variant="accent">
+                {{ kit.partCount ? Math.round((kit.cutCount / kit.partCount) * 100) : 0 }}%
+              </ctk-badge>
             </div>
-            <ctk-badge variant="accent">
-              {{ kit.partCount ? Math.round((kit.cutCount / kit.partCount) * 100) : 0 }}%
-            </ctk-badge>
-          </div>
-          <ctk-progress
-            class="mt-3 block"
-            :value.prop="kit.partCount ? Math.min(100, (kit.cutCount / kit.partCount) * 100) : 0"
-            :max.prop="100"
-            :label="progressLabel(kit)"
+            <ctk-progress
+              class="mt-3 block"
+              :value.prop="kit.partCount ? Math.min(100, (kit.cutCount / kit.partCount) * 100) : 0"
+              :max.prop="100"
+              :label="progressLabel(kit)"
+            />
+          </RouterLink>
+          <Button
+            type="button"
+            icon="pi pi-trash"
+            severity="danger"
+            text
+            rounded
+            class="shrink-0 self-center me-1"
+            :aria-label="t('gunpla.deleteKitAria', { name: kit.name })"
+            :loading="deletingId === kit.id"
+            :disabled="deletingId != null"
+            @click="openDeleteKit(kit)"
           />
-        </RouterLink>
+        </div>
       </li>
     </ul>
     </template>
@@ -203,5 +255,14 @@ onMounted(async () => {
         <Button :label="t('common.add')" icon="pi pi-plus" :loading="creating" @click="createKit" />
       </template>
     </Dialog>
+
+    <GunplaDeleteKitDialog
+      :visible="Boolean(deleteTarget)"
+      v-model:confirm-text="deleteKitConfirm"
+      :kit-name="deleteTarget?.name ?? ''"
+      :loading="deletingId != null"
+      @update:visible="(value: boolean) => { if (!value) closeDeleteKit(); }"
+      @confirm="confirmDeleteKit"
+    />
   </AppShell>
 </template>
