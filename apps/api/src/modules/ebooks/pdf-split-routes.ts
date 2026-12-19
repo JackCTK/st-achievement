@@ -23,10 +23,11 @@ import {
   readPdfSplitUploadMeta,
   writePdfSplitUploadMeta,
 } from "./pdf-split";
+import { Int32 } from "../../platform/http/int32";
 
 const jobDto = t.Object({
-  id: t.Number(),
-  userId: t.Number(),
+  id: Int32(),
+  userId: Int32(),
   status: t.Union([
     t.Literal("uploading"),
     t.Literal("processing"),
@@ -34,13 +35,13 @@ const jobDto = t.Object({
     t.Literal("failed"),
   ]),
   originalFilename: t.String(),
-  pagesPerPart: t.Number(),
-  pageCount: t.Number(),
-  partCount: t.Number(),
-  fileSizeBytes: t.Number(),
-  zipBytes: t.Number(),
-  libraryFolderId: t.Union([t.Number(), t.Null()]),
-  libraryEbookCount: t.Number(),
+  pagesPerPart: Int32(),
+  pageCount: Int32(),
+  partCount: Int32(),
+  fileSizeBytes: Int32(),
+  zipBytes: Int32(),
+  libraryFolderId: t.Union([Int32(), t.Null()]),
+  libraryEbookCount: Int32(),
   error: t.Union([t.String(), t.Null()]),
   createdAt: t.String(),
   updatedAt: t.String(),

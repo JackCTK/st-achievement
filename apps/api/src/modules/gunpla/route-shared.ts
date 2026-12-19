@@ -11,32 +11,33 @@ import {
   uniqueRunnerCodes,
   uniqueViolationConstraint,
 } from "./helpers";
+import { Int32 } from "../../platform/http/int32";
 
 /** The pool or an open transaction, so multi-step writes can share one `db.transaction()`. */
 export type DbExecutor = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export const runnerDto = t.Object({
-  id: t.Number(),
-  kitId: t.Number(),
+  id: Int32(),
+  kitId: Int32(),
   code: t.String(),
   colors: t.String(),
-  plateCount: t.Number(),
-  pieceCountEstimate: t.Number(),
-  partCount: t.Number(),
-  linkedCount: t.Number(),
-  sortOrder: t.Number(),
+  plateCount: Int32(),
+  pieceCountEstimate: Int32(),
+  partCount: Int32(),
+  linkedCount: Int32(),
+  sortOrder: Int32(),
   createdAt: t.String(),
 });
 
 export const partDto = t.Object({
-  id: t.Number(),
-  kitId: t.Number(),
-  runnerId: t.Number(),
-  sectionIds: t.Array(t.Number()),
+  id: Int32(),
+  kitId: Int32(),
+  runnerId: Int32(),
+  sectionIds: t.Array(Int32()),
   sectionNames: t.Array(t.String()),
   partNumber: t.String(),
   /** Physical plate (1…runner plateCount) this copy of the part is on. */
-  plateIndex: t.Number(),
+  plateIndex: Int32(),
   runnerCode: t.String(),
   runnerColors: t.String(),
   label: t.String(),
@@ -46,13 +47,13 @@ export const partDto = t.Object({
 });
 
 export const sectionDto = t.Object({
-  id: t.Number(),
-  kitId: t.Number(),
+  id: Int32(),
+  kitId: Int32(),
   name: t.String(),
-  sortOrder: t.Number(),
+  sortOrder: Int32(),
   createdAt: t.String(),
-  partCount: t.Number(),
-  cutCount: t.Number(),
+  partCount: Int32(),
+  cutCount: Int32(),
   isComplete: t.Boolean(),
   runnerCodes: t.Array(t.String()),
   parts: t.Array(partDto),
@@ -66,30 +67,30 @@ export const kitStatusDto = t.Union([
 ]);
 
 export const kitSummaryDto = t.Object({
-  id: t.Number(),
-  userId: t.Number(),
+  id: Int32(),
+  userId: Int32(),
   name: t.String(),
   notes: t.String(),
   createdAt: t.String(),
   updatedAt: t.String(),
-  partCount: t.Number(),
-  cutCount: t.Number(),
-  sectionCount: t.Number(),
-  completeSectionCount: t.Number(),
+  partCount: Int32(),
+  cutCount: Int32(),
+  sectionCount: Int32(),
+  completeSectionCount: Int32(),
   status: t.String(),
 });
 
 export const kitDetailDto = t.Object({
-  id: t.Number(),
-  userId: t.Number(),
+  id: Int32(),
+  userId: Int32(),
   name: t.String(),
   notes: t.String(),
   createdAt: t.String(),
   updatedAt: t.String(),
-  partCount: t.Number(),
-  cutCount: t.Number(),
-  sectionCount: t.Number(),
-  completeSectionCount: t.Number(),
+  partCount: Int32(),
+  cutCount: Int32(),
+  sectionCount: Int32(),
+  completeSectionCount: Int32(),
   status: t.String(),
   runners: t.Array(runnerDto),
   sections: t.Array(sectionDto),

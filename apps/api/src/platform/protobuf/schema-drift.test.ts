@@ -19,6 +19,9 @@ type Schema = {
   required?: string[];
   items?: Schema;
   const?: unknown;
+  minimum?: number;
+  maximum?: number;
+  format?: string;
   patternProperties?: unknown;
   additionalProperties?: unknown;
 };
@@ -29,6 +32,39 @@ const NUMERIC = new Set([
   "double", "float", "int32", "uint32", "sint32", "fixed32", "sfixed32",
   "int64", "uint64", "sint64", "fixed64", "sfixed64",
 ]);
+
+// 32-bit proto fields silently wrap values outside these ranges, so the JSON
+// schema has to promise the value fits (see the custom watchlist provider id bug).
+const INT32_RANGES: Record<string, [number, number]> = {
+  int32: [-2147483648, 2147483647],
+  sint32: [-2147483648, 2147483647],
+  sfixed32: [-2147483648, 2147483647],
+  uint32: [0, 4294967295],
+  fixed32: [0, 4294967295],
+};
+
+/**
+ * True when every non-null value the schema allows is an integer inside `range`.
+ * Elysia's t.Integer() is an anyOf of an integer and an integer-formatted string,
+ * with the bounds on the outer schema, so bounds are inherited down the tree.
+ */
+function fitsRange(
+  s: Schema,
+  range: [number, number],
+  bounds: { minimum?: number; maximum?: number } = {},
+): boolean {
+  const minimum = s.minimum ?? bounds.minimum;
+  const maximum = s.maximum ?? bounds.maximum;
+  if (s.anyOf) return s.anyOf.every((m) => fitsRange(m, range, { minimum, maximum }));
+  if (s.type === "null") return true;
+  if (s.type !== "integer" && !(s.type === "string" && s.format === "integer")) return false;
+  return (
+    minimum !== undefined &&
+    maximum !== undefined &&
+    minimum >= range[0] &&
+    maximum <= range[1]
+  );
+}
 
 function protoKind(field: protobuf.Field): ScalarKind | "message" {
   if (field.resolvedType) {
@@ -120,6 +156,12 @@ function check(
     if (!compatible && !numericString && !anyKind) {
       problems.push(
         `${here}: JSON is ${[...kinds].join("|")}, proto is ${field.type}`,
+      );
+    }
+    const range = INT32_RANGES[field.type];
+    if (range && !fitsRange(raw, range)) {
+      problems.push(
+        `${here}: proto is ${field.type}, so JSON must be an integer bounded to [${range[0]}, ${range[1]}]`,
       );
     }
     if (canBeAbsent && !field.options?.proto3_optional) {
