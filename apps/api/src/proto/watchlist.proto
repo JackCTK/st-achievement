@@ -7,7 +7,11 @@ package watchlist;
 // enums stay as strings so the JSON and protobuf payloads carry the same values.
 
 message Provider {
-  int32 id = 1;
+  // Custom (user-added) providers get ids like -(Date.now() * 1000 + seq), far
+  // outside int32. double keeps every integer up to 2^53 exact in JS; field 1 was
+  // the old int32 id and stays reserved so stale clients never misread it.
+  reserved 1;
+  double id = 7;
   string name = 2;
   string logo_url = 3;
   string offer_type = 4;

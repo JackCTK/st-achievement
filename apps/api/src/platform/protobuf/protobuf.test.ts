@@ -10,6 +10,7 @@ import {
   wantsProtobuf,
 } from "./codec";
 import { normalizeRoute, protobufPlugin } from "./plugin";
+import { createCustomProvider } from "../../modules/watchlist/helpers";
 
 const provider = {
   id: 8,
@@ -62,6 +63,19 @@ describe("protobuf codec", () => {
     expect(decoded.items[0]!.year).toBeUndefined();
     expect(decoded.items[0]!.watchedAt).toBeUndefined();
     expect(decoded.items[0]!.providers[0]!.name).toBe("Netflix");
+  });
+
+  test("a custom provider id survives the round trip so it can be deleted", () => {
+    const custom = createCustomProvider({ name: "My NAS", url: "https://nas.local/" })!;
+    expect(custom.id).toBeLessThan(-(2 ** 31));
+    const bytes = encodeMessage("watchlist.DetailResponse", {
+      item: { id: 1, title: "x", providers: [provider, custom] },
+    });
+    const decoded = decode("watchlist.DetailResponse", bytes) as {
+      item: { providers: Array<{ id: number; custom?: boolean }> };
+    };
+    expect(decoded.item.providers.map((row) => row.id)).toEqual([8, custom.id]);
+    expect(decoded.item.providers[1]!.custom).toBe(true);
   });
 
   test("numeric strings become doubles", () => {
