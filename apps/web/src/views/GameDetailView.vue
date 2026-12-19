@@ -64,6 +64,7 @@ async function onStatusChange(value: GameStatus) {
   }
 }
 
+const imageFailed = ref(false);
 const loading = ref(true);
 const syncing = ref(false);
 const error = ref<string | null>(null);
@@ -131,6 +132,10 @@ watch(appId, async (id) => {
   await loadAll();
 });
 
+watch(() => game.value?.headerImage, () => {
+  imageFailed.value = false;
+});
+
 onMounted(async () => {
   await bootstrap();
   if (!getToken() || !isAuthenticated.value) {
@@ -162,32 +167,42 @@ onMounted(async () => {
 
     <template v-else-if="game">
       <section
-        class="relative overflow-hidden rounded-lg border border-[color:var(--color-line)]"
+        class="overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]"
       >
-        <img
-          :src="game.headerImage"
-          :alt="game.name"
-          width="460"
-          height="215"
-          fetchpriority="high"
-          class="h-44 w-full object-cover sm:h-64"
-        />
-        <div
-          class="absolute inset-0 bg-gradient-to-t from-[color:var(--color-ink)] via-[color:var(--color-ink)]/70 to-transparent"
-        />
-        <div class="absolute inset-x-0 bottom-0 p-4 sm:p-8">
+        <div class="flex min-h-48 items-center justify-center bg-[color:var(--color-bg-soft)] sm:min-h-64">
+          <img
+            v-if="game.headerImage && !imageFailed"
+            :src="game.headerImage"
+            :alt="game.name"
+            width="460"
+            height="215"
+            fetchpriority="high"
+            class="block max-h-[32rem] w-full object-contain"
+            @error="imageFailed = true"
+          />
+          <div
+            v-else
+            class="flex h-48 w-full items-center justify-center text-[color:var(--color-mist)] sm:h-64"
+            role="img"
+            :aria-label="game.name"
+          >
+            <i class="pi pi-image text-4xl" aria-hidden="true" />
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-8">
           <p
             class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.25em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.3em]"
           >
             {{ t("gameDetail.eyebrow") }}
           </p>
           <h1
-            class="mt-2 font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-5xl"
+            class="mt-2 break-words font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-5xl"
           >
             {{ game.name }}
           </h1>
           <div
-            class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[color:var(--color-mist)] sm:mt-4 sm:gap-4 sm:text-sm"
+            class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[color:var(--color-mist)] sm:mt-4 sm:gap-4 sm:text-sm"
           >
             <span>{{ t("gameDetail.played", { playtime: formatPlaytime(game.playtimeMinutes) }) }}</span>
             <span>{{
@@ -201,9 +216,9 @@ onMounted(async () => {
               {{ t("gameDetail.familyShare") }}
             </ctk-badge>
           </div>
-          <div class="mt-3 max-w-md sm:mt-4">
+          <div class="mt-4 max-w-2xl sm:mt-6">
             <div
-              class="mb-2 flex justify-between font-[family-name:var(--font-display)] text-sm text-[color:var(--color-foam)] sm:text-base"
+              class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-[family-name:var(--font-display)] text-sm text-[color:var(--color-foam)] sm:text-base"
             >
               <span>{{ t("gameDetail.progress") }}</span>
               <span class="text-[color:var(--color-signal)]">{{
