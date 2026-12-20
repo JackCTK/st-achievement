@@ -27,7 +27,7 @@ const titleSizeClass: Record<string, string> = {
 
 <template>
   <header :class="[$props.fullWidth ? 'w-full' : 'max-w-2xl', $props.class]">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-3 w-full">
       <div class="min-w-0 flex-1">
         <TextEyebrow
           v-if="eyebrow"
