@@ -169,40 +169,44 @@ onMounted(async () => {
       <section
         class="grid overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)] md:grid-cols-2"
       >
-        <div class="flex aspect-[460/215] items-center justify-center bg-[color:var(--color-bg-soft)]">
-          <img
-            v-if="game.headerImage && !imageFailed"
-            :src="game.headerImage"
-            :alt="game.name"
-            width="460"
-            height="215"
-            fetchpriority="high"
-            class="block h-full w-full object-cover"
-            @error="imageFailed = true"
-          />
-          <div
-            v-else
-            class="flex h-full w-full items-center justify-center text-[color:var(--color-mist)]"
-            role="img"
-            :aria-label="game.name"
-          >
-            <i class="pi pi-image text-4xl" aria-hidden="true" />
+        <div class="min-w-0">
+          <div class="flex aspect-[460/215] items-center justify-center bg-[color:var(--color-bg-soft)]">
+            <img
+              v-if="game.headerImage && !imageFailed"
+              :src="game.headerImage"
+              :alt="game.name"
+              width="460"
+              height="215"
+              fetchpriority="high"
+              class="block h-full w-full object-cover"
+              @error="imageFailed = true"
+            />
+            <div
+              v-else
+              class="flex h-full w-full items-center justify-center text-[color:var(--color-mist)]"
+              role="img"
+              :aria-label="game.name"
+            >
+              <i class="pi pi-image text-4xl" aria-hidden="true" />
+            </div>
+          </div>
+          <div class="p-4 sm:p-8">
+            <p
+              class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.25em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.3em]"
+            >
+              {{ t("gameDetail.eyebrow") }}
+            </p>
+            <h1
+              class="mt-2 break-words font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-5xl"
+            >
+              {{ game.name }}
+            </h1>
           </div>
         </div>
 
-        <div class="flex flex-col justify-center p-4 sm:p-8">
-          <p
-            class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.25em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.3em]"
-          >
-            {{ t("gameDetail.eyebrow") }}
-          </p>
-          <h1
-            class="mt-2 break-words font-[family-name:var(--font-display)] text-2xl text-[color:var(--color-foam)] sm:text-5xl"
-          >
-            {{ game.name }}
-          </h1>
+        <div class="flex min-w-0 flex-col justify-center p-4 pt-0 sm:p-8 sm:pt-0 md:pt-8">
           <div
-            class="mt-4 grid grid-cols-2 gap-2 text-xs text-[color:var(--color-mist)] sm:gap-3 sm:text-sm"
+            class="grid grid-cols-2 gap-2 text-xs text-[color:var(--color-mist)] sm:gap-3 sm:text-sm"
           >
             <span class="rounded-md bg-[color:var(--color-bg-soft)] p-3">
               {{ t("gameDetail.played", { playtime: formatPlaytime(game.playtimeMinutes) }) }}
