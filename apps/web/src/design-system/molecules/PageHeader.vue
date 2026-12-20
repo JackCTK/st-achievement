@@ -58,7 +58,7 @@ const titleSizeClass: Record<string, string> = {
           <slot name="subtitle">{{ subtitle }}</slot>
         </p>
       </div>
-      <div v-if="$slots.actions" class="shrink-0">
+      <div v-if="$slots.actions" class="flex-col flex sm:flex-row gap-2">
         <slot name="actions" />
       </div>
     </div>
