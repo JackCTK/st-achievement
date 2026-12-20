@@ -198,7 +198,7 @@ onUnmounted(() => {
     <div class="flex items-center justify-between gap-3 pb-3">
       <RouterLink
         :to="{ name: 'home' }"
-        class="min-w-0 font-[family-name:var(--font-display)] text-base tracking-tight text-[color:var(--color-foam)] transition hover:text-[color:var(--color-signal)] sm:text-lg"
+        class="min-w-0 font-[family-name:var(--font-display)] text-base tracking-tight text-[color:var(--color-foam)] transition hover:text-[color:var(--color-signal)] sm:text-3xl"
       >
         {{ t("titles.apps") }}
       </RouterLink>
