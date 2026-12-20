@@ -204,14 +204,14 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="flex min-w-0 flex-col justify-center p-4 pt-0 sm:p-8 sm:pt-0 md:pt-8">
+        <div class="flex min-w-0 flex-col justify-start p-4 pt-0 sm:p-8 sm:pt-0 md:pt-8 gap-y-16">
           <div
             class="grid grid-cols-2 gap-2 text-xs text-[color:var(--color-mist)] sm:gap-3 sm:text-sm"
           >
-            <span class="rounded-md bg-[color:var(--color-bg-soft)] p-3">
+            <span class="rounded-md bg-[color:var(--color-bg-soft)]">
               {{ t("gameDetail.played", { playtime: formatPlaytime(game.playtimeMinutes) }) }}
             </span>
-            <span class="rounded-md bg-[color:var(--color-bg-soft)] p-3">
+            <span class="rounded-md bg-[color:var(--color-bg-soft)] ">
               {{
                 t("gameDetail.unlocked", {
                   unlocked: game.achievementsUnlocked,
@@ -219,7 +219,7 @@ onMounted(async () => {
                 })
               }}
             </span>
-            <span class="rounded-md bg-[color:var(--color-bg-soft)] p-3">
+            <span class="rounded-md bg-[color:var(--color-bg-soft)]">
               {{ t("gameDetail.lastPlayed", { when: formatLastPlayed(game.lastPlayedAt) }) }}
             </span>
             <div v-if="isLikelyFamilyShared(game)" class="flex items-center">
@@ -228,7 +228,7 @@ onMounted(async () => {
               </ctk-badge>
             </div>
           </div>
-          <div class="mt-4 sm:mt-6">
+          <div>
             <div
               class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-[family-name:var(--font-display)] text-sm text-[color:var(--color-foam)] sm:text-base"
             >
