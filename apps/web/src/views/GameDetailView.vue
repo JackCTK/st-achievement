@@ -204,7 +204,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="flex min-w-0 flex-col justify-start p-4 pt-0 sm:p-8 sm:pt-0 md:pt-8 gap-y-16">
+        <div class="flex min-w-0 flex-col justify-start p-4 pt-0 sm:p-8 sm:pt-0 md:pt-8">
           <div
             class="grid grid-cols-2 gap-2 text-xs text-[color:var(--color-mist)] sm:gap-3 sm:text-sm"
           >
