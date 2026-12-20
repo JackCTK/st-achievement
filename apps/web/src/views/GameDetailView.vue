@@ -167,9 +167,9 @@ onMounted(async () => {
 
     <template v-else-if="game">
       <section
-        class="grid overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)] md:grid-cols-2"
+        class="overflow-hidden rounded-lg border border-[color:var(--color-line)] bg-[color:var(--color-panel)]"
       >
-        <div class="min-w-0">
+        <div class="grid md:grid-cols-2">
           <div class="flex aspect-[460/215] items-center justify-center bg-[color:var(--color-bg-soft)]">
             <img
               v-if="game.headerImage && !imageFailed"
@@ -190,7 +190,7 @@ onMounted(async () => {
               <i class="pi pi-image text-4xl" aria-hidden="true" />
             </div>
           </div>
-          <div class="p-4 sm:p-8">
+          <div class="min-w-0 p-4 sm:p-8">
             <p
               class="font-[family-name:var(--font-display)] text-xs uppercase tracking-[0.25em] text-[color:var(--color-signal)] sm:text-sm sm:tracking-[0.3em]"
             >
@@ -204,7 +204,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="flex min-w-0 flex-col justify-start p-4 pt-0 sm:p-8 sm:pt-0 md:pt-8">
+        <div class="min-w-0 p-4 pt-0 sm:p-8 sm:pt-0 md:pt-8">
           <div
             class="grid grid-cols-2 gap-2 text-xs text-[color:var(--color-mist)] sm:gap-3 sm:text-sm"
           >
@@ -228,7 +228,7 @@ onMounted(async () => {
               </ctk-badge>
             </div>
           </div>
-          <div>
+          <div class="mt-4 sm:mt-6">
             <div
               class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-[family-name:var(--font-display)] text-sm text-[color:var(--color-foam)] sm:text-base"
             >
