@@ -164,15 +164,6 @@ async function copySummary() {
       :title="t('discount.title')"
       :subtitle="t('discount.sub')"
     >
-      <template #actions>
-        <RouterLink
-          v-if="getToken()"
-          :to="{ name: 'home' }"
-          class="shrink-0 rounded-full border border-[color:var(--color-paper-chip)] bg-[color:var(--color-paper-panel)] px-3 py-2 text-sm"
-        >
-          {{ t("discount.backToApp") }}
-        </RouterLink>
-      </template>
     </PageHeader>
 
     <AppCard variant="light" padding="sm" class="mt-6 !p-4">
