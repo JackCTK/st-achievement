@@ -352,8 +352,7 @@ html.theme-dark {
     height: var(--ctk-control-height-sm);
   }
 
-  .p-button .pi-trash,
-  .p-button .pi-times {
+  .pi {
     font-size: 20px;
   }
 

@@ -872,7 +872,7 @@ onUnmounted(() => {
               :label="formatCompletion(ebook.percentComplete)"
             />
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2 w-full">
                 <Select
                   :modelValue="ebook.folderId"
                   :options="moveOptions"

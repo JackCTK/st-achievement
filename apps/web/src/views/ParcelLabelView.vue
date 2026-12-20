@@ -389,7 +389,7 @@ onUnmounted(() => {
           <li
             v-for="c in contacts"
             :key="c.id"
-            class="rounded-xl border border-[color:var(--color-line)] p-3"
+            class="rounded-xl border border-[color:var(--color-line)] p-3 flex flex-col justify-between"
           >
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
@@ -401,7 +401,7 @@ onUnmounted(() => {
               </div>
               <ctk-badge v-if="c.isDefaultSender" variant="accent">{{ t("parcels.defaultSenderOn") }}</ctk-badge>
             </div>
-            <div class="mt-3 flex flex-wrap gap-2">
+            <div class="mt-3 flex flex-wrap gap-2 items-center">
               <Button type="button" size="small" :label="t('parcels.useAsSender')" severity="secondary" outlined @click="applyContact('sender', c)" />
               <Button type="button" size="small" :label="t('parcels.useAsRecipient')" severity="secondary" outlined @click="applyContact('recipient', c)" />
               <Button
