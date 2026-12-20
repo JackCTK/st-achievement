@@ -147,6 +147,21 @@ export async function searchTmdbTv(query: string, limit = 12): Promise<Watchlist
   return (data.results ?? []).slice(0, limit).map(mapTv);
 }
 
+/** Sort the existing first-page search results, keeping provider order for equal years. */
+export async function searchTmdbResults(
+  query: string,
+  type: "all" | "movie" | "tv",
+): Promise<WatchlistSearchResult[]> {
+  const results: WatchlistSearchResult[] = [];
+  if (type === "all" || type === "movie") results.push(...(await searchTmdbMovies(query)));
+  if (type === "all" || type === "tv") results.push(...(await searchTmdbTv(query)));
+  return results.sort((a, b) => {
+    if (a.year === null) return b.year === null ? 0 : 1;
+    if (b.year === null) return -1;
+    return b.year - a.year;
+  });
+}
+
 export async function fetchTmdbMovie(id: string): Promise<WatchlistSearchResult> {
   const data = await tmdbGet<TmdbMovieResult>(`/movie/${encodeURIComponent(id)}`, {
     language: "en-US",

@@ -2,10 +2,10 @@ import { and, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { watchlistItems } from "../../db/schema";
-import { isWatchlistMediaType, isWatchlistSource, mergeProvidersWithCustom, parseProvidersJson, serializeProviders, WATCH_PROVIDERS_REGION, mergePlatformCatalogWithLive, WATCHLIST_PLATFORM_CATALOG, type WatchlistSearchResult } from "./helpers";
+import { isWatchlistMediaType, isWatchlistSource, mergeProvidersWithCustom, parseProvidersJson, serializeProviders, WATCH_PROVIDERS_REGION, mergePlatformCatalogWithLive, WATCHLIST_PLATFORM_CATALOG } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
-import { fetchTmdbProviderDirectory, searchTmdbMovies, searchTmdbTv } from "./tmdb";
+import { fetchTmdbProviderDirectory, searchTmdbResults } from "./tmdb";
 import { countSeasonsForItems, syncSeasonsFromTmdb } from "./seasons";
 import { metaChanged, needsMetaRefresh } from "./meta-refresh";
 import { REFRESH_META_CONCURRENCY, mapPool, platformOptionDto, searchResultDto, resolveMeta, resolveProviders, watchlistErrors } from "./route-shared";
@@ -56,15 +56,7 @@ export const watchlistDiscoveryRoutes = new Elysia({ prefix: "/watchlist" })
         throw new Error("INVALID_TYPE");
       }
 
-      const results: WatchlistSearchResult[] = [];
-      if (type === "all" || type === "movie") {
-        results.push(...(await searchTmdbMovies(q)));
-      }
-      if (type === "all" || type === "tv") {
-        results.push(...(await searchTmdbTv(q)));
-      }
-
-      return { results };
+      return { results: await searchTmdbResults(q, type) };
     },
     {
       detail: {
