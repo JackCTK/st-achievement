@@ -42,6 +42,17 @@ export type PersonResult = {
   pay: number;
 };
 
+/** Codes, not text: the view shows them in the user's language. */
+export type DiscountWarning =
+  | "negativeItem"
+  | "negativeDelivery"
+  | "negativePercent"
+  | "percentOver100"
+  | "discountCapped"
+  | "deliveryCapped"
+  | "unassigned"
+  | "appMismatch";
+
 export type DiscountResult = {
   items: MenuResult[];
   people: PersonResult[];
@@ -51,7 +62,7 @@ export type DiscountResult = {
   discountRequested: number;
   netDelivery: number;
   grandTotal: number;
-  warnings: string[];
+  warnings: DiscountWarning[];
   appTotal: number | null;
   matchesApp: boolean | null;
 };
@@ -101,7 +112,7 @@ function discountRequestedAmount(discount: FoodDiscount, foodTotal: number): num
 }
 
 export function calculateDiscount(input: DiscountInput): DiscountResult {
-  const warnings: string[] = [];
+  const warnings: DiscountWarning[] = [];
   const roundUnit = unitOf(input.round);
 
   const items = input.items.map((item) => ({
@@ -112,10 +123,10 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
   }));
 
   if (input.items.some((item) => item.price < 0 || item.qty < 0)) {
-    warnings.push("Negative price or qty was treated as 0");
+    warnings.push("negativeItem");
   }
   if (input.deliveryFee < 0 || input.deliveryDiscount < 0) {
-    warnings.push("Negative delivery fee or discount was treated as 0");
+    warnings.push("negativeDelivery");
   }
 
   const foodTotal = items.reduce((sum, item) => sum + item.line, 0);
@@ -125,20 +136,20 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
   const discountRequested = requestedParts.reduce((sum, amount) => sum + amount, 0);
   const foodDiscount = Math.min(foodTotal, discountRequested);
   if (discountRequested > foodTotal + 0.000001 && foodTotal > 0) {
-    warnings.push("Food discounts exceed the food total, so they were capped");
+    warnings.push("discountCapped");
   }
   if (input.discounts.some((discount) => discount.kind === "percent" && discount.percent < 0)) {
-    warnings.push("Negative discount percent was treated as 0");
+    warnings.push("negativePercent");
   }
   if (input.discounts.some((discount) => discount.kind === "percent" && discount.percent > 100)) {
-    warnings.push("Discount is over 100%");
+    warnings.push("percentOver100");
   }
 
   const deliveryFee = nonNegative(input.deliveryFee);
   const deliveryDiscount = nonNegative(input.deliveryDiscount);
   const netDelivery = Math.max(0, deliveryFee - deliveryDiscount);
   if (deliveryDiscount > deliveryFee) {
-    warnings.push("Delivery discount exceeds the fee, so net delivery is 0");
+    warnings.push("deliveryCapped");
   }
 
   const lineWeights = items.map((item) => item.line);
@@ -179,7 +190,7 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
   }));
 
   if (input.people.length > 0 && menuResults.some((item) => item.line > 0 && item.personIds.length === 0)) {
-    warnings.push("Some items have no one assigned");
+    warnings.push("unassigned");
   }
 
   const unassigned = menuResults
@@ -189,7 +200,7 @@ export function calculateDiscount(input: DiscountInput): DiscountResult {
   const appTotal = input.appTotal !== null && Number.isFinite(input.appTotal) ? input.appTotal : null;
   const matchesApp = appTotal === null ? null : Math.abs(appTotal - grandTotal) < roundUnit / 2;
   if (matchesApp === false) {
-    warnings.push("Calculated total doesn’t match the app total");
+    warnings.push("appMismatch");
   }
 
   return {
@@ -215,23 +226,23 @@ export function formatBaht(value: number, round: RoundMode): string {
   });
 }
 
-export function summaryText(input: DiscountInput, result: DiscountResult): string {
+export type SummaryLabels = { title: string; total: string; perPerson: string; currency: string };
+
+/** Plain text for pasting into a chat. */
+export function summaryText(
+  result: DiscountResult,
+  round: RoundMode,
+  labels: SummaryLabels,
+): string {
+  const row = (name: string, value: number) =>
+    `${name}: ${formatBaht(value, round)} ${labels.currency}`;
   const lines = [
-    "Bill split",
-    ...result.items.map(
-      (item) => `${item.name}: ${formatBaht(item.pay, input.round)} THB`,
-    ),
-    `Total ${formatBaht(result.grandTotal, input.round)} THB`,
+    labels.title,
+    ...result.items.map((item) => row(item.name, item.pay)),
+    row(labels.total, result.grandTotal),
   ];
-  if (result.matchesApp === true) lines.push("Matches the app total");
-  if (result.matchesApp === false && result.appTotal !== null) {
-    lines.push(`App total ${formatBaht(result.appTotal, input.round)} THB`);
-  }
   if (result.people.length) {
-    lines.push("", "Per person");
-    for (const person of result.people) {
-      lines.push(`${person.name}: ${formatBaht(person.pay, input.round)} THB`);
-    }
+    lines.push("", labels.perPerson, ...result.people.map((person) => row(person.name, person.pay)));
   }
   return lines.join("\n");
 }

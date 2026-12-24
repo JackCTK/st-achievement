@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { allocateLargestRemainder, calculateDiscount, type DiscountInput } from "./discount";
+import { allocateLargestRemainder, calculateDiscount, summaryText, type DiscountInput } from "./discount";
 
 const receipt: DiscountInput = {
   items: [
@@ -67,6 +67,20 @@ describe("calculateDiscount", () => {
       appTotal: null,
     });
     expect(result.foodDiscount).toBe(112);
-    expect(result.warnings.some((warning) => warning.includes("exceed the food total"))).toBe(true);
+    expect(result.warnings).toContain("discountCapped");
+  });
+});
+
+describe("summaryText", () => {
+  test("uses the given labels and lists people last", () => {
+    const input: DiscountInput = {
+      ...receipt,
+      people: [{ id: "a", name: "A" }],
+      items: receipt.items.map((item) => ({ ...item, personIds: ["a"] })),
+    };
+    const labels = { title: "หารบิล", total: "ยอดรวม", perPerson: "แต่ละคนจ่าย", currency: "บาท" };
+    expect(summaryText(calculateDiscount(input), "baht", labels)).toBe(
+      "หารบิล\nCocoa: 38 บาท\nBlack Honey: 44 บาท\nยอดรวม: 82 บาท\n\nแต่ละคนจ่าย\nA: 82 บาท",
+    );
   });
 });
