@@ -198,19 +198,9 @@ onMounted(async () => {
             :to="{ name: 'gunpla-detail', params: { id: String(kit.id) } }"
             class="block min-w-0 flex-1 p-4"
           >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <h2 class="m-0 truncate font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
-                  {{ kit.name }}
-                </h2>
-                <p class="mt-1 text-sm text-[color:var(--color-ink-soft)]">
-                  {{ progressLabel(kit) }}
-                </p>
-              </div>
-              <ctk-badge variant="accent">
-                {{ kit.partCount ? Math.round((kit.cutCount / kit.partCount) * 100) : 0 }}%
-              </ctk-badge>
-            </div>
+            <h2 class="m-0 truncate font-[family-name:var(--font-display)] text-xl text-[color:var(--color-ink)]">
+              {{ kit.name }}
+            </h2>
             <ctk-progress
               class="mt-3 block"
               :value.prop="kit.partCount ? Math.min(100, (kit.cutCount / kit.partCount) * 100) : 0"
