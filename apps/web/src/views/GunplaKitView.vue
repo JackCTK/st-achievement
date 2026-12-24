@@ -1443,7 +1443,7 @@ onMounted(async () => {
               >
                 <button
                   type="button"
-                  class="flex min-w-0 flex-1 items-start justify-between gap-3 px-3 py-3 text-left"
+                  class="flex min-w-0 flex-1 px-3 py-3 text-left"
                   @click="openSection(row.item.id)"
                 >
                   <span class="min-w-0 flex-1">
@@ -1461,9 +1461,6 @@ onMounted(async () => {
                       :max.prop="100"
                       :label="t('gunpla.summaryCutCount', { cut: row.item.cutCount, total: row.item.partCount })"
                     />
-                  </span>
-                  <span class="shrink-0 text-xs font-semibold text-[color:var(--color-mist)]">
-                    {{ row.item.cutCount }}/{{ row.item.partCount }}
                   </span>
                 </button>
                 <Button
