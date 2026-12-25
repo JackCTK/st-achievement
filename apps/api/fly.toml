@@ -23,13 +23,15 @@ primary_region = "sin" # Singapore, closest to Thailand
 [http_service]
   internal_port = 3001
   force_https = true
-  # Keep exactly one machine running: it serves WebSockets, runs the hourly cleanup,
-  # and holds chunk uploads on its own disk until they are assembled.
-  auto_stop_machines = "off"
-  # Never stops itself, but if the machine ever ends up stopped (a deploy once left it
-  # that way), the next request starts it instead of returning 503 until someone notices.
+  # Stop the machine after a few minutes without traffic, to stay inside the Free plan's
+  # monthly credit. The next request starts it again and waits a few seconds for it.
+  # "stop" rather than "suspend": a fresh start reruns the cleanup jobs (their hourly
+  # timers do not run while stopped) and opens new database connections.
+  # Unfinished chunk uploads survive on the volume. Background work (PDF split, sync all)
+  # does not count as traffic; it is the page polling for progress that keeps it awake.
+  auto_stop_machines = "stop"
   auto_start_machines = true
-  min_machines_running = 1
+  min_machines_running = 0
 
   [[http_service.checks]]
     method = "GET"
