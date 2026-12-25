@@ -64,6 +64,9 @@ fly secrets list
 ควรเห็น 11 ตัว: `DATABASE_URL`, `JWT_SECRET`, `STEAM_API_KEY`, `TMDB_API_KEY`,
 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `R2_ACCOUNT_ID`,
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
+
+`APP_RELEASE_TOKEN` (ไม่บังคับ) ให้ GitHub ส่ง APK ของ `ctk-apps-rust` มาได้ ต้องยาว 32 ตัวอักษรขึ้นไป
+และตรงกับ secret `CTK_RELEASE_TOKEN` ใน repo นั้น ถ้าไม่ตั้งไว้จะส่ง APK ไม่ได้
 (ตัวที่ว่างใน `.env` เช่น `VAPID_*` ถ้าไม่ได้ใช้ก็อาจไม่ขึ้น)
 
 ### 4. Deploy ครั้งแรก

@@ -10,6 +10,7 @@ import {
   adminAccessRoutes,
 } from "./modules/access/routes";
 import { adminRoutes } from "./modules/admin/routes";
+import { appReleaseRoutes } from "./modules/app-releases/routes";
 import { copyRoutes } from "./modules/copy/routes";
 import { authRoutes } from "./platform/auth/routes";
 import { dashboardRoutes } from "./modules/games/dashboard";
@@ -47,6 +48,7 @@ function apiRoutes() {
     .use(adminAccessRoutes)
     .use(adminAccessLiveRoutes)
     .use(copyRoutes)
+    .use(appReleaseRoutes)
     .use(gamesRoutes)
     .use(dashboardRoutes)
     .use(ebookRoutes)
@@ -101,6 +103,7 @@ export function createApp() {
             { name: "Auth", description: "Username/password + Steam ID linking" },
             { name: "Admin", description: "Admin-only user management + copy overrides" },
             { name: "Access", description: "Per-user app access + access requests" },
+            { name: "AppReleases", description: "Android builds for the in-app update" },
             { name: "Copy", description: "Public copywriting overrides for web and Android" },
             { name: "Dashboard", description: "Overview stats" },
             { name: "Games", description: "Tracked games + sync + achievements" },
