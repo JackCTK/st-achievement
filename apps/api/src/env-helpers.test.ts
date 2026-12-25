@@ -19,6 +19,7 @@ const base = {
   R2_BUCKET: "",
   CORS_ORIGINS: "",
   ENABLE_SWAGGER: "",
+  APP_RELEASE_TOKEN: "",
 };
 
 describe("createEnv JWT_SECRET in production", () => {
@@ -70,6 +71,7 @@ describe("createEnv", () => {
       R2_BUCKET: "",
       CORS_ORIGINS: "",
       ENABLE_SWAGGER: "",
+      APP_RELEASE_TOKEN: "",
     });
     expect(env.PORT).toBe(3001);
     expect(env.JWT_SECRET).toBe("secret");
@@ -95,6 +97,7 @@ describe("createEnv", () => {
         R2_BUCKET: "",
         CORS_ORIGINS: "",
         ENABLE_SWAGGER: "",
+        APP_RELEASE_TOKEN: "",
       }),
     ).toThrow("JWT_SECRET is required");
   });

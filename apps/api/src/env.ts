@@ -19,4 +19,5 @@ export const env = createEnv({
   R2_BUCKET: process.env.R2_BUCKET ?? "",
   CORS_ORIGINS: process.env.CORS_ORIGINS ?? "",
   ENABLE_SWAGGER: process.env.ENABLE_SWAGGER ?? "",
+  APP_RELEASE_TOKEN: process.env.APP_RELEASE_TOKEN ?? "",
 });

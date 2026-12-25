@@ -18,6 +18,8 @@ type EnvShape = {
   CORS_ORIGINS: string;
   /** "true" serves Swagger UI at /swagger even in production. */
   ENABLE_SWAGGER: string;
+  /** Lets GitHub Actions publish Android builds; at least 32 characters, or publishing is off. */
+  APP_RELEASE_TOKEN: string;
 };
 
 /** A production container: NODE_ENV=production (set in the Dockerfile), or running on Fly. */
