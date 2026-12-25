@@ -3,7 +3,11 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, type AccessRequest } from "../../api/client";
 import { useAppToast } from "../../composables/useAppToast";
-import { connectAdminAccessLive, type AdminAccessLiveHandle } from "../../lib/admin-access-live";
+import {
+  connectAdminAccessLive,
+  connectWhileVisible,
+  type AdminAccessLiveHandle,
+} from "../../lib/admin-access-live";
 
 const { t, locale } = useI18n();
 const { showError } = useAppToast();
@@ -68,9 +72,11 @@ watch(count, (next, prev) => {
 });
 
 onMounted(() => {
-  live = connectAdminAccessLive((next) => {
-    count.value = next;
-  });
+  live = connectWhileVisible(() =>
+    connectAdminAccessLive((next) => {
+      count.value = next;
+    }),
+  );
 });
 
 onUnmounted(() => {

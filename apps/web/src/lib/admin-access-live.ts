@@ -15,6 +15,39 @@ export function reconnectDelay(attempt: number): number {
   return Math.min(1000 * 2 ** Math.max(0, attempt), MAX_BACKOFF_MS);
 }
 
+type VisibilitySource = Pick<Document, "hidden" | "addEventListener" | "removeEventListener">;
+
+/**
+ * Keep a live connection only while the tab is visible. An open socket stops the API
+ * machine from going idle, so a forgotten background tab would keep it running.
+ */
+export function connectWhileVisible(
+  connect: () => AdminAccessLiveHandle,
+  doc: VisibilitySource = document,
+): AdminAccessLiveHandle {
+  let live: AdminAccessLiveHandle | null = null;
+
+  const update = () => {
+    if (doc.hidden) {
+      live?.close();
+      live = null;
+    } else {
+      live ??= connect();
+    }
+  };
+
+  doc.addEventListener("visibilitychange", update);
+  update();
+
+  return {
+    close() {
+      doc.removeEventListener("visibilitychange", update);
+      live?.close();
+      live = null;
+    },
+  };
+}
+
 /**
  * Admin bell socket: calls `onCount` with the number of pending access requests on
  * connect and whenever it changes. Reconnects with backoff; the server resends the
