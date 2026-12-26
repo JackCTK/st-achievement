@@ -9,18 +9,21 @@ export type LivePdfSession = {
 
 let live: LivePdfSession | null = null;
 
-async function dropSession(session: LivePdfSession | null) {
+/**
+ * Free a document and its worker. pdf.js 6 removed `PDFDocumentProxy.destroy()`;
+ * only the loading task can tear a document down.
+ */
+export async function destroyPdf(doc: PDFDocumentProxy): Promise<void> {
+  try {
+    await doc.loadingTask.destroy();
+  } catch {
+    // Already torn down.
+  }
+}
+
+export async function dropSession(session: LivePdfSession | null) {
   if (!session) return;
-  try {
-    await session.doc.cleanup();
-  } catch {
-    // ignore
-  }
-  try {
-    await session.doc.destroy();
-  } catch {
-    // ignore
-  }
+  await destroyPdf(session.doc);
   if (session.blobUrl) {
     URL.revokeObjectURL(session.blobUrl);
   }

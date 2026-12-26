@@ -1,5 +1,6 @@
 import { apiUrl } from "../api/base";
 import { api } from "../api/client";
+import { destroyPdf } from "./pdf-session";
 import { loadPdfjs } from "./pdfjs";
 
 const THUMB_MAX_WIDTH = 128;
@@ -43,9 +44,6 @@ export async function renderPdfCoverUrl(ebookId: number): Promise<string | null>
   } catch {
     return null;
   } finally {
-    if (doc) {
-      doc.cleanup().catch(() => undefined);
-      doc.destroy().catch(() => undefined);
-    }
+    if (doc) void destroyPdf(doc);
   }
 }
