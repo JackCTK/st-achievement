@@ -8,7 +8,7 @@ import { api, type Ebook, type EbookImage } from "../api/client";
 import { getToken } from "../auth/token";
 import { fillCacheFromNetwork, FULL_CACHE_MAX_BYTES, readCachedPdfBlob } from "../lib/pdf-cache";
 import { loadPdfjs } from "../lib/pdfjs";
-import { parkLiveSession, takeLiveSession } from "../lib/pdf-session";
+import { destroyPdf, dropSession, parkLiveSession, takeLiveSession } from "../lib/pdf-session";
 import { AppNav, Breadcrumb } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 import { useAppToast } from "../composables/useAppToast";
@@ -181,8 +181,7 @@ function releaseCurrentToSession() {
     return;
   }
   revokeBlob();
-  pdfDoc?.cleanup().catch(() => undefined);
-  pdfDoc?.destroy().catch(() => undefined);
+  if (pdfDoc) void destroyPdf(pdfDoc);
   pdfDoc = null;
 }
 
@@ -388,6 +387,8 @@ async function renderPage(pageNum: number) {
     queuePrefetch(pageNum);
   } catch (err) {
     if (err instanceof Error && err.name === "RenderingCancelledException") return;
+    // The reader moved on to another book, and this one was freed mid-render.
+    if (doc !== pdfDoc) return;
     error.value = err instanceof Error ? err.message : "Failed to render page";
   } finally {
     rendering.value = false;
@@ -601,16 +602,13 @@ async function loadReader() {
       throw new Error("Invalid ebook id");
     }
 
-    const parked = takeLiveSession(id);
     const { ebook: meta } = await api.getEbook(id);
+    // Take it only once nothing before its use can throw, or it would never be freed.
+    const parked = takeLiveSession(id);
     ebook.value = meta;
 
     if (meta.kind === "album") {
-      if (parked) {
-        parked.doc.cleanup().catch(() => undefined);
-        parked.doc.destroy().catch(() => undefined);
-        if (parked.blobUrl) URL.revokeObjectURL(parked.blobUrl);
-      }
+      void dropSession(parked);
       await loadAlbum(meta);
       return;
     }
@@ -635,9 +633,7 @@ async function loadReader() {
         }
         return;
       }
-      parked.doc.cleanup().catch(() => undefined);
-      parked.doc.destroy().catch(() => undefined);
-      if (parked.blobUrl) URL.revokeObjectURL(parked.blobUrl);
+      void dropSession(parked);
     }
 
     const pdfjs = await loadPdfjs();
@@ -671,7 +667,7 @@ async function loadReader() {
       });
       openTask = loadingTask;
     } else if (meta.fileSizeBytes > 0) {
-      loadingTask.onProgress = (progress) => {
+      loadingTask.onProgress = (progress: { loaded: number; total: number }) => {
         const total = progress.total || meta.fileSizeBytes;
         if (total > 0) {
           loadPercent.value = Math.min(99, Math.round((progress.loaded / total) * 100));
