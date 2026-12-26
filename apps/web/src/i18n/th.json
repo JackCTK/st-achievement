@@ -70,7 +70,9 @@
     "saveFailed": "บันทึกไม่สำเร็จ",
     "name": "ชื่อ",
     "details": "รายละเอียด",
-    "logOut": "ออกจากระบบ"
+    "logOut": "ออกจากระบบ",
+    "logOutTitle": "ออกจากระบบ?",
+    "logOutBody": "ต้องเข้าสู่ระบบอีกครั้งเพื่อใช้แอปบนอุปกรณ์นี้"
   },
   "titles": {
     "apps": "แอป",
@@ -170,7 +172,15 @@
     "passwordFailed": "เปลี่ยนรหัสผ่านไม่สำเร็จ",
     "avatarFailed": "อัปโหลดรูปไม่สำเร็จ",
     "avatarRemoved": "ลบรูปที่ตั้งเองแล้ว",
-    "avatarRemoveFailed": "ลบรูปไม่สำเร็จ"
+    "avatarRemoveFailed": "ลบรูปไม่สำเร็จ",
+    "androidApp": "แอป Android",
+    "androidAppHint": "โหลดแอป CTK (ไฟล์ APK) แล้วเปิดไฟล์บนมือถือ Android เพื่อติดตั้ง",
+    "androidAppVersion": "เวอร์ชัน {version} · {mb} MB",
+    "androidAppDownload": "โหลด APK",
+    "androidAppDownloading": "กำลังโหลด…",
+    "androidAppNone": "ยังไม่มีเวอร์ชันให้โหลด",
+    "androidAppLoadFailed": "ตรวจสอบเวอร์ชันล่าสุดไม่สำเร็จ",
+    "androidAppDownloadFailed": "โหลดไม่สำเร็จ ลองใหม่อีกครั้ง"
   },
   "gunpla": {
     "eyebrow": "ประกอบ",

@@ -499,6 +499,14 @@ export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_ACHIEVEMENT_ICON_BYTES = 2 * 1024 * 1024;
 const EBOOK_CHUNK_BYTES = 32 * 1024 * 1024;
 
+/** The newest build of the CTK Android app (GET /app-releases/latest). */
+export type AppRelease = {
+  version: string;
+  sizeBytes: number;
+  sha256: string;
+  publishedAt: string;
+};
+
 export type PdfSplitJob = {
   id: number;
   userId: number;
@@ -1256,6 +1264,32 @@ export const api = {
     request<{ job: PdfSplitJob }>(`/pdf-split/jobs/${id}`),
   deletePdfSplitJob: (id: number) =>
     request<void>(`/pdf-split/jobs/${id}`, { method: "DELETE" }),
+  /** The newest Android build, or null before the first one is published. */
+  latestAppRelease: async (): Promise<AppRelease | null> => {
+    try {
+      return await request<AppRelease>("/app-releases/latest");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  },
+  /** Saves the APK. The route takes only the Authorization header, so a plain link cannot fetch it. */
+  downloadAppRelease: async (version: string) => {
+    const res = await fetch(apiUrl(`/app-releases/${encodeURIComponent(version)}/apk`), {
+      headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+    });
+    if (res.status === 401) clearToken();
+    if (!res.ok) throw await toApiError(res);
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `ctk-${version}.apk`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // The browser reads the blob after the click, so free it later.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
   pdfSplitDownloadUrl: async (id: number) =>
     `${apiUrl(`/pdf-split/jobs/${id}/download`)}?token=${encodeURIComponent(await urlToken("pdf-split-download"))}`,
 };

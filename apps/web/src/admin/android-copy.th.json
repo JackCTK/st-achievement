@@ -10,6 +10,8 @@
   "action_back": "กลับ",
   "action_settings": "ตั้งค่า",
   "action_logout": "ออกจากระบบ",
+  "logout_confirm_title": "ออกจากระบบ?",
+  "logout_confirm_body": "ต้องเข้าสู่ระบบอีกครั้งเพื่อใช้แอปบนอุปกรณ์นี้",
   "action_refresh": "รีเฟรช",
   "action_sync_all": "ซิงก์ทั้งหมด",
   "nav_home": "หน้าแรก",

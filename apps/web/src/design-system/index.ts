@@ -10,6 +10,7 @@ export { default as RunnerColorPicker } from "./molecules/RunnerColorPicker.vue"
 export { default as SectionTitle } from "./molecules/SectionTitle.vue";
 export { default as DestinationCard } from "./molecules/DestinationCard.vue";
 export { default as AppNav } from "./organisms/AppNav.vue";
+export { default as LogoutDialog } from "./organisms/LogoutDialog.vue";
 export { default as RemoveGameModal } from "./organisms/RemoveGameModal.vue";
 export { default as AppShell } from "./templates/AppShell.vue";
 export { default as AuthShell } from "./templates/AuthShell.vue";
