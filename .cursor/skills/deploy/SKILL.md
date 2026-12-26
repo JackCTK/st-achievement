@@ -118,6 +118,16 @@ git push -u origin HEAD
 
 No force-push. No `--no-verify`. No amend unless normal amend rules apply.
 
+`main` is protected: it only takes pull requests whose **Web** and **API** checks passed. Work on a branch, then:
+
+```powershell
+gh pr create --fill
+gh pr checks --watch
+gh pr merge --merge
+```
+
+If a check fails, stop and report it. Do not turn the protection off.
+
 ## 5. API on Fly.io (conditional)
 
 The API runs on Fly.io (app `st-achievement-api`, one machine in `sin`). Pushing to `main` with changes under `apps/api/**` (not `.md` files) deploys the API automatically through `.github/workflows/deploy-api.yml` (unit tests, `flyctl deploy --remote-only --ha=false`, health check). So after step 4 for a branch merged to `main`, watch that run instead of deploying by hand: `gh run list --workflow deploy-api.yml --limit 1`. Deploy manually (below) only when the workflow failed or the user asks, and ask before doing so.
@@ -145,7 +155,7 @@ If there were **no** API path changes, do not deploy it. Say so briefly.
 **Only if this deploy included Web changes** (from step 1), also:
 
 1. Use the same `web-vX.Y.Z` computed in step 2
-2. Annotated tag on current `HEAD`:
+2. After the merge, run `git switch main` and `git pull`, then put an annotated tag on that merge commit:
 
 ```powershell
 git tag -a "web-vX.Y.Z" -m "web-vX.Y.Z"
