@@ -5,7 +5,6 @@ import { ebookFolders, ebooks } from "../../db/schema";
 import { normalizeFolderName, toFolderDto } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
-import { deleteUploadFile, deleteUploadTree, makePdfCoverStorageKey } from "../../platform/storage/ebook-storage";
 import { MAX_FOLDER_NAME, pgErrorCode, ebookErrors } from "./route-shared";
 
 export const ebookFolderRoutes = new Elysia({ prefix: "/ebooks" })
@@ -163,35 +162,26 @@ export const ebookFolderRoutes = new Elysia({ prefix: "/ebooks" })
       const id = Number(params.id);
       if (!Number.isFinite(id)) throw new Error("FOLDER_NOT_FOUND");
 
-      const [folder] = await db
-        .select()
-        .from(ebookFolders)
-        .where(and(eq(ebookFolders.id, id), eq(ebookFolders.userId, current.id)))
-        .limit(1);
-      if (!folder) throw new Error("FOLDER_NOT_FOUND");
+      await db.transaction(async (tx) => {
+        // The lock waits for a book that is on its way into the folder, and stops new ones.
+        const [folder] = await tx
+          .select({ id: ebookFolders.id })
+          .from(ebookFolders)
+          .where(and(eq(ebookFolders.id, id), eq(ebookFolders.userId, current.id)))
+          .for("update");
+        if (!folder) throw new Error("FOLDER_NOT_FOUND");
 
-      const members = await db
-        .select()
-        .from(ebooks)
-        .where(and(eq(ebooks.userId, current.id), eq(ebooks.folderId, folder.id)));
-
-      for (const row of members) {
-        if (row.kind === "album") {
-          await deleteUploadTree(row.storageKey);
-        } else {
-          await deleteUploadFile(row.storageKey);
-          await deleteUploadFile(makePdfCoverStorageKey(row.storageKey)).catch(() => undefined);
-        }
-      }
-
-      await db.delete(ebookFolders).where(eq(ebookFolders.id, folder.id));
+        // A book that is still in the folder would be deleted with it (ON DELETE CASCADE).
+        await tx.update(ebooks).set({ folderId: null }).where(eq(ebooks.folderId, folder.id));
+        await tx.delete(ebookFolders).where(eq(ebookFolders.id, folder.id));
+      });
       set.status = 204;
       return;
     },
     {
       detail: {
         tags: ["Ebooks"],
-        summary: "Delete folder and all books inside",
+        summary: "Delete a folder and move its books to Unfiled",
         security: [{ bearerAuth: [] }],
       },
       params: t.Object({ id: t.String() }),
