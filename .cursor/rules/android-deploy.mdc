@@ -1,14 +1,19 @@
 ---
-description: Android deploy lives in ctk-apps, not this monorepo
+description: Android deploy lives in ctk-apps-rust, not this monorepo
 alwaysApply: true
 ---
 
 # Android deploy
 
-The Android app is in a separate repo: https://github.com/chatethakhun/ctk-apps
+The Android app is in a separate, private repo: https://github.com/JackCTK/ctk-apps-rust (Rust + Slint). The older Kotlin app is not the one to release.
 
 When the user says **deploy android** (or Thai equivalents) while this workspace is active:
 
-1. Tell them Android releases run from **ctk-apps**, not st-achievement.
-2. Do **not** create `android-v*` tags or bump Android version files here.
-3. If `c:\Coding\ctk-apps` (or another ctk-apps checkout) is available in the multi-root workspace, continue the deploy there using that repo’s `.cursor/skills/deploy/SKILL.md`.
+1. Tell them Android releases run from **ctk-apps-rust**, not st-achievement.
+2. Do **not** create Android tags or bump Android version files here.
+3. If a ctk-apps-rust checkout is available, continue there and follow "Publishing an update" in that repo's `README.md`. In short:
+   - Raise `version` in `Cargo.toml`, and the same package's version in `Cargo.lock` (`cargo update --workspace`; the build uses `--locked`), in a pull request.
+   - Its checks must pass on top of the latest `main`.
+   - **Stop and ask the owner** before merging, and again before pushing the tag. Say which version phones will be offered. The tag is the release.
+   - After a yes, push the tag `vX.Y.Z` on that merge commit. It must match `Cargo.toml`. GitHub Actions builds the APK and sends it to the API, and phones offer it the next time home opens.
+   - A version can be published only once, and only if it is newer than the last one. There is no taking it back: a fix is a newer version.

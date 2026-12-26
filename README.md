@@ -104,9 +104,9 @@ bun run build
 - API ที่ใช้งานจริง: `https://api.ctk-playground.cc` (ตรวจสถานะที่ `/health`)
 - `main` ล็อกไว้ ต้องเปิด PR และให้การตรวจ **Web** กับ **API** ผ่านก่อนรวม
 - **การรวม PR ที่แตะสองโฟลเดอร์นี้คือการปล่อยขึ้นระบบจริงทันที** การแก้ workflow ปล่อยงานเองก็เช่นกัน
-- PR ที่แก้เว็บต้องขึ้นเลข `webVersion` ใน `apps/web/src/version.ts`
+- PR ที่ทำให้เว็บปล่อยต้องขึ้นเลข `webVersion` ใน `apps/web/src/version.ts` ให้สูงกว่า `main` ไม่อย่างนั้นการตรวจ **Web** จะไม่ผ่าน (รวมถึงการแก้ `.md` ใน `apps/web`)
 - ย้อนเว็บ: Actions → **Deploy Web to Cloudflare Pages** → Run workflow แล้วใส่เลขเวอร์ชันเดิม
-- ย้อน API: ทำเองด้วย `fly` ตาม [DEPLOY_FLY.md](apps/api/DEPLOY_FLY.md)
+- ย้อน API: ทำเองด้วย `fly` ตาม [API_ROLLBACK.md](docs/API_ROLLBACK.md)
 
 `docker-compose.yml` และ [HOW_TO_RUN_WINDOWS_11.md](HOW_TO_RUN_WINDOWS_11.md) เป็นวิธีเดิมที่รัน API บนเครื่อง Windows ผ่าน Cloudflare Tunnel ไม่ใช่ระบบจริงในปัจจุบัน
 
