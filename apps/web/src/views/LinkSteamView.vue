@@ -2,7 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { AppCard, AuthShell, TextEyebrow } from "../design-system";
+import { AppCard, AuthShell, LogoutDialog, TextEyebrow } from "../design-system";
 import { useAuth } from "../composables/useAuth";
 
 const router = useRouter();
@@ -11,6 +11,7 @@ const { bootstrap, isAuthenticated, hasSteamId, linkSteamId, loading, logout } =
 
 const steamInput = ref("");
 const error = ref<string | null>(null);
+const logoutOpen = ref(false);
 
 onMounted(async () => {
   await bootstrap();
@@ -109,10 +110,12 @@ function onLogout() {
             :label="t('common.logOut')"
             severity="secondary"
             outlined
-            @click="onLogout"
+            @click="logoutOpen = true"
           />
         </div>
       </form>
+
+      <LogoutDialog v-model:visible="logoutOpen" @confirm="onLogout" />
     </AppCard>
   </AuthShell>
 </template>

@@ -10,6 +10,8 @@
   "action_back": "Back",
   "action_settings": "Settings",
   "action_logout": "Log out",
+  "logout_confirm_title": "Log out?",
+  "logout_confirm_body": "You will need to log in again to use your apps on this device.",
   "action_refresh": "Refresh",
   "action_sync_all": "Sync all",
   "nav_home": "Home",

@@ -70,7 +70,9 @@
     "saveFailed": "Failed to save",
     "name": "Name",
     "details": "Details",
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "logOutTitle": "Log out?",
+    "logOutBody": "You will need to log in again to use your apps on this device."
   },
   "titles": {
     "apps": "Apps",
@@ -170,7 +172,15 @@
     "passwordFailed": "Failed to change password",
     "avatarFailed": "Failed to upload image",
     "avatarRemoved": "Custom image removed.",
-    "avatarRemoveFailed": "Failed to remove image"
+    "avatarRemoveFailed": "Failed to remove image",
+    "androidApp": "Android app",
+    "androidAppHint": "Download the CTK app (APK) and open the file on your Android phone to install it.",
+    "androidAppVersion": "Version {version} · {mb} MB",
+    "androidAppDownload": "Download APK",
+    "androidAppDownloading": "Downloading…",
+    "androidAppNone": "No version is available to download yet.",
+    "androidAppLoadFailed": "Could not check the latest version",
+    "androidAppDownloadFailed": "Download failed. Please try again."
   },
   "gunpla": {
     "eyebrow": "Build",

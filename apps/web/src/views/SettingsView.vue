@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import type { AppLocale, AppTheme } from "../api/client";
+import { api, type AppLocale, type AppRelease, type AppTheme } from "../api/client";
 import { resolveApiAssetUrl } from "../api/base";
 import { getToken } from "../auth/token";
 import { AppShell, PageHeader } from "../design-system";
@@ -52,6 +52,11 @@ const themeBusy = ref(false);
 const themeError = ref<string | null>(null);
 const themeSuccess = ref<string | null>(null);
 
+const release = ref<AppRelease | null>(null);
+const releaseLoading = ref(true);
+const releaseBusy = ref(false);
+const releaseError = ref<string | null>(null);
+
 const localeOptions = computed(() => [
   { label: t("common.english"), value: "en" as const },
   { label: t("common.thai"), value: "th" as const },
@@ -78,7 +83,33 @@ onMounted(async () => {
   }
   steamInput.value = user.value?.steamId ?? "";
   selectedLocale.value = user.value?.config?.locale === "th" ? "th" : "en";
+  await loadRelease();
 });
+
+async function loadRelease() {
+  releaseError.value = null;
+  releaseLoading.value = true;
+  try {
+    release.value = await api.latestAppRelease();
+  } catch {
+    releaseError.value = t("settings.androidAppLoadFailed");
+  } finally {
+    releaseLoading.value = false;
+  }
+}
+
+async function downloadApk() {
+  if (!release.value) return;
+  releaseError.value = null;
+  releaseBusy.value = true;
+  try {
+    await api.downloadAppRelease(release.value.version);
+  } catch {
+    releaseError.value = t("settings.androidAppDownloadFailed");
+  } finally {
+    releaseBusy.value = false;
+  }
+}
 
 async function onLocaleChange(locale: AppLocale) {
   if (locale === user.value?.config?.locale) return;
@@ -319,6 +350,35 @@ async function onRemoveAvatar() {
           :loading="loading"
         />
       </form>
+      </details>
+
+      <details open>
+        <summary>{{ t("settings.androidApp") }}</summary>
+        <p class="mt-2 text-sm text-[color:var(--color-mist)]">
+          {{ t("settings.androidAppHint") }}
+        </p>
+        <p v-if="releaseLoading" class="mt-3 text-sm text-[color:var(--color-mist)]">
+          {{ t("common.loading") }}
+        </p>
+        <div v-else-if="release" class="mt-5 flex flex-wrap items-center gap-4">
+          <Button
+            type="button"
+            icon="pi pi-download"
+            :label="releaseBusy ? t('settings.androidAppDownloading') : t('settings.androidAppDownload')"
+            :loading="releaseBusy"
+            @click="downloadApk"
+          />
+          <span class="text-sm text-[color:var(--color-foam)]">
+            {{ t("settings.androidAppVersion", {
+              version: release.version,
+              mb: (release.sizeBytes / (1024 * 1024)).toFixed(1),
+            }) }}
+          </span>
+        </div>
+        <p v-else-if="!releaseError" class="mt-3 text-sm text-[color:var(--color-mist)]">
+          {{ t("settings.androidAppNone") }}
+        </p>
+        <Message v-if="releaseError" class="mt-3" severity="error" size="small">{{ releaseError }}</Message>
       </details>
 
       <details open>

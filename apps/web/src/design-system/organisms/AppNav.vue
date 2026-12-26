@@ -16,6 +16,7 @@ import { useAuth } from "../../composables/useAuth";
 import { useUploadsStore } from "../../stores/uploads";
 import { canUseApp, isAppKey } from "../../lib/app-access";
 import AdminAccessBell from "./AdminAccessBell.vue";
+import LogoutDialog from "./LogoutDialog.vue";
 
 type CtkHamburgerEl = HTMLElement & { open: boolean };
 
@@ -24,6 +25,8 @@ const router = useRouter();
 const { t, locale } = useI18n();
 const { user, logout } = useAuth();
 const burger = ref<CtkHamburgerEl | null>(null);
+// Opens over the drawer, which stays open so Cancel returns focus to the menu item.
+const logoutOpen = ref(false);
 const uploads = useUploadsStore();
 const { busyCount, activeJob } = storeToRefs(uploads);
 const avatarSrc = computed(() =>
@@ -246,7 +249,7 @@ onUnmounted(() => {
               {{ t("nav.gunplaColors") }}
             </RouterLink>
             <div class="app-nav-drawer__sep" role="separator" />
-            <button type="button" class="app-nav-drawer__link is-danger" @click="onLogout">
+            <button type="button" class="app-nav-drawer__link is-danger" @click="logoutOpen = true">
               {{ t("common.logOut") }}
             </button>
           </div>
@@ -280,5 +283,7 @@ onUnmounted(() => {
         </RouterLink>
       </div>
     </div>
+
+    <LogoutDialog v-model:visible="logoutOpen" @confirm="onLogout" />
   </nav>
 </template>
