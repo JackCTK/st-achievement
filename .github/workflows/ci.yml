@@ -22,8 +22,11 @@ jobs:
         working-directory: apps/web
 
     steps:
+      # Two commits: the pull request merged into main (HEAD), and main itself (HEAD^1).
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -44,6 +47,14 @@ jobs:
       - name: Build
         if: ${{ !cancelled() }}
         run: bun run build
+
+      # Merging a web change deploys it, so it needs a version of its own to roll back to.
+      - name: Web version is raised
+        if: ${{ !cancelled() }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          bun test ./scripts/check-web-version.test.ts
+          bun scripts/check-web-version.ts HEAD^1 HEAD
 
   api:
     name: API
