@@ -7,8 +7,8 @@ export type AchievementFilterItem = {
   globalPercent: number | null;
 };
 
-export function filterAchievements(
-  items: AchievementFilterItem[],
+export function filterAchievements<T extends AchievementFilterItem>(
+  items: T[],
   filters: {
     q?: string;
     status?: "all" | "locked" | "unlocked";
@@ -16,7 +16,7 @@ export function filterAchievements(
     hidden?: boolean;
     rareThreshold?: number;
   },
-) {
+): T[] {
   const q = filters.q?.trim().toLowerCase() ?? "";
   const rareThreshold = filters.rareThreshold ?? 10;
   return items.filter((item) => {

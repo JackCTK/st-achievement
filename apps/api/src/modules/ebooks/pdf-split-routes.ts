@@ -185,6 +185,7 @@ export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
           uploadId: t.String(),
           job: jobDto,
         }),
+        400: t.Object({ error: t.String() }),
       },
     },
   )

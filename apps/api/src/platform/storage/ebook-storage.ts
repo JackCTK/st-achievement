@@ -274,7 +274,7 @@ export async function assembleUploadChunks(
       });
     }
     await new Promise<void>((resolveEnd, rejectEnd) => {
-      out.end((error) => (error ? rejectEnd(error) : resolveEnd()));
+      out.end((error?: Error | null) => (error ? rejectEnd(error) : resolveEnd()));
     });
   } catch (error) {
     out.destroy();
