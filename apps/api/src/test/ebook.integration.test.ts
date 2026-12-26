@@ -1,13 +1,20 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { db } from "../db";
-import { ebooks, users } from "../db/schema";
+import { ebookImages, ebooks, users } from "../db/schema";
+import {
+  absolutePathForKey,
+  makePdfCoverStorageKey,
+  writeUploadFile,
+} from "../platform/storage/ebook-storage";
 import {
   deleteUser,
   ensureDb,
   getApp,
   json,
   MINIMAL_PDF,
+  MINIMAL_PNG,
   registerUser,
   type AuthSession,
 } from "./helpers";
@@ -18,6 +25,34 @@ async function freshSession(prefix: string) {
   const session = await registerUser(prefix);
   sessions.push(session);
   return session;
+}
+
+async function makeFolder(session: AuthSession, name = "Folder") {
+  const { status, body } = await json<{ folder: { id: number } }>("/ebooks/folders", {
+    method: "POST",
+    token: session.token,
+    body: JSON.stringify({ name }),
+  });
+  expect(status).toBe(201);
+  return body.folder.id;
+}
+
+async function uploadPdf(session: AuthSession, folderId: number) {
+  const form = new FormData();
+  form.append("file", new File([MINIMAL_PDF], "book.pdf", { type: "application/pdf" }));
+  form.append("folderId", String(folderId));
+  const { status, body } = await json<{ ebook: { id: number } }>("/ebooks/", {
+    method: "POST",
+    token: session.token,
+    body: form,
+  });
+  expect(status).toBe(201);
+  return body.ebook.id;
+}
+
+async function bookRow(id: number) {
+  const [row] = await db.select().from(ebooks).where(eq(ebooks.id, id));
+  return row;
 }
 
 afterAll(async () => {
@@ -33,7 +68,7 @@ describe("ebook api", () => {
     expect(status).toBe(401);
   });
 
-  test("folder crud, upload, move, progress, cascade delete", async () => {
+  test("folder crud, upload, move, progress, delete keeps the book", async () => {
     expect(await ensureDb()).toBe(true);
     const session = await freshSession("ebook");
 
@@ -173,10 +208,117 @@ describe("ebook api", () => {
     expect(deleted.status).toBe(204);
 
     const remaining = await db.select().from(ebooks).where(eq(ebooks.userId, session.userId));
-    expect(remaining).toHaveLength(0);
+    expect(remaining.map((row) => [row.id, row.folderId])).toEqual([[ebookId, null]]);
 
-    const list = await json<{ ebooks: unknown[] }>("/ebooks/", { token: session.token });
-    expect(list.body.ebooks).toHaveLength(0);
+    const list = await json<{ ebooks: { id: number }[] }>("/ebooks/?folderId=unfiled", {
+      token: session.token,
+    });
+    expect(list.body.ebooks.map((e) => e.id)).toEqual([ebookId]);
+  });
+
+  test("deleting a folder keeps every book, image and file", async () => {
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("ebookkeep");
+    const other = await freshSession("ebookother");
+    const folderId = await makeFolder(session);
+    const secondId = await makeFolder(session, "Second");
+    const otherFolderId = await makeFolder(other);
+
+    const pdfId = await uploadPdf(session, folderId);
+    const coverKey = makePdfCoverStorageKey((await bookRow(pdfId)).storageKey);
+    await writeUploadFile(coverKey, MINIMAL_PNG);
+    const secondBookId = await uploadPdf(session, secondId);
+    const otherBookId = await uploadPdf(other, otherFolderId);
+
+    const albumKey = `ebooks/${session.userId}/test-album`;
+    const imageKey = `${albumKey}/0.png`;
+    await writeUploadFile(imageKey, MINIMAL_PNG);
+    const [album] = await db
+      .insert(ebooks)
+      .values({
+        userId: session.userId,
+        folderId,
+        title: "Album",
+        originalFilename: "album",
+        storageKey: albumKey,
+        mimeType: "image/png",
+        kind: "album",
+        pageCount: 1,
+      })
+      .returning();
+    await db.insert(ebookImages).values({
+      ebookId: album.id,
+      sortOrder: 0,
+      storageKey: imageKey,
+      originalFilename: "0.png",
+      mimeType: "image/png",
+    });
+    const before = await Promise.all([pdfId, album.id, secondBookId, otherBookId].map(bookRow));
+
+    // Somebody else's folder is not there for this person.
+    const denied = await json(`/ebooks/folders/${folderId}`, { method: "DELETE", token: other.token });
+    expect(denied.status).toBe(404);
+    expect((await bookRow(pdfId)).folderId).toBe(folderId);
+
+    const deleted = await json(`/ebooks/folders/${folderId}`, {
+      method: "DELETE",
+      token: session.token,
+    });
+    expect(deleted.status).toBe(204);
+
+    // Only the folder of its own books changed.
+    const after = await Promise.all([pdfId, album.id, secondBookId, otherBookId].map(bookRow));
+    expect(after).toEqual([
+      { ...before[0], folderId: null },
+      { ...before[1], folderId: null },
+      before[2],
+      before[3],
+    ]);
+    const images = await db.select().from(ebookImages).where(eq(ebookImages.ebookId, album.id));
+    expect(images.map((image) => image.storageKey)).toEqual([imageKey]);
+    for (const key of [before[0].storageKey, coverKey, imageKey, before[2].storageKey, before[3].storageKey]) {
+      expect(existsSync(absolutePathForKey(key))).toBe(true);
+    }
+
+    const folders = await json<{ folders: { id: number }[]; unfiledCount: number }>("/ebooks/folders", {
+      token: session.token,
+    });
+    expect(folders.body.folders.map((f) => f.id)).toEqual([secondId]);
+    expect(folders.body.unfiledCount).toBe(2);
+
+    const again = await json(`/ebooks/folders/${folderId}`, { method: "DELETE", token: session.token });
+    expect(again.status).toBe(404);
+  });
+
+  test("a book that is added while its folder is deleted is kept", async () => {
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("ebookrace");
+    const folderId = await makeFolder(session);
+
+    let answered = false;
+    let bookId = 0;
+    let deleting: Promise<{ status: number }> | undefined;
+    await db.transaction(async (tx) => {
+      const [book] = await tx
+        .insert(ebooks)
+        .values({
+          userId: session.userId,
+          folderId,
+          title: "Late",
+          originalFilename: "late.pdf",
+          storageKey: `ebooks/${session.userId}/late.pdf`,
+        })
+        .returning();
+      bookId = book.id;
+      deleting = json(`/ebooks/folders/${folderId}`, { method: "DELETE", token: session.token });
+      void deleting.then(() => (answered = true));
+      await Bun.sleep(300);
+      // It has to wait, as it cannot see this book yet.
+      expect(answered).toBe(false);
+    });
+
+    expect((await deleting)?.status).toBe(204);
+    expect((await bookRow(bookId)).folderId).toBeNull();
   });
 
   test("downloads a pdf as an attachment", async () => {
