@@ -100,7 +100,7 @@ function onCta(event: Event) {
   >
     <ctk-card
       class="h-full"
-      :card-title="title"
+      :cardTitle.prop="title"
       :href="href"
       :tilt.prop="tiltDeg"
       :tile-color="accent[tone]?.soft"
@@ -116,7 +116,7 @@ function onCta(event: Event) {
         :loading="imagePriority === 'lazy' ? 'lazy' : undefined"
         width="1200"
         height="800"
-        :alt="title"
+        alt=""
         style="width: 100%; height: 100%; object-fit: cover"
       />
       <div slot="body">
@@ -136,7 +136,7 @@ function onCta(event: Event) {
         slot="cta"
         :label="cta"
         :disabled="access === 'pending' || busy"
-        :no-arrow="access !== 'open'"
+        :noArrow.prop="access !== 'open'"
         @click.stop="onCta"
       />
     </ctk-card>

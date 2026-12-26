@@ -182,7 +182,7 @@ onMounted(async () => {
         :enter="i"
         :access="app.access"
         :note="app.note"
-        :busy="requesting === app.app"
+        :busy="app.app !== null && requesting === app.app"
         @request="onRequest(app.app)"
       />
     </div>
