@@ -1,5 +1,8 @@
 # How to run on Windows 11
 
+> **วิธีเดิม ไม่ใช่ระบบจริงในปัจจุบัน** ระบบจริงใช้ Fly.io (API) และ Cloudflare Pages (เว็บ)
+> ถ้าจะรันในเครื่องเพื่อพัฒนา ให้ทำตาม [README.md](README.md) เพราะโหมด dev ไม่อ่าน `.env` ที่ root
+
 คู่มือรัน **Steam Achievement Tracker** บน Windows 11 (Docker Desktop + Cloudflare Tunnel)
 
 ---

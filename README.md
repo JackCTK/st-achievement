@@ -4,83 +4,123 @@ Monorepo สำหรับติดตาม Steam Achievement ส่วนต�
 
 - `apps/api` — Elysia + Bun + PostgreSQL + Drizzle
 - `apps/web` — Vue 3 + Vite + Tailwind
-- Android client — separate repo: **[ctk-apps](https://github.com/chatethakhun/ctk-apps)** (Kotlin + Jetpack Compose)
+- แอป Android อยู่คนละ repo: **[ctk-apps-rust](https://github.com/JackCTK/ctk-apps-rust)** (Rust + Slint, เป็น private ต้องได้รับสิทธิ์ก่อนจึงเปิดได้)
 
-Deploy web → Cloudflare Pages (GitHub Actions auto): **[apps/web/CLOUDFLARE_PAGES.md](apps/web/CLOUDFLARE_PAGES.md)**
-
-## Prerequisites
-
-- [Bun](https://bun.sh) (สำหรับโหมด dev)
-- Docker Desktop (Windows 11 — ใช้คู่กับ Emby ได้)
-- [Steam Web API Key](https://steamcommunity.com/dev/apikey)
-
-คู่มือละเอียดสำหรับ Windows 11: **[HOW_TO_RUN_WINDOWS_11.md](HOW_TO_RUN_WINDOWS_11.md)**
+ระบบจริง: API อยู่บน Fly.io, เว็บอยู่บน Cloudflare Pages, ฐานข้อมูลอยู่ที่ Neon ดู [Production](#production)
 
 ---
 
-## Production on Windows (Docker Compose)
+## รันในเครื่อง (hot reload)
 
-รัน **api** เป็น prod (DB ใช้ Neon) — หน้าเว็บอยู่ Cloudflare Pages  
-Tunnel ชี้โดเมน API → `api:3001`
+ต้องมี:
+
+- [Bun](https://bun.sh) 1.3.3 (รุ่นเดียวกับที่ CI ใช้)
+- Docker สำหรับเปิด PostgreSQL ในเครื่อง หรือใช้ PostgreSQL 16 ที่ติดตั้งไว้เอง
+- [Steam Web API Key](https://steamcommunity.com/dev/apikey) เฉพาะตอนผูกบัญชี Steam และ sync เกม
+
+> ใช้ฐานข้อมูลในเครื่องเท่านั้น อย่าใส่ `DATABASE_URL` ของระบบจริง เพราะ `db:migrate` แก้โครงสร้างฐานข้อมูลที่ชี้ไป
+
+คำสั่งด้านล่างเริ่มจากโฟลเดอร์ root ของ repo ใช้ได้ทั้ง macOS, Linux และ PowerShell
+
+**1) เปิดฐานข้อมูลในเครื่อง**
 
 ```bash
-# 1) สร้างไฟล์ env ที่ root
-copy .env.docker.example .env
-# แก้ค่าอย่างน้อย:
-#   DATABASE_URL=...   (Neon pooled connection string)
-#   STEAM_API_KEY=...
-#   JWT_SECRET=... (ยาวๆ)
-# 2) build + start
-docker compose up -d --build
+docker run -d --name st-achievement-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=steam_tracker -p 127.0.0.1:5433:5432 postgres:16-alpine
 ```
 
-| Service | URL / Port |
-|---------|------------|
-| API | `http://localhost:3001` — Tunnel ชี้ตรงนี้ (Swagger ที่ `/swagger`) |
-| Web SPA | Cloudflare Pages |
-| Database | Neon (ตั้งใน `DATABASE_URL`) |
+**2) สร้างไฟล์ตั้งค่าของ API**
 
-Cloudflare Tunnel: map `https://YOUR_DOMAIN` → `http://api:3001` (ใน Docker)  
-หรือ `http://localhost:3001` ถ้า `cloudflared` รันบน Windows
-
-ตรวจสถานะ:
 ```bash
-docker compose ps
-docker compose logs -f api
+cp apps/api/.env.example apps/api/.env
 ```
 
-หยุด:
-```bash
-docker compose down
+แก้ใน `apps/api/.env`:
+
+```env
+DATABASE_URL=postgresql://postgres:postgres@localhost:5433/steam_tracker
+STEAM_API_KEY=
 ```
 
----
+ต้องเป็น `apps/api/.env` เพราะโหมดนี้ไม่อ่าน `.env` ที่ root (ไฟล์นั้นใช้กับ Docker Compose)
+ฝั่งเว็บไม่ต้องตั้งค่า Vite ส่ง `/api` ไปที่ API ในเครื่องให้เอง
 
-## Development (hot reload)
+**3) ติดตั้ง สร้างตาราง และรัน**
 
 ```bash
-copy .env.docker.example .env
-# ใส่ DATABASE_URL (Neon) + STEAM_API_KEY + JWT_SECRET
-# หรือใช้ apps/api/.env + apps/web/.env
-
 bun install
-cd apps/api && bun run db:migrate && cd ../..
+bun run db:migrate
 bun run dev
 ```
 
-- Web Vite: `http://localhost:3000`
-- API: `http://localhost:3001`
-- Swagger: `http://localhost:3001/swagger`
+`bun install` อาจแก้ `bun.lockb` ที่ root ถ้าไม่ได้เปลี่ยนแพ็กเกจ ไม่ต้องใส่ไฟล์นี้ใน PR
+
+| Service | URL |
+|---------|-----|
+| Web (Vite) | `http://localhost:3000` |
+| API | `http://localhost:3001` (ตรวจสถานะที่ `/health`) |
+| Swagger | `http://localhost:3001/swagger` |
+
+**4) สมัครบัญชีแรก แล้วตั้งเป็นแอดมิน**
+
+สมัครที่ `http://localhost:3000/login` บัญชีใหม่ยังเปิดแอปย่อยไม่ได้จนกว่าแอดมินจะให้สิทธิ์ ในเครื่องตั้งตัวเองเป็นแอดมินได้:
+
+```bash
+cd apps/api
+bun run admin:set <username>
+```
+
+รอประมาณ 30 วินาที (API จำสิทธิ์เดิมไว้ชั่วครู่) แล้วรีเฟรชหน้าเว็บ
+
+ฟีเจอร์ที่ต้องมีเพิ่ม: แยก PDF ใช้ `qpdf` และ `zip`, ภาพปก PDF ใช้ `poppler`, ค้นหาหนังและซีรีส์ใช้ `TMDB_API_KEY`
+
+### ตรวจก่อนเปิด PR
+
+```bash
+cd apps/api
+bun run typecheck
+bun run test
+```
+
+```bash
+cd apps/web
+bun run typecheck
+bun run test
+bun run build
+```
+
+ชุดทดสอบของ API เขียนข้อมูลลงฐานข้อมูลใน `apps/api/.env` จึงต้องเป็นฐานข้อมูลในเครื่อง
+
+---
+
+## Production
+
+| ส่วน | อยู่ที่ | ปล่อยเมื่อ | รายละเอียด |
+|------|--------|-----------|------------|
+| API | Fly.io (`st-achievement-api`, สิงคโปร์) | `main` มีการแก้ `apps/api/**` (ไม่นับ `.md`) | [DEPLOY_FLY.md](apps/api/DEPLOY_FLY.md), [deploy-api.yml](.github/workflows/deploy-api.yml) |
+| Web | Cloudflare Pages | `main` มีการแก้ `apps/web/**` | [CLOUDFLARE_PAGES.md](apps/web/CLOUDFLARE_PAGES.md), [cloudflare-pages.yml](.github/workflows/cloudflare-pages.yml) |
+| Database | Neon | migration รันเองตอน API เริ่มทำงาน | `apps/api/drizzle/` |
+| ไฟล์อัปโหลด | Cloudflare R2 | ไม่ต้องปล่อย | [DEPLOY_FLY.md](apps/api/DEPLOY_FLY.md) |
+
+- API ที่ใช้งานจริง: `https://api.ctk-playground.cc` (ตรวจสถานะที่ `/health`)
+- `main` ล็อกไว้ ต้องเปิด PR และให้การตรวจ **Web** กับ **API** ผ่านก่อนรวม
+- **การรวม PR ที่แตะสองโฟลเดอร์นี้คือการปล่อยขึ้นระบบจริงทันที** การแก้ workflow ปล่อยงานเองก็เช่นกัน
+- PR ที่แก้เว็บต้องขึ้นเลข `webVersion` ใน `apps/web/src/version.ts`
+- ย้อนเว็บ: Actions → **Deploy Web to Cloudflare Pages** → Run workflow แล้วใส่เลขเวอร์ชันเดิม
+- ย้อน API: ทำเองด้วย `fly` ตาม [DEPLOY_FLY.md](apps/api/DEPLOY_FLY.md)
+
+`docker-compose.yml` และ [HOW_TO_RUN_WINDOWS_11.md](HOW_TO_RUN_WINDOWS_11.md) เป็นวิธีเดิมที่รัน API บนเครื่อง Windows ผ่าน Cloudflare Tunnel ไม่ใช่ระบบจริงในปัจจุบัน
 
 ---
 
 ## Auth flow
 
 1. Register / Login ด้วย username + password → ได้ JWT
-2. ถ้ายังไม่มี Steam ID → หน้า `/link-steam` ให้กรอก SteamID64 / profile URL
+2. เปิดหน้า Games ครั้งแรกโดยยังไม่มี Steam ID → หน้า `/link-steam` ให้กรอก SteamID64 / profile URL
 3. API ดึง Steam profile (ชื่อ + รูป) แล้วเข้าหน้า Games
 
 ## API (MVP)
+
+เส้นทางหลักบางส่วน รายการเต็มอยู่ใน Swagger ของเครื่องที่รันเอง
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -97,35 +137,3 @@ bun run dev
 | GET | `/games/:appId/achievements` | list + filter `q,status,rare,hidden` |
 | POST | `/games/:appId/sync` | sync เกมเดียว |
 | POST | `/games/sync` | sync ทุกเกม |
-
-## Ports vs Emby
-
-| Service | Port |
-|---------|------|
-| Emby (ของคุณ) | 8096 |
-| Web (Vite dev) | 3000 |
-| API | 3001 |
-
-## Android APK (native)
-
-```bash
-cd apps/android
-cp local.properties.example local.properties
-# sdk.dir = path to Android SDK
-# api.base.url = http://10.0.2.2:3001/  (emulator) หรือ http://<LAN-IP>:3001/ (มือถือจริง)
-
-./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-รัน API ให้ emulator/เครื่องเข้าถึงได้ก่อนติดตั้งแอป
-
-### GitHub Release (อัตโนมัติ)
-
-```bash
-git tag android-v0.1.0
-git push origin android-v0.1.0
-```
-
-GitHub Actions จะ build APK แล้วแนบใน Release  
-รายละเอียด: [apps/android/README.md](apps/android/README.md#github-release-actions)
