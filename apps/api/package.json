@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "bun run --watch src/index.ts",
     "start": "bun run src/index.ts",
+    "typecheck": "tsc --noEmit",
     "test": "bun test --concurrency=1",
     "test:unit": "bun test --concurrency=1 src/platform src/modules src/env-helpers.test.ts",
     "test:integration": "bun test --concurrency=1 src/test",

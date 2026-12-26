@@ -97,5 +97,5 @@ export async function ensureUserConfigsForAllUsers(): Promise<number> {
     SELECT id, 'en', 'system' FROM users
     ON CONFLICT (user_id) DO NOTHING
   `);
-  return Number(result.rowCount ?? 0);
+  return result.count;
 }

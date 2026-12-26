@@ -247,7 +247,8 @@ describe("admin access live socket", () => {
       expect(code).toBe(4403);
     } finally {
       ws.close();
-      await app.stop();
+      // Not awaited: on Bun 1.3.3 this never resolves once the server has closed a socket itself.
+      void app.stop(true);
     }
   });
 });

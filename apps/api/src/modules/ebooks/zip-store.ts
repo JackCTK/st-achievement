@@ -27,7 +27,7 @@ function u32(value: number): Uint8Array {
   return bytes;
 }
 
-function concat(parts: Uint8Array[]): Uint8Array {
+function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const total = parts.reduce((sum, part) => sum + part.length, 0);
   const out = new Uint8Array(total);
   let offset = 0;
@@ -39,7 +39,7 @@ function concat(parts: Uint8Array[]): Uint8Array {
 }
 
 /** Uncompressed ZIP. Image albums are already compressed, so store is enough. */
-export function storedZip(files: { name: string; data: Uint8Array }[]): Uint8Array {
+export function storedZip(files: { name: string; data: Uint8Array }[]): Uint8Array<ArrayBuffer> {
   const parts: Uint8Array[] = [];
   const centrals: Uint8Array[] = [];
   let offset = 0;
