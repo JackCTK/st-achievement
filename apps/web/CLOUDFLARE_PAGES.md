@@ -5,19 +5,18 @@ Docker รันเฉพาะ `api` (+ optional `cloudflared`) ไม่มี
 
 มี 2 ทาง: **GitHub Actions (แนะนำ)** หรือ Cloudflare Dashboard build
 
+> เว็บใหม่ (`JackCTK/ctk-apps-web`) จะปล่อยลงโปรเจกต์ `st-achievement` เดียวกัน หลังสลับแล้ว ทุกวิธีในไฟล์นี้จะทับเว็บใหม่ ต้องให้เจ้าของอนุมัติก่อน
+
 ---
 
-## A) Auto deploy ด้วย GitHub Actions (แนะนำ)
+## A) สั่งปล่อยด้วย GitHub Actions (แนะนำ)
 
 Workflow: [`.github/workflows/cloudflare-pages.yml`](../../.github/workflows/cloudflare-pages.yml)
 
-- เลขเวอร์ชันอยู่ที่ `apps/web/src/version.ts` และโชว์ท้ายหน้า Settings
-- `/deploy` ที่มีไฟล์เว็บจะเลือก major, minor หรือ patch แล้ว push แท็ก `web-vX.Y.Z` (ยังไม่มีแท็กเลยเริ่มที่ `1.0.0`)
-- Push `main` แล้ว workflow build + deploy เวอร์ชันนั้น ถ้าแท็กยังไม่มีจะสร้างให้ชี้ที่ commit นี้
-- Rollback: **Actions → Deploy Web to Cloudflare Pages → Run workflow** แล้วใส่ version เช่น `1.0.2` หรือ `web-v1.0.2` (ไม่สร้างแท็กใหม่ แค่เอาซอร์สของแท็กนั้นขึ้น production อีกครั้ง)
-- รันมือโดยไม่ใส่ version = deploy เวอร์ชันที่อยู่ใน `version.ts` ของ branch ที่เลือก ไม่บัมป์เลขให้
-
-แท็กสร้างโดย `GITHUB_TOKEN` ของ Actions ต้องมีสิทธิ์เขียน contents (workflow ขอ `contents: write` ไว้แล้ว)
+- Push หรือรวม PR เข้า `main` **ไม่ปล่อยเว็บ**
+- **Actions → Deploy Web to Cloudflare Pages → Run workflow** แล้วใส่ version เช่น `1.15.1` หรือ `web-v1.15.1` ระบบ build ซอร์สของแท็กนั้นแล้วปล่อยขึ้น production
+- ปล่อยได้เฉพาะรุ่นที่มีแท็ก `web-vX.Y.Z` แล้ว workflow ไม่สร้างแท็กให้ ถ้าจำเป็นต้องปล่อยรุ่นแก้ไขใหม่ ให้ขึ้นเลขใน `apps/web/src/version.ts` รวมเข้า `main` แล้ว push แท็กที่ commit นั้นก่อน
+- ห้าม Re-run รอบเก่า ให้เริ่มรอบใหม่เสมอ
 
 ### 1. สร้าง Cloudflare API Token
 
@@ -50,13 +49,6 @@ Repo → **Settings → Secrets and variables → Actions**
 ไม่งั้นจะ deploy สองรอบ (CF + GitHub Actions)
 
 เก็บ project name ให้ตรงกับ `CLOUDFLARE_PAGES_PROJECT` (default `st-achievement`)
-
-### 4. ทดสอบ
-
-```bash
-git push origin main
-# หรือเปลี่ยนไฟล์ใน apps/web แล้ว push
-```
 
 ดูผลที่ GitHub Actions + Cloudflare Pages → Deployments
 
