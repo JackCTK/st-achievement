@@ -13,8 +13,20 @@ import {
 } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
-import { deleteUploadFile, deleteUploadTree, makePdfCoverStorageKey } from "../../platform/storage/ebook-storage";
+import { deleteUploadFile, deleteUploadTree } from "../../platform/storage/ebook-storage";
+import { deletePdfCover } from "./pdf-cover";
 import { resolveOwnedFolderId, ebookErrors } from "./route-shared";
+
+/** Deletes everything stored for a book. A file that is already gone counts as deleted. */
+async function deleteBookFiles(book: { kind: string; storageKey: string }): Promise<void> {
+  if (book.kind === "album") {
+    await deleteUploadTree(book.storageKey);
+    return;
+  }
+  // The PDF goes first: without it no new cover can be made.
+  await deleteUploadFile(book.storageKey);
+  if (book.storageKey.toLowerCase().endsWith(".pdf")) await deletePdfCover(book.storageKey);
+}
 
 export const ebookLibraryRoutes = new Elysia({ prefix: "/ebooks" })
   .use(authPlugin)
@@ -243,12 +255,21 @@ export const ebookLibraryRoutes = new Elysia({ prefix: "/ebooks" })
         .limit(1);
       if (!row) throw new Error("NOT_FOUND");
 
+      // Files first: the row is the only record of them, so it stays until they are gone and
+      // the owner can delete the book again after a failure.
+      try {
+        await deleteBookFiles(row);
+      } catch (error) {
+        console.error(`[ebooks] could not delete the files of book ${row.id}:`, error);
+        throw new Error("FILES_NOT_DELETED");
+      }
       await db.delete(ebooks).where(eq(ebooks.id, row.id));
+
+      // An image that was still being uploaded can have arrived after the first pass.
       if (row.kind === "album") {
-        await deleteUploadTree(row.storageKey);
-      } else {
-        await deleteUploadFile(row.storageKey);
-        await deleteUploadFile(makePdfCoverStorageKey(row.storageKey)).catch(() => undefined);
+        await deleteUploadTree(row.storageKey).catch((error) => {
+          console.error(`[ebooks] could not check album ${row.id} for late images:`, error);
+        });
       }
 
       set.status = 204;

@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { db } from "../../db";
 import { copyOverrides } from "../../db/schema";
-import { copyEtag, isCopyLocale, isCopyPlatform } from "./helpers";
+import { copyEtag, hasEtag, isCopyLocale, isCopyPlatform } from "./helpers";
 
 export async function loadOverrides(platform: string, locale: string) {
   const rows = await db
@@ -27,7 +27,7 @@ export const copyRoutes = new Elysia({ prefix: "/copy" }).get(
     const etag = await copyEtag(messages);
     const headers = { ETag: etag, "Cache-Control": "no-cache" };
 
-    if (request.headers.get("if-none-match") === etag) {
+    if (hasEtag(request.headers.get("if-none-match"), etag)) {
       return new Response(null, { status: 304, headers });
     }
 

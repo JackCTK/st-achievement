@@ -20,4 +20,5 @@ export const env = createEnv({
   CORS_ORIGINS: process.env.CORS_ORIGINS ?? "",
   ENABLE_SWAGGER: process.env.ENABLE_SWAGGER ?? "",
   APP_RELEASE_TOKEN: process.env.APP_RELEASE_TOKEN ?? "",
+  WEB_PROXY_KEY: process.env.WEB_PROXY_KEY ?? "",
 });

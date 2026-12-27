@@ -33,3 +33,13 @@ export async function copyEtag(messages: Record<string, string>): Promise<string
     .join("");
   return `"copy-${hex}"`;
 }
+
+/**
+ * Whether `If-None-Match` names this version. A weak comparison (RFC 9110, 13.1.2): Cloudflare puts
+ * `W/` in front of the ETag when it compresses an answer, and the browser sends that back.
+ */
+export function hasEtag(ifNoneMatch: string | null, etag: string): boolean {
+  if (ifNoneMatch?.trim() === "*") return true;
+  const strong = (value: string) => value.trim().replace(/^W\//, "");
+  return ifNoneMatch?.split(",").some((value) => strong(value) === strong(etag)) ?? false;
+}
