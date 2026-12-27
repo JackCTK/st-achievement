@@ -8,7 +8,7 @@ import { sniffImage } from "../../platform/image/image";
 import { readImageSize } from "../../platform/image/image-size";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
-import { localPathForKey, deleteUploadFile, makeAlbumImageKey, makeAlbumStorageKey, writeUploadFile } from "../../platform/storage/ebook-storage";
+import { localPathForKey, deleteUploadFile, logLeftover, makeAlbumImageKey, makeAlbumStorageKey, writeUploadFile } from "../../platform/storage/ebook-storage";
 import { MAX_ALBUM_IMAGES, MAX_IMAGE_BYTES, resolveOwnedFolderId, ebookErrors } from "./route-shared";
 
 export const ebookAlbumRoutes = new Elysia({ prefix: "/ebooks" })
@@ -112,7 +112,7 @@ export const ebookAlbumRoutes = new Elysia({ prefix: "/ebooks" })
           height: size?.height ?? null,
         });
       } catch (error) {
-        await deleteUploadFile(storageKey).catch(() => undefined);
+        await deleteUploadFile(storageKey).catch(logLeftover(storageKey));
         throw error;
       }
 

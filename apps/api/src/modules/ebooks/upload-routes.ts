@@ -5,7 +5,7 @@ import { env } from "../../env";
 import { isPdfFile, titleFromFilename, toEbookDto } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
-import { assembleUploadChunks, bytesStartWithPdf, deleteTmpUpload, deleteUploadFile, fileStartsWithPdf, makePdfCoverStorageKey, makePdfStorageKey, MAX_CHUNK_BYTES, readUploadMeta, writeUploadChunk, writeUploadFile, writeUploadMeta } from "../../platform/storage/ebook-storage";
+import { assembleUploadChunks, bytesStartWithPdf, deleteTmpUpload, deleteUploadFile, fileStartsWithPdf, logLeftover, makePdfCoverStorageKey, makePdfStorageKey, MAX_CHUNK_BYTES, readUploadMeta, writeUploadChunk, writeUploadFile, writeUploadMeta } from "../../platform/storage/ebook-storage";
 import { schedulePdfCover } from "./pdf-cover";
 import { resolveOwnedFolderId, ebookErrors } from "./route-shared";
 
@@ -29,6 +29,8 @@ export const ebookUploadRoutes = new Elysia({ prefix: "/ebooks" })
       // The name and type come from the client; the chunked upload already checks the
       // content, so do the same here before anything is written.
       if (!bytesStartWithPdf(bytes)) throw new Error("INVALID_FILE");
+      // Before the file is written, as a wrong folder ends the upload.
+      const folderId = await resolveOwnedFolderId(current.id, body.folderId);
       const storageKey = makePdfStorageKey(current.id);
       await writeUploadFile(storageKey, bytes);
 
@@ -36,7 +38,6 @@ export const ebookUploadRoutes = new Elysia({ prefix: "/ebooks" })
         typeof body.title === "string" && body.title.trim()
           ? body.title.trim()
           : titleFromFilename(file.name);
-      const folderId = await resolveOwnedFolderId(current.id, body.folderId);
 
       try {
         const [row] = await db
@@ -57,8 +58,9 @@ export const ebookUploadRoutes = new Elysia({ prefix: "/ebooks" })
         set.status = 201;
         return { ebook: toEbookDto(row) };
       } catch (error) {
-        await deleteUploadFile(storageKey).catch(() => undefined);
-        await deleteUploadFile(makePdfCoverStorageKey(storageKey)).catch(() => undefined);
+        await deleteUploadFile(storageKey).catch(logLeftover(storageKey));
+        const coverKey = makePdfCoverStorageKey(storageKey);
+        await deleteUploadFile(coverKey).catch(logLeftover(coverKey));
         throw error;
       }
     },
@@ -185,8 +187,8 @@ export const ebookUploadRoutes = new Elysia({ prefix: "/ebooks" })
       );
 
       if (!(await fileStartsWithPdf(storageKey))) {
-        await deleteUploadFile(storageKey).catch(() => undefined);
-        await deleteTmpUpload(current.id, params.uploadId).catch(() => undefined);
+        await deleteUploadFile(storageKey).catch(logLeftover(storageKey));
+        await deleteTmpUpload(current.id, params.uploadId).catch(logLeftover(`upload ${params.uploadId}`));
         throw new Error("INVALID_FILE");
       }
 
@@ -207,13 +209,14 @@ export const ebookUploadRoutes = new Elysia({ prefix: "/ebooks" })
           })
           .returning();
 
-        await deleteTmpUpload(current.id, params.uploadId).catch(() => undefined);
+        await deleteTmpUpload(current.id, params.uploadId).catch(logLeftover(`upload ${params.uploadId}`));
         schedulePdfCover(storageKey);
         set.status = 201;
         return { ebook: toEbookDto(row) };
       } catch (error) {
-        await deleteUploadFile(storageKey).catch(() => undefined);
-        await deleteUploadFile(makePdfCoverStorageKey(storageKey)).catch(() => undefined);
+        await deleteUploadFile(storageKey).catch(logLeftover(storageKey));
+        const coverKey = makePdfCoverStorageKey(storageKey);
+        await deleteUploadFile(coverKey).catch(logLeftover(coverKey));
         throw error;
       }
     },

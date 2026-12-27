@@ -28,6 +28,7 @@ import {
   deleteUploadFile,
   isAvatarFilename,
   isLocalAvatarUrl,
+  logLeftover,
   makeAvatarStorageKey,
   publicAvatarUrl,
   storageKeyFromPublicAvatarUrl,
@@ -72,6 +73,18 @@ async function deleteLocalAvatar(url: string | null | undefined) {
   if (!url) return;
   const key = storageKeyFromPublicAvatarUrl(url);
   if (key) await deleteUploadFile(key);
+}
+
+/** The new picture is already saved, so a failure here is tried again and then only logged. */
+async function deleteReplacedAvatar(url: string): Promise<void> {
+  for (const wait of [200, 500]) {
+    try {
+      return await deleteLocalAvatar(url);
+    } catch {
+      await Bun.sleep(wait);
+    }
+  }
+  await deleteLocalAvatar(url).catch(logLeftover(`replaced avatar ${url}`));
 }
 
 export const authRoutes = new Elysia({ prefix: "/auth" })
@@ -415,7 +428,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
         .returning();
 
       if (previous && previous !== url) {
-        await deleteLocalAvatar(previous);
+        await deleteReplacedAvatar(previous);
       }
 
       set.status = 200;

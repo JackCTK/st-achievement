@@ -186,6 +186,11 @@ export async function deleteUploadFile(storageKey: string): Promise<void> {
   }
 }
 
+/** For a clean-up that must not hide the first error: `.catch(logLeftover(key))`. */
+export function logLeftover(what: string): (error: unknown) => void {
+  return (error) => console.error(`[storage] could not delete ${what}:`, error);
+}
+
 export async function deleteUploadTree(storageKey: string): Promise<void> {
   const store = getObjectStore();
   if (store) {
@@ -278,7 +283,7 @@ export async function assembleUploadChunks(
     });
   } catch (error) {
     out.destroy();
-    await unlink(dest).catch(() => undefined);
+    await rm(dest, { force: true }).catch(logLeftover(destKey));
     throw error;
   }
   // PDF split sources are throwaway working files, so they opt out.

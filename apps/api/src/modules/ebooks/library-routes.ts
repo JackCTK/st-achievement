@@ -13,20 +13,9 @@ import {
 } from "./helpers";
 import { authPlugin, requireUser } from "../../platform/auth/plugin";
 import { appGuard } from "../../platform/access/guard";
-import { deleteUploadFile, deleteUploadTree } from "../../platform/storage/ebook-storage";
-import { deletePdfCover } from "./pdf-cover";
+import { deleteUploadTree } from "../../platform/storage/ebook-storage";
+import { deleteBookFiles } from "./book-files";
 import { resolveOwnedFolderId, ebookErrors } from "./route-shared";
-
-/** Deletes everything stored for a book. A file that is already gone counts as deleted. */
-async function deleteBookFiles(book: { kind: string; storageKey: string }): Promise<void> {
-  if (book.kind === "album") {
-    await deleteUploadTree(book.storageKey);
-    return;
-  }
-  // The PDF goes first: without it no new cover can be made.
-  await deleteUploadFile(book.storageKey);
-  if (book.storageKey.toLowerCase().endsWith(".pdf")) await deletePdfCover(book.storageKey);
-}
 
 export const ebookLibraryRoutes = new Elysia({ prefix: "/ebooks" })
   .use(authPlugin)

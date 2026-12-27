@@ -16,9 +16,11 @@ import {
   mirrorToRemote,
   assembleUploadChunks,
   deleteTmpUpload,
+  deleteUploadFile,
   deleteUploadTree,
   ensureUploadDir,
   fileStartsWithPdf,
+  logLeftover,
   makePdfStorageKey,
   tmpUploadPrefix,
 } from "../../platform/storage/ebook-storage";
@@ -229,18 +231,24 @@ async function importPartsToEbookLibrary(input: {
     await copyFile(partAbs, absolutePathForKey(storageKey));
     const size = (await stat(absolutePathForKey(storageKey))).size;
     await mirrorToRemote(storageKey);
-    await db.insert(ebooks).values({
-      userId: input.userId,
-      folderId: input.folderId,
-      title: partTitle(input.partLabel, range.partIndex),
-      originalFilename: name,
-      storageKey,
-      mimeType: "application/pdf",
-      kind: "pdf",
-      fileSizeBytes: size,
-      pageCount: range.end - range.start + 1,
-      currentPage: 1,
-    });
+    try {
+      await db.insert(ebooks).values({
+        userId: input.userId,
+        folderId: input.folderId,
+        title: partTitle(input.partLabel, range.partIndex),
+        originalFilename: name,
+        storageKey,
+        mimeType: "application/pdf",
+        kind: "pdf",
+        fileSizeBytes: size,
+        pageCount: range.end - range.start + 1,
+        currentPage: 1,
+      });
+    } catch (error) {
+      // Such as when the user was deleted during the split.
+      await deleteUploadFile(storageKey).catch(logLeftover(storageKey));
+      throw error;
+    }
     schedulePdfCover(storageKey);
     saved += 1;
   }
@@ -281,7 +289,9 @@ export async function processPdfSplitJob(input: {
   );
 
   if (!(await fileStartsWithPdf(sourceKey))) {
-    await deleteUploadTree(pdfSplitJobDir(input.userId, input.jobId)).catch(() => undefined);
+    await deletePdfSplitJobFiles(input.userId, input.jobId).catch(
+      logLeftover(pdfSplitJobDir(input.userId, input.jobId)),
+    );
     throw new Error("INVALID_FILE");
   }
 
@@ -324,9 +334,9 @@ export async function processPdfSplitJob(input: {
   await mirrorToRemote(zipKey);
 
   // Free disk: keep only the zip after success (ebook copies live under user PDF keys).
-  await rm(sourceAbs, { force: true }).catch(() => undefined);
-  await rm(partsAbs, { recursive: true, force: true }).catch(() => undefined);
-  await deleteTmpUpload(input.userId, input.uploadId).catch(() => undefined);
+  await rm(sourceAbs, { force: true }).catch(logLeftover(sourceKey));
+  await rm(partsAbs, { recursive: true, force: true }).catch(logLeftover(partsKey));
+  await deleteTmpUpload(input.userId, input.uploadId).catch(logLeftover(`upload ${input.uploadId}`));
 
   return {
     pageCount,

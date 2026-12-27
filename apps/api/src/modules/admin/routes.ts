@@ -12,7 +12,7 @@ import { authPlugin, invalidateAuthUserCache, requireAdmin, toRole } from "../..
 import {
   deleteUploadFile,
   deleteUploadTree,
-  makePdfCoverStorageKey,
+  logLeftover,
   storageKeyFromPublicAvatarUrl,
 } from "../../platform/storage/ebook-storage";
 import {
@@ -22,6 +22,8 @@ import {
   MAX_COPY_VALUE_LENGTH,
 } from "../copy/helpers";
 import { loadOverrides } from "../copy/routes";
+import { deleteBookFiles } from "../ebooks/book-files";
+import { deletePdfSplitJobFiles } from "../ebooks/pdf-split";
 import { hashPassword } from "../../platform/auth/password";
 import { escapeLike, generateTemporaryPassword } from "./helpers";
 import { Int32 } from "../../platform/http/int32";
@@ -59,29 +61,33 @@ async function otherActiveAdmins(exceptUserId: number): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-/** Remove a deleted user's uploaded files (best effort; DB rows already gone). */
-async function removeUserFiles(files: {
-  ebooks: { storageKey: string; kind: string }[];
-  zipKeys: string[];
-  avatarUrl: string;
-}) {
-  const tasks: Promise<unknown>[] = [];
-  for (const book of files.ebooks) {
-    if (book.kind === "album") {
-      tasks.push(deleteUploadTree(book.storageKey));
-    } else {
-      tasks.push(deleteUploadFile(book.storageKey));
-      try {
-        tasks.push(deleteUploadFile(makePdfCoverStorageKey(book.storageKey)));
-      } catch {
-        /* not a .pdf key */
-      }
-    }
+/** Deletes the files of a user. Tries every one, then throws if some are left. */
+async function deleteUserFiles(target: { id: number; avatarUrl: string }): Promise<void> {
+  const [books, jobs] = await Promise.all([
+    db
+      .select({ storageKey: ebooks.storageKey, kind: ebooks.kind })
+      .from(ebooks)
+      .where(eq(ebooks.userId, target.id)),
+    db.select({ id: pdfSplitJobs.id }).from(pdfSplitJobs).where(eq(pdfSplitJobs.userId, target.id)),
+  ]);
+  const avatarKey = storageKeyFromPublicAvatarUrl(target.avatarUrl);
+
+  const results = await Promise.allSettled([
+    ...books.map(deleteBookFiles),
+    ...jobs.map((job) => deletePdfSplitJobFiles(target.id, job.id)),
+    ...(avatarKey ? [deleteUploadFile(avatarKey)] : []),
+  ]);
+  const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+  if (failures.length > 0) {
+    throw new AggregateError(failures, `${failures.length} of ${results.length} file deletions failed`);
   }
-  for (const key of files.zipKeys) if (key) tasks.push(deleteUploadFile(key));
-  const avatarKey = storageKeyFromPublicAvatarUrl(files.avatarUrl);
-  if (avatarKey) tasks.push(deleteUploadFile(avatarKey));
-  await Promise.allSettled(tasks);
+}
+
+/** Files that arrived while the user was being deleted. Only this user has files here. */
+async function deleteLateUserFiles(userId: number): Promise<void> {
+  for (const tree of [String(userId), `pdf-split/${userId}`]) {
+    await deleteUploadTree(tree).catch(logLeftover(tree));
+  }
 }
 
 export const adminRoutes = new Elysia({ prefix: "/admin" })
@@ -277,25 +283,18 @@ export const adminRoutes = new Elysia({ prefix: "/admin" })
         return { error: "At least one active admin must remain" };
       }
 
-      const [books, zips] = await Promise.all([
-        db
-          .select({ storageKey: ebooks.storageKey, kind: ebooks.kind })
-          .from(ebooks)
-          .where(eq(ebooks.userId, id)),
-        db
-          .select({ key: pdfSplitJobs.zipStorageKey })
-          .from(pdfSplitJobs)
-          .where(eq(pdfSplitJobs.userId, id)),
-      ]);
-
+      // Files first: the rows are the only record of them, so the user stays until they are
+      // gone and an admin can delete the user again after a failure.
+      try {
+        await deleteUserFiles(target);
+      } catch (error) {
+        console.error(`[admin] could not delete the files of user ${target.id}:`, error);
+        set.status = 500;
+        return { error: "The user's files could not be deleted. Please try again." };
+      }
       await db.delete(users).where(eq(users.id, id));
       invalidateAuthUserCache(id);
-
-      await removeUserFiles({
-        ebooks: books,
-        zipKeys: zips.map((z) => z.key),
-        avatarUrl: target.avatarUrl,
-      });
+      await deleteLateUserFiles(target.id);
       return { ok: true as const };
     },
     {
@@ -312,6 +311,7 @@ export const adminRoutes = new Elysia({ prefix: "/admin" })
         401: errorBody,
         403: errorBody,
         404: errorBody,
+        500: errorBody,
       },
     },
   )

@@ -14,11 +14,13 @@ import { resolveDownloadUser } from "./route-shared";
 import {
   localPathForKey,
   deleteTmpUpload,
+  logLeftover,
   MAX_CHUNK_BYTES,
   writeUploadChunk,
 } from "../../platform/storage/ebook-storage";
 import {
   deletePdfSplitJobFiles,
+  pdfSplitJobDir,
   processPdfSplitJob,
   readPdfSplitUploadMeta,
   writePdfSplitUploadMeta,
@@ -58,8 +60,13 @@ async function loadOwnedJob(userId: number, jobId: number) {
 
 async function expireJobIfNeeded(row: typeof pdfSplitJobs.$inferSelect) {
   if (!isJobExpired(row.createdAt)) return row;
-  await deletePdfSplitJobFiles(row.userId, row.id).catch(() => undefined);
-  await db.delete(pdfSplitJobs).where(eq(pdfSplitJobs.id, row.id));
+  try {
+    await deletePdfSplitJobFiles(row.userId, row.id);
+    await db.delete(pdfSplitJobs).where(eq(pdfSplitJobs.id, row.id));
+  } catch (error) {
+    // The row stays, so the hourly sweep tries again.
+    console.error(`[pdf-split] could not remove expired job ${row.id}:`, error);
+  }
   throw new Error("NOT_FOUND");
 }
 
@@ -94,6 +101,10 @@ export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
     if (error instanceof Error && error.message === "FOLDER_NAME_INVALID") {
       set.status = 400;
       return { error: "E-book folder name is required when saving to the library" };
+    }
+    if (error instanceof Error && error.message === "FILES_NOT_DELETED") {
+      set.status = 500;
+      return { error: "The split job could not be deleted. Please try again." };
     }
     if (error instanceof Error && error.message === "NOT_READY") {
       set.status = 409;
@@ -271,7 +282,7 @@ export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
             saveToLibrary: Boolean(meta.saveToLibrary),
             folderName: meta.folderName ?? null,
           });
-          await db
+          const [kept] = await db
             .update(pdfSplitJobs)
             .set({
               status: "ready",
@@ -284,11 +295,16 @@ export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
               error: "",
               updatedAt: new Date(),
             })
-            .where(eq(pdfSplitJobs.id, job.id));
+            .where(eq(pdfSplitJobs.id, job.id))
+            .returning({ id: pdfSplitJobs.id });
+          // The job was deleted during the split, so nothing else knows these files.
+          if (!kept) {
+            await deletePdfSplitJobFiles(current.id, job.id).catch(logLeftover(pdfSplitJobDir(current.id, job.id)));
+          }
         } catch (error) {
           const message = error instanceof Error ? error.message : "SPLIT_FAILED";
-          await deleteTmpUpload(current.id, params.uploadId).catch(() => undefined);
-          await deletePdfSplitJobFiles(current.id, job.id).catch(() => undefined);
+          await deleteTmpUpload(current.id, params.uploadId).catch(logLeftover(`upload ${params.uploadId}`));
+          await deletePdfSplitJobFiles(current.id, job.id).catch(logLeftover(pdfSplitJobDir(current.id, job.id)));
           await db
             .update(pdfSplitJobs)
             .set({
@@ -382,8 +398,17 @@ export const pdfSplitRoutes = new Elysia({ prefix: "/pdf-split" })
       if (!Number.isFinite(id) || id <= 0) throw new Error("NOT_FOUND");
       const job = await loadOwnedJob(current.id, id);
       if (!job) throw new Error("NOT_FOUND");
-      await deletePdfSplitJobFiles(job.userId, job.id).catch(() => undefined);
+      // Files first: the row stays until they are gone, so the delete can be tried again.
+      try {
+        await deletePdfSplitJobFiles(job.userId, job.id);
+      } catch (error) {
+        console.error(`[pdf-split] could not delete the files of job ${job.id}:`, error);
+        throw new Error("FILES_NOT_DELETED");
+      }
       await db.delete(pdfSplitJobs).where(eq(pdfSplitJobs.id, job.id));
+
+      // A split that was still running can have written files after the first pass.
+      await deletePdfSplitJobFiles(job.userId, job.id).catch(logLeftover(pdfSplitJobDir(job.userId, job.id)));
       set.status = 204;
     },
     {
