@@ -1,5 +1,7 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+import { copyFile, mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { ebookImages, ebooks, users } from "../db/schema";
@@ -8,6 +10,7 @@ import {
   makePdfCoverStorageKey,
   writeUploadFile,
 } from "../platform/storage/ebook-storage";
+import { type ObjectStore, setObjectStore } from "../platform/storage/object-store";
 import {
   deleteUser,
   ensureDb,
@@ -398,5 +401,191 @@ describe("ebook api", () => {
     expect(res.status).toBeLessThan(500);
     const list = await json<{ ebooks: unknown[] }>("/ebooks/", { token: session.token });
     expect(list.body.ebooks).toHaveLength(0);
+  });
+});
+
+describe("deleting a book", () => {
+  /** A store in memory. Deleting a key in `broken` fails, as when R2 is down. */
+  function fakeStore() {
+    const objects = new Map<string, Uint8Array>();
+    const broken = new Set<string>();
+    const store: ObjectStore = {
+      async put(key, localPath) {
+        objects.set(key, new Uint8Array(await Bun.file(localPath).arrayBuffer()));
+      },
+      async get(key, localPath) {
+        const bytes = objects.get(key);
+        if (!bytes) return false;
+        await mkdir(dirname(localPath), { recursive: true });
+        await Bun.write(localPath, bytes);
+        return true;
+      },
+      exists: async (key) => objects.has(key),
+      size: async (key) => objects.get(key)?.length ?? null,
+      async delete(key) {
+        if (broken.has(key)) throw new Error("R2 secret detail");
+        objects.delete(key);
+      },
+      async deletePrefix(prefix) {
+        for (const key of [...objects.keys()]) if (key.startsWith(prefix)) await store.delete(key);
+      },
+      async *list(prefix = "") {
+        for (const key of objects.keys()) if (key.startsWith(prefix)) yield key;
+      },
+    };
+    setObjectStore(store);
+    return { store, objects, broken };
+  }
+
+  const remove = (session: AuthSession, id: number) =>
+    json<{ error?: string }>(`/ebooks/${id}`, { method: "DELETE", token: session.token });
+
+  const onDisk = (keys: string[]) => keys.filter((key) => existsSync(absolutePathForKey(key)));
+
+  async function makePdf(session: AuthSession) {
+    const id = await uploadPdf(session, await makeFolder(session));
+    const { storageKey } = await bookRow(id);
+    const coverKey = makePdfCoverStorageKey(storageKey);
+    await writeUploadFile(coverKey, MINIMAL_PNG);
+    return { id, keys: [storageKey, coverKey] };
+  }
+
+  async function makeAlbum(session: AuthSession) {
+    const storageKey = `${session.userId}/albums/${crypto.randomUUID()}`;
+    const keys = [0, 1, 2].map((n) => `${storageKey}/000${n}.png`);
+    const [album] = await db
+      .insert(ebooks)
+      .values({
+        userId: session.userId,
+        title: "Album",
+        originalFilename: "album",
+        storageKey,
+        mimeType: "image/png",
+        kind: "album",
+        pageCount: keys.length,
+      })
+      .returning();
+    for (const [sortOrder, key] of keys.entries()) {
+      await writeUploadFile(key, MINIMAL_PNG);
+      await db.insert(ebookImages).values({
+        ebookId: album.id,
+        sortOrder,
+        storageKey: key,
+        originalFilename: `${sortOrder}.png`,
+        mimeType: "image/png",
+      });
+    }
+    return { id: album.id, keys };
+  }
+
+  const kinds = [
+    ["pdf", makePdf],
+    ["album", makeAlbum],
+  ] as const;
+
+  afterEach(() => setObjectStore(null));
+
+  for (const [kind, make] of kinds) {
+    test(`${kind}: the row stays until every file is gone`, async () => {
+      expect(await ensureDb()).toBe(true);
+      const session = await freshSession(`del${kind}`);
+      const { objects, broken } = fakeStore();
+      const { id, keys } = await make(session);
+      const row = await bookRow(id);
+
+      // Each file in turn is the one that fails.
+      for (const key of keys) {
+        broken.add(key);
+        const failed = await remove(session, id);
+        expect(failed.status).toBe(500);
+        expect(failed.body).toEqual({ error: "The book could not be deleted. Please try again." });
+        expect(await bookRow(id)).toEqual(row);
+        expect(objects.has(key)).toBe(true);
+        const list = await json<{ ebooks: { id: number }[] }>("/ebooks/", { token: session.token });
+        expect(list.body.ebooks.map((book) => book.id)).toEqual([id]);
+        broken.clear();
+      }
+
+      expect((await remove(session, id)).status).toBe(204);
+      expect(await bookRow(id)).toBeUndefined();
+      expect([...objects.keys()]).toEqual([]);
+      expect(onDisk(keys)).toEqual([]);
+      expect((await remove(session, id)).status).toBe(404);
+    });
+
+    test(`${kind}: files that are already gone count as deleted`, async () => {
+      expect(await ensureDb()).toBe(true);
+      const session = await freshSession(`gone${kind}`);
+      const { objects } = fakeStore();
+      const { id, keys } = await make(session);
+      for (const key of keys) await Bun.file(absolutePathForKey(key)).delete();
+      objects.clear();
+
+      expect((await remove(session, id)).status).toBe(204);
+      expect(await bookRow(id)).toBeUndefined();
+    });
+
+    test(`${kind}: nobody else can delete it or touch its files`, async () => {
+      expect(await ensureDb()).toBe(true);
+      const session = await freshSession(`own${kind}`);
+      const other = await freshSession(`oth${kind}`);
+      const { objects } = fakeStore();
+      const { id, keys } = await make(session);
+      const row = await bookRow(id);
+
+      expect((await remove(other, id)).status).toBe(404);
+      expect((await json(`/ebooks/${id}`, { method: "DELETE" })).status).toBe(401);
+      expect(await bookRow(id)).toEqual(row);
+      expect([...objects.keys()].sort()).toEqual([...keys].sort());
+      expect(onDisk(keys)).toEqual(keys);
+    });
+  }
+
+  test("a cover that is still being made goes too", async () => {
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("delcover");
+    const { store, objects } = fakeStore();
+    const gate = Promise.withResolvers<void>();
+    const get = store.get;
+    // The cover arrives only when the gate opens.
+    store.get = async (key, localPath) => {
+      if (!key.endsWith(".cover.jpg")) return get(key, localPath);
+      await gate.promise;
+      objects.set(key, MINIMAL_PNG);
+      return get(key, localPath);
+    };
+    const id = await uploadPdf(session, await makeFolder(session));
+    const { storageKey } = await bookRow(id);
+
+    let answered = false;
+    const deleting = remove(session, id).finally(() => (answered = true));
+    await Bun.sleep(200);
+    expect(answered).toBe(false);
+    gate.resolve();
+
+    expect((await deleting).status).toBe(204);
+    expect(await bookRow(id)).toBeUndefined();
+    expect([...objects.keys()]).toEqual([]);
+    expect(onDisk([storageKey, makePdfCoverStorageKey(storageKey)])).toEqual([]);
+  });
+
+  test("an image that arrives during the delete goes too", async () => {
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("dellate");
+    const { store, objects } = fakeStore();
+    const { id, keys } = await makeAlbum(session);
+    const late = keys[0].replace("0000", "0009");
+    const deletePrefix = store.deletePrefix;
+    store.deletePrefix = async (prefix) => {
+      await deletePrefix(prefix);
+      store.deletePrefix = deletePrefix;
+      await copyFile(absolutePathForKey(keys[0]), absolutePathForKey(late));
+      objects.set(late, MINIMAL_PNG);
+    };
+
+    expect((await remove(session, id)).status).toBe(204);
+    expect(await bookRow(id)).toBeUndefined();
+    expect([...objects.keys()]).toEqual([]);
+    expect(onDisk([...keys, late])).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
+  deleteUploadFile,
   localPathForKey,
   mirrorToRemote,
   ensureUploadDir,
@@ -11,6 +12,7 @@ import {
 
 const COVER_MAX_WIDTH = 256;
 const COVER_JPEG_QUALITY = 72;
+const COVER_WAIT_MS = 5_000;
 
 /** 1×1 gray JPEG — used while cover generation is in flight. */
 export const PLACEHOLDER_COVER_JPEG = Buffer.from(
@@ -18,7 +20,7 @@ export const PLACEHOLDER_COVER_JPEG = Buffer.from(
   "base64",
 );
 
-const generatingCovers = new Set<string>();
+const generatingCovers = new Map<string, Promise<void>>();
 
 async function runCommand(
   command: string,
@@ -103,10 +105,28 @@ export async function tryEnsurePdfCover(pdfStorageKey: string): Promise<void> {
 /** Kick cover generation without blocking the request. Dedupes in-flight work. */
 export function schedulePdfCover(pdfStorageKey: string): void {
   if (generatingCovers.has(pdfStorageKey)) return;
-  generatingCovers.add(pdfStorageKey);
-  void tryEnsurePdfCover(pdfStorageKey).finally(() => {
+  const work = tryEnsurePdfCover(pdfStorageKey).finally(() => {
     generatingCovers.delete(pdfStorageKey);
   });
+  generatingCovers.set(pdfStorageKey, work);
+}
+
+/**
+ * Deletes the cover of a PDF that is already deleted, also one that is being made right now.
+ * A PDF that takes too long to draw must not block the delete, so its cover goes later.
+ */
+export async function deletePdfCover(pdfStorageKey: string): Promise<void> {
+  const coverKey = makePdfCoverStorageKey(pdfStorageKey);
+  const making = generatingCovers.get(pdfStorageKey);
+  if (making) {
+    const made = await Promise.race([making.then(() => true), Bun.sleep(COVER_WAIT_MS)]);
+    if (!made) {
+      void making
+        .then(() => deleteUploadFile(coverKey))
+        .catch((error) => console.error(`[ebooks] could not delete a late cover ${coverKey}:`, error));
+    }
+  }
+  await deleteUploadFile(coverKey);
 }
 
 export async function pdfCoverExists(pdfStorageKey: string): Promise<boolean> {

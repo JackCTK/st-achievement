@@ -79,6 +79,10 @@ export const ebookErrors = new Elysia({ name: "ebook-errors" })
       set.status = 400;
       return { error: "Invalid upload chunk" };
     }
+    if (error instanceof Error && error.message === "FILES_NOT_DELETED") {
+      set.status = 500;
+      return { error: "The book could not be deleted. Please try again." };
+    }
     if (error instanceof Error && error.message === "FOLDER_NOT_FOUND") {
       set.status = 404;
       return { error: "Folder not found" };

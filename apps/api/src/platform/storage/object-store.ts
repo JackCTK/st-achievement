@@ -51,6 +51,15 @@ export function createR2Store(config: R2Config): ObjectStore {
     region: "auto",
   });
 
+  async function remove(key: string): Promise<void> {
+    try {
+      await client.delete(key);
+    } catch (error) {
+      // Already gone is what was asked for. A missing bucket has another code and still fails.
+      if ((error as { code?: unknown }).code !== "NoSuchKey") throw error;
+    }
+  }
+
   async function* list(prefix?: string): AsyncIterable<string> {
     let continuationToken: string | undefined;
     do {
@@ -88,12 +97,10 @@ export function createR2Store(config: R2Config): ObjectStore {
         return null;
       }
     },
-    async delete(key) {
-      await client.delete(key);
-    },
+    delete: remove,
     async deletePrefix(prefix) {
       for await (const key of list(prefix)) {
-        await client.delete(key);
+        await remove(key);
       }
     },
     list,
