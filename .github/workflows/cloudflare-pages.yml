@@ -1,21 +1,18 @@
 name: Deploy Web to Cloudflare Pages
 
+# Puts an old version of this web app back on https://apps.ctk-playground.cc. Runs only when someone
+# starts it: a merge into main does not deploy the web. The new site, JackCTK/ctk-apps-web, releases
+# to the same Cloudflare project, so after the switch each run here replaces the new site.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/web/**"
-      - ".github/workflows/cloudflare-pages.yml"
   workflow_dispatch:
     inputs:
       version:
-        description: "Rollback target, e.g. 1.0.2 or web-v1.0.2. Leave empty to deploy the version in apps/web/src/version.ts."
-        required: false
+        description: "Version to put on the real site, e.g. 1.15.1 or web-v1.15.1. After the switch this REPLACES the new site."
+        required: true
         type: string
 
 permissions:
-  contents: write
-  deployments: write
+  contents: read
 
 concurrency:
   group: cloudflare-pages-production
@@ -47,51 +44,20 @@ jobs:
           input="${input#"${input%%[![:space:]]*}"}"
           input="${input%"${input##*[![:space:]]}"}"
 
-          if [[ -n "$input" ]]; then
-            tag="$input"
-            [[ "$tag" == web-v* ]] || tag="web-v$tag"
-            version="${tag#web-v}"
-            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "Version must look like 1.2.3 or web-v1.2.3" >&2
-              exit 1
-            fi
-            git rev-parse --verify "refs/tags/$tag" >/dev/null
-            sha="$(git rev-list -n 1 "$tag")"
-            echo "mode=rollback" >> "$GITHUB_OUTPUT"
-            echo "tag=$tag" >> "$GITHUB_OUTPUT"
-            echo "version=$version" >> "$GITHUB_OUTPUT"
-            echo "sha=$sha" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          sha="${GITHUB_SHA}"
-          version="$(sed -n 's/^export const webVersion = "\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)";[[:space:]]*$/\1/p' apps/web/src/version.ts)"
-          if [[ -z "$version" ]]; then
-            echo "Could not parse webVersion from apps/web/src/version.ts" >&2
+          version="${input#web-v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version must look like 1.2.3 or web-v1.2.3" >&2
             exit 1
           fi
-          tag="web-v${version}"
-          if git rev-parse --verify "refs/tags/${tag}" >/dev/null 2>&1; then
-            tagged="$(git rev-list -n 1 "$tag")"
-            if [[ "$tagged" == "$sha" ]]; then
-              echo "mode=existing" >> "$GITHUB_OUTPUT"
-            else
-              echo "Tag ${tag} already points at ${tagged}; deploying ${sha} without moving it." >&2
-              echo "mode=untagged" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "$tag" -m "$tag"
-            git push origin "refs/tags/${tag}"
-            echo "mode=release" >> "$GITHUB_OUTPUT"
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          tag="web-v$version"
+          git rev-parse --verify "refs/tags/$tag" >/dev/null
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "sha=$(git rev-list -n 1 "$tag")"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Check out rollback source
-        if: steps.version.outputs.mode == 'rollback'
+      - name: Check out that version
         working-directory: ${{ github.workspace }}
         run: git checkout --detach "${{ steps.version.outputs.tag }}"
 
@@ -117,21 +83,4 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/web
           command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'st-achievement' }} --branch=main --commit-hash=${{ steps.version.outputs.sha }} --commit-message=${{ steps.version.outputs.tag }}
-          # Create the project on first deploy if it does not exist yet.
           packageManager: bun
-
-      - name: Publish GitHub Release
-        if: steps.version.outputs.mode == 'release' || steps.version.outputs.mode == 'existing'
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          name: Web ${{ steps.version.outputs.version }}
-          body: |
-            Production web deploy.
-
-            - Version: `${{ steps.version.outputs.version }}`
-            - Commit: `${{ steps.version.outputs.sha }}`
-
-            Roll back from Actions → Deploy Web to Cloudflare Pages → Run workflow, and set version to `${{ steps.version.outputs.version }}` or an older `web-v*` tag.
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
