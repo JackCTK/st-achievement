@@ -13,13 +13,12 @@ import { authPlugin, requireSteamId, requireUser } from "../../platform/auth/plu
 import { appGuard } from "../../platform/access/guard";
 import {
   localPathForKey,
-  deleteUploadFile,
   isAchievementIconFilename,
   makeAchievementIconKey,
   publicAchievementIconUrl,
-  storageKeyFromPublicIconUrl,
   writeUploadFile,
 } from "../../platform/storage/ebook-storage";
+import { deleteIcons, deleteLeftIcons } from "./icon-files";
 import { searchOwnedGames, SteamPrivateProfileError } from "./steam";
 import {
   ensureTrackedGame,
@@ -53,12 +52,6 @@ const achievementSelect = {
   customIconUrl: userAchievements.customIconUrl,
   customIconGrayUrl: userAchievements.customIconGrayUrl,
 };
-
-async function deleteLocalIcon(url: string | null | undefined) {
-  if (!url) return;
-  const key = storageKeyFromPublicIconUrl(url);
-  if (key) await deleteUploadFile(key);
-}
 
 async function loadAchievementDto(userId: number, appId: number, apiName: string) {
   const [updated] = await db
@@ -94,6 +87,10 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
     if (error instanceof Error && error.message === "STEAM_ID_REQUIRED") {
       set.status = 400;
       return { error: "Link a Steam ID before using this feature" };
+    }
+    if (error instanceof Error && error.message === "ICONS_NOT_DELETED") {
+      set.status = 500;
+      return { error: "The icon files could not be deleted. Please try again." };
     }
     if (error instanceof SteamPrivateProfileError) {
       set.status = 403;
@@ -254,14 +251,20 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
     async ({ user, params, set }) => {
       const current = requireUser(user);
       const appId = Number(params.appId);
+      const leaving = and(eq(userAchievements.userId, current.id), eq(userAchievements.appId, appId))!;
+      const icons = { icon: userAchievements.customIconUrl, grayIcon: userAchievements.customIconGrayUrl };
+
+      // Files first: the rows are the only record of them, so they stay until the files are gone.
+      const rows = await db.select(icons).from(userAchievements).where(leaving);
+      await deleteIcons(rows.flatMap((row) => [row.icon, row.grayIcon]), leaving);
       await db
         .delete(trackedGames)
         .where(and(eq(trackedGames.userId, current.id), eq(trackedGames.appId, appId)));
-      await db
-        .delete(userAchievements)
-        .where(
-          and(eq(userAchievements.userId, current.id), eq(userAchievements.appId, appId)),
-        );
+      const deleted = await db.delete(userAchievements).where(leaving).returning(icons);
+
+      // Icons that were uploaded after the first pass.
+      const seen = new Set(rows.flatMap((row) => [row.icon, row.grayIcon]));
+      await deleteLeftIcons(deleted.flatMap((row) => [row.icon, row.grayIcon]).filter((url) => !seen.has(url)));
       set.status = 204;
       return;
     },
@@ -452,8 +455,7 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
       }
 
       if (body.followSteam) {
-        await deleteLocalIcon(row.customIconUrl);
-        await deleteLocalIcon(row.customIconGrayUrl);
+        await deleteIcons([row.customIconUrl, row.customIconGrayUrl], eq(userAchievements.id, row.id));
         await db
           .update(userAchievements)
           .set({
@@ -479,11 +481,7 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
         }
         try {
           if (body.iconUrl !== undefined) {
-            const nextUrl = body.iconUrl.trim() === "" ? null : parseIconUrl(body.iconUrl);
-            if (nextUrl !== row.customIconUrl) {
-              await deleteLocalIcon(row.customIconUrl);
-            }
-            updates.customIconUrl = nextUrl;
+            updates.customIconUrl = body.iconUrl.trim() === "" ? null : parseIconUrl(body.iconUrl);
           }
         } catch (error) {
           if (error instanceof Error && error.message === "INVALID_ICON_URL") {
@@ -493,13 +491,17 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
           throw error;
         }
         if (body.resetUnlockedIcon) {
-          await deleteLocalIcon(row.customIconUrl);
           updates.customIconUrl = null;
         }
         if (body.resetLockedIcon) {
-          await deleteLocalIcon(row.customIconGrayUrl);
           updates.customIconGrayUrl = null;
         }
+
+        const next = { ...row, ...updates };
+        await deleteIcons([row.customIconUrl, row.customIconGrayUrl], eq(userAchievements.id, row.id), [
+          next.customIconUrl,
+          next.customIconGrayUrl,
+        ]);
 
         await db.update(userAchievements).set(updates).where(eq(userAchievements.id, row.id));
       }
@@ -582,19 +584,23 @@ export const gamesRoutes = new Elysia({ prefix: "/games" })
       await writeUploadFile(storageKey, bytes);
       const url = publicAchievementIconUrl(storageKey);
 
-      if (kind === "unlocked") {
-        await deleteLocalIcon(row.customIconUrl);
-        await db
+      // The new icon is saved before the old one goes, so a failure never leaves the row without.
+      let saved: { id: number }[] = [];
+      try {
+        saved = await db
           .update(userAchievements)
-          .set({ customIconUrl: url })
-          .where(eq(userAchievements.id, row.id));
-      } else {
-        await deleteLocalIcon(row.customIconGrayUrl);
-        await db
-          .update(userAchievements)
-          .set({ customIconGrayUrl: url })
-          .where(eq(userAchievements.id, row.id));
+          .set(kind === "unlocked" ? { customIconUrl: url } : { customIconGrayUrl: url })
+          .where(eq(userAchievements.id, row.id))
+          .returning({ id: userAchievements.id });
+      } finally {
+        // No row took it, such as when the game was deleted during the upload.
+        if (saved.length === 0) await deleteLeftIcons([url]);
       }
+      if (saved.length === 0) {
+        set.status = 404;
+        return { error: "Achievement not found" };
+      }
+      await deleteLeftIcons([kind === "unlocked" ? row.customIconUrl : row.customIconGrayUrl]);
 
       const achievement = await loadAchievementDto(current.id, appId, body.apiName);
       if (!achievement) {

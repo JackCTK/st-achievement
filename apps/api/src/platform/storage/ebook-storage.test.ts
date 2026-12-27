@@ -41,6 +41,9 @@ describe("ebook-storage keys", () => {
     const url = publicAchievementIconUrl(key);
     expect(url).toBe(`/api/games/icons/${key.slice("achievement-icons/".length)}`);
     expect(storageKeyFromPublicIconUrl(url)).toBe(key);
+    expect(storageKeyFromPublicIconUrl(`${url}?v=1#a`)).toBe(key);
+    expect(storageKeyFromPublicIconUrl(`https://api.example${url}?v=1`)).toBe(key);
+    expect(storageKeyFromPublicIconUrl(`https://evil.example/?${url}`)).toBeNull();
     expect(storageKeyFromPublicIconUrl("https://evil.example/x")).toBeNull();
     const filename = key.split("/").pop()!;
     expect(isAchievementIconFilename(filename)).toBe(true);
