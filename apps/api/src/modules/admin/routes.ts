@@ -6,6 +6,7 @@ import {
   ebookImages,
   ebooks,
   pdfSplitJobs,
+  userAchievements,
   users,
 } from "../../db/schema";
 import { authPlugin, invalidateAuthUserCache, requireAdmin, toRole } from "../../platform/auth/plugin";
@@ -14,6 +15,7 @@ import {
   deleteUploadTree,
   logLeftover,
   storageKeyFromPublicAvatarUrl,
+  storageKeyFromPublicIconUrl,
 } from "../../platform/storage/ebook-storage";
 import {
   isCopyLocale,
@@ -61,20 +63,45 @@ async function otherActiveAdmins(exceptUserId: number): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
+/**
+ * Achievement icons that only this user has. An icon address can be typed in by hand, so it can
+ * name a file of somebody else: a file that another user still shows is not deleted.
+ */
+async function ownIconKeys(userId: number): Promise<string[]> {
+  const isLocal = (column: typeof userAchievements.customIconUrl | typeof userAchievements.customIconGrayUrl) =>
+    ilike(column, "%games/icons/%");
+  const rows = await db
+    .select({
+      userId: userAchievements.userId,
+      icon: userAchievements.customIconUrl,
+      grayIcon: userAchievements.customIconGrayUrl,
+    })
+    .from(userAchievements)
+    .where(or(isLocal(userAchievements.customIconUrl), isLocal(userAchievements.customIconGrayUrl)));
+
+  const urls = (own: boolean) =>
+    rows.filter((row) => (row.userId === userId) === own).flatMap((row) => [row.icon ?? "", row.grayIcon ?? ""]);
+  const others = urls(false).join("\n").toLowerCase();
+  const keys = new Set(urls(true).flatMap((url) => storageKeyFromPublicIconUrl(url) ?? []));
+  return [...keys].filter((key) => !others.includes(key.slice(key.lastIndexOf("/") + 1).toLowerCase()));
+}
+
 /** Deletes the files of a user. Tries every one, then throws if some are left. */
 async function deleteUserFiles(target: { id: number; avatarUrl: string }): Promise<void> {
-  const [books, jobs] = await Promise.all([
+  const [books, jobs, iconKeys] = await Promise.all([
     db
       .select({ storageKey: ebooks.storageKey, kind: ebooks.kind })
       .from(ebooks)
       .where(eq(ebooks.userId, target.id)),
     db.select({ id: pdfSplitJobs.id }).from(pdfSplitJobs).where(eq(pdfSplitJobs.userId, target.id)),
+    ownIconKeys(target.id),
   ]);
   const avatarKey = storageKeyFromPublicAvatarUrl(target.avatarUrl);
 
   const results = await Promise.allSettled([
     ...books.map(deleteBookFiles),
     ...jobs.map((job) => deletePdfSplitJobFiles(target.id, job.id)),
+    ...iconKeys.map(deleteUploadFile),
     ...(avatarKey ? [deleteUploadFile(avatarKey)] : []),
   ]);
   const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));

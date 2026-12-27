@@ -5,13 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "../db";
-import { ebooks, pdfSplitJobs, users } from "../db/schema";
+import { ebooks, pdfSplitJobs, userAchievements, users } from "../db/schema";
 import { pdfSplitJobDir, pdfSplitZipKey } from "../modules/ebooks/pdf-split";
 import { PDF_SPLIT_JOB_TTL_MS } from "../modules/ebooks/pdf-split-helpers";
 import { invalidateAuthUserCache } from "../platform/auth/plugin";
 import {
   absolutePathForKey,
+  makeAchievementIconKey,
   makePdfCoverStorageKey,
+  publicAchievementIconUrl,
   storageKeyFromPublicAvatarUrl,
   writeUploadFile,
 } from "../platform/storage/ebook-storage";
@@ -219,12 +221,14 @@ describe("an admin deleting a user", () => {
       .values({ userId, status: "ready", originalFilename: "a.pdf" })
       .returning();
     const avatarUrl = `/api/auth/avatars/${crypto.randomUUID()}.webp`;
+    const icons = [makeAchievementIconKey("png"), makeAchievementIconKey("png")];
     const keys = [
       pdfKey,
       makePdfCoverStorageKey(pdfKey),
       imageKey,
       pdfSplitZipKey(userId, job.id),
       storageKeyFromPublicAvatarUrl(avatarUrl)!,
+      ...icons,
     ];
     for (const key of keys) await writeUploadFile(key, MINIMAL_PNG);
     await db.insert(ebooks).values([
@@ -232,7 +236,14 @@ describe("an admin deleting a user", () => {
       { userId, title: "Album", originalFilename: "album", storageKey: albumKey, kind: "album" },
     ]);
     await db.update(users).set({ avatarUrl }).where(eq(users.id, userId));
-    return { target, keys };
+    await db.insert(userAchievements).values({
+      userId,
+      appId: 1,
+      apiName: "own",
+      customIconUrl: publicAchievementIconUrl(icons[0]),
+      customIconGrayUrl: publicAchievementIconUrl(icons[1]),
+    });
+    return { target, keys, icons };
   }
 
   async function makeAdmin() {
@@ -280,6 +291,32 @@ describe("an admin deleting a user", () => {
     const kept = [...other.keys, ...nearKeys];
     expect([...objects.keys()].sort()).toEqual([...kept].sort());
     expect(onDisk([...keys, ...kept])).toEqual(kept);
+  });
+
+  test("an icon that another user shows is not deleted", async () => {
+    const admin = await makeAdmin();
+    const { objects } = fakeStore();
+    const { target, icons } = await makeUserWithFiles("lefticon");
+    const other = await makeUserWithFiles("lefticow");
+    await db.insert(userAchievements).values([
+      // The target names an icon of the other user, and the other user one of the target.
+      {
+        userId: target.userId,
+        appId: 1,
+        apiName: "typed",
+        customIconUrl: `https://api.example.test${publicAchievementIconUrl(other.icons[0])}`,
+        customIconGrayUrl: "https://example.test/games/icons/elsewhere.png",
+      },
+      {
+        userId: other.target.userId,
+        appId: 1,
+        apiName: "typed",
+        customIconGrayUrl: `${publicAchievementIconUrl(icons[0])}?v=1`,
+      },
+    ]);
+
+    expect((await remove(admin, target)).status).toBe(200);
+    expect([...objects.keys()].sort()).toEqual([...other.keys, icons[0]].sort());
   });
 
   test("a refused delete touches no file", async () => {
