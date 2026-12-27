@@ -93,7 +93,8 @@ export function isAchievementIconFilename(filename: string): boolean {
 
 export function storageKeyFromPublicIconUrl(url: string): string | null {
   try {
-    const path = url.startsWith("http") ? new URL(url).pathname : url;
+    // The base makes a relative address work. The path has no query or fragment.
+    const path = new URL(url, "http://localhost").pathname;
     const match = path.match(/\/(?:api\/)?games\/icons\/([\da-f-]{36}\.(?:png|jpe?g|gif|webp))$/i);
     return match ? `achievement-icons/${match[1]}` : null;
   } catch {
