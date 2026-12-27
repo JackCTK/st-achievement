@@ -1,8 +1,8 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { Elysia, t } from "elysia";
 import { env } from "../../env";
 import { authPlugin } from "../../platform/auth/plugin";
 import { Int32 } from "../../platform/http/int32";
+import { isSecret } from "../../platform/http/secret";
 import {
   compareVersions,
   isReleaseVersion,
@@ -13,8 +13,6 @@ import {
   sha256Hex,
 } from "./store";
 
-const MIN_TOKEN_LENGTH = 32;
-
 const releaseResponse = t.Object({
   version: t.String(),
   sizeBytes: Int32(),
@@ -22,15 +20,6 @@ const releaseResponse = t.Object({
   publishedAt: t.String(),
 });
 const errorResponse = t.Object({ error: t.String() });
-
-/** Compares hashes, so neither the length nor the contents of the token leak through timing. */
-function isReleaseToken(given: string | null): boolean {
-  const expected = env.APP_RELEASE_TOKEN;
-  // An unset or weak token turns publishing off instead of leaving it easy to guess.
-  if (!given || expected.length < MIN_TOKEN_LENGTH) return false;
-  const digest = (value: string) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(given), digest(expected));
-}
 
 /** Updates for the Android app: GitHub Actions publishes an APK, signed-in phones fetch it. */
 export const appReleaseRoutes = new Elysia({ prefix: "/app-releases" })
@@ -93,7 +82,7 @@ export const appReleaseRoutes = new Elysia({ prefix: "/app-releases" })
   .put(
     "/:version",
     async ({ params, request, set }) => {
-      if (!isReleaseToken(request.headers.get("x-release-token"))) {
+      if (!isSecret(request.headers.get("x-release-token"), env.APP_RELEASE_TOKEN)) {
         set.status = 401;
         return { error: "Unauthorized" };
       }

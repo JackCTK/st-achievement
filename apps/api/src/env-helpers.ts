@@ -20,6 +20,8 @@ type EnvShape = {
   ENABLE_SWAGGER: string;
   /** Lets GitHub Actions publish Android builds; at least 32 characters, or publishing is off. */
   APP_RELEASE_TOKEN: string;
+  /** Shared with the `/api` proxy of ctk-apps-web, which then says who calls; at least 32 characters, or it is off. */
+  WEB_PROXY_KEY: string;
 };
 
 /** A production container: NODE_ENV=production (set in the Dockerfile), or running on Fly. */

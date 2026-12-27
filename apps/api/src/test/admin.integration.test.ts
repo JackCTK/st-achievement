@@ -186,7 +186,12 @@ describe("copy overrides api", () => {
     const raw = await fetchRaw("/copy/web/en");
     const etag = raw.headers.get("etag")!;
     expect(etag).toBeTruthy();
-    expect((await fetchRaw("/copy/web/en", { "if-none-match": etag })).status).toBe(304);
+    for (const value of [etag, `W/${etag}`, `"old", W/${etag}`, "*"]) {
+      const same = await fetchRaw("/copy/web/en", { "if-none-match": value });
+      expect(same.status).toBe(304);
+      expect(same.headers.get("etag")).toBe(etag);
+    }
+    expect((await fetchRaw("/copy/web/en", { "if-none-match": 'W/"old"' })).status).toBe(200);
 
     expect((await json("/copy/ios/en")).status).toBe(404);
 

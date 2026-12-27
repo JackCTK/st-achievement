@@ -91,6 +91,44 @@ describe("login rate limit", () => {
   });
 });
 
+describe("login through ctk-apps-web", () => {
+  const KEY = "a-made-up-key-for-tests-0123456789";
+  const saved = env.WEB_PROXY_KEY;
+  afterEach(() => {
+    env.WEB_PROXY_KEY = saved;
+  });
+
+  /** Everybody there comes from one address of Cloudflare. */
+  function loginByWeb(username: string, password: string, worker: string, caller: string, key: string) {
+    return json("/auth/login", {
+      method: "POST",
+      headers: { "cf-connecting-ip": worker, "x-ctk-client-ip": caller, "x-ctk-proxy-key": key },
+      body: JSON.stringify({ username, password }),
+    });
+  }
+
+  test("one person with wrong passwords does not lock the others out", async () => {
+    env.WEB_PROXY_KEY = KEY;
+    const user = await makeUser("web");
+    const worker = freshIp();
+    for (let i = 0; i < 41; i++) {
+      await loginByWeb(`nobody_${i}`, "wrong-password", worker, "198.51.100.1", KEY);
+    }
+    expect((await loginByWeb(user.username, PASSWORD, worker, "198.51.100.1", KEY)).status).toBe(429);
+    expect((await loginByWeb(user.username, PASSWORD, worker, "198.51.100.2", KEY)).status).toBe(200);
+  }, 60_000);
+
+  test("a made-up key does not get around the limit", async () => {
+    env.WEB_PROXY_KEY = KEY;
+    const user = await makeUser("fake");
+    const attacker = freshIp();
+    for (let i = 0; i < 8; i++) {
+      expect((await loginByWeb(user.username, "wrong-password", attacker, `198.51.100.${10 + i}`, "guess")).status).toBe(401);
+    }
+    expect((await loginByWeb(user.username, PASSWORD, attacker, "198.51.100.99", "guess")).status).toBe(429);
+  });
+});
+
 describe("register rate limit", () => {
   test("allows 10 sign-ups an hour per address, then 429", async () => {
     const ip = freshIp();

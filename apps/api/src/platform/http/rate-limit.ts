@@ -1,3 +1,7 @@
+import { isIP } from "node:net";
+import { env } from "../../env";
+import { isSecret } from "./secret";
+
 /**
  * Fixed-window counters per key, in memory. The API runs as a single machine (fly.toml
  * keeps exactly one), so process memory is enough; a restart only resets the counters.
@@ -60,9 +64,17 @@ export function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 20_
  * The caller's address. The API sits behind Cloudflare (`cf-connecting-ip`) on Fly
  * (`fly-client-ip`); anyone who reaches Fly directly can fake the first, which is why the
  * login guard also limits per username.
+ *
+ * ctk-apps-web calls through its own Cloudflare worker, so everybody there would share one address.
+ * That worker sends the address of its caller, with a key that only it and this API know. Without
+ * the right key nothing changes, so nobody else can choose their address that way.
  */
 export function clientIp(request: Request): string {
   const headers = request.headers;
+  const fromWeb = headers.get("x-ctk-client-ip");
+  if (fromWeb && isIP(fromWeb) && isSecret(headers.get("x-ctk-proxy-key"), env.WEB_PROXY_KEY)) {
+    return fromWeb;
+  }
   const ip =
     headers.get("cf-connecting-ip") ??
     headers.get("fly-client-ip") ??
