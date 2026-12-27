@@ -1,7 +1,6 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { copyFile } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { ebookImages, ebooks, users } from "../db/schema";
@@ -10,7 +9,8 @@ import {
   makePdfCoverStorageKey,
   writeUploadFile,
 } from "../platform/storage/ebook-storage";
-import { type ObjectStore, setObjectStore } from "../platform/storage/object-store";
+import { setObjectStore } from "../platform/storage/object-store";
+import { fakeStore } from "./fake-store";
 import {
   deleteUser,
   ensureDb,
@@ -376,6 +376,22 @@ describe("ebook api", () => {
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
   });
 
+  test("a wrong folder leaves no file", async () => {
+    expect(await ensureDb()).toBe(true);
+    const session = await freshSession("ebookfolder");
+    const { objects } = fakeStore();
+    try {
+      const form = new FormData();
+      form.append("file", new File([MINIMAL_PDF], "book.pdf", { type: "application/pdf" }));
+      form.append("folderId", "2147483647");
+      const res = await json("/ebooks/", { method: "POST", token: session.token, body: form });
+      expect(res.status).toBe(404);
+      expect([...objects.keys()]).toEqual([]);
+    } finally {
+      setObjectStore(null);
+    }
+  });
+
   test("rejects non-pdf upload", async () => {
     expect(await ensureDb()).toBe(true);
     const session = await freshSession("ebookbad");
@@ -405,38 +421,6 @@ describe("ebook api", () => {
 });
 
 describe("deleting a book", () => {
-  /** A store in memory. Deleting a key in `broken` fails, as when R2 is down. */
-  function fakeStore() {
-    const objects = new Map<string, Uint8Array>();
-    const broken = new Set<string>();
-    const store: ObjectStore = {
-      async put(key, localPath) {
-        objects.set(key, new Uint8Array(await Bun.file(localPath).arrayBuffer()));
-      },
-      async get(key, localPath) {
-        const bytes = objects.get(key);
-        if (!bytes) return false;
-        await mkdir(dirname(localPath), { recursive: true });
-        await Bun.write(localPath, bytes);
-        return true;
-      },
-      exists: async (key) => objects.has(key),
-      size: async (key) => objects.get(key)?.length ?? null,
-      async delete(key) {
-        if (broken.has(key)) throw new Error("R2 secret detail");
-        objects.delete(key);
-      },
-      async deletePrefix(prefix) {
-        for (const key of [...objects.keys()]) if (key.startsWith(prefix)) await store.delete(key);
-      },
-      async *list(prefix = "") {
-        for (const key of objects.keys()) if (key.startsWith(prefix)) yield key;
-      },
-    };
-    setObjectStore(store);
-    return { store, objects, broken };
-  }
-
   const remove = (session: AuthSession, id: number) =>
     json<{ error?: string }>(`/ebooks/${id}`, { method: "DELETE", token: session.token });
 
