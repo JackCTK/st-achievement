@@ -1,12 +1,6 @@
 name: Deploy API to Fly.io
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/api/**"
-      - "!apps/api/**/*.md"
-      - ".github/workflows/deploy-api.yml"
   workflow_dispatch:
 
 permissions:
