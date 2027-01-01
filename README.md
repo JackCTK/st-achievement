@@ -96,16 +96,17 @@ bun run build
 
 | ส่วน | อยู่ที่ | ปล่อยเมื่อ | รายละเอียด |
 |------|--------|-----------|------------|
-| API | Fly.io (`st-achievement-api`, สิงคโปร์) | `main` มีการแก้ `apps/api/**` (ไม่นับ `.md`) | [DEPLOY_FLY.md](apps/api/DEPLOY_FLY.md), [deploy-api.yml](.github/workflows/deploy-api.yml) |
+| API | Fly.io (`st-achievement-api`, สิงคโปร์) | สั่งรันเองเท่านั้น (Actions ถูกปิดแล้ว เพราะ repo หยุดพัฒนา) | [DEPLOY_FLY.md](apps/api/DEPLOY_FLY.md), [deploy-api.yml](.github/workflows/deploy-api.yml) |
 | Web | Cloudflare Pages | สั่งรันเองเท่านั้น | [CLOUDFLARE_PAGES.md](apps/web/CLOUDFLARE_PAGES.md), [cloudflare-pages.yml](.github/workflows/cloudflare-pages.yml) |
 | Database | Neon | migration รันเองตอน API เริ่มทำงาน | `apps/api/drizzle/` |
 | ไฟล์อัปโหลด | Cloudflare R2 | ไม่ต้องปล่อย | [DEPLOY_FLY.md](apps/api/DEPLOY_FLY.md) |
 
 - API ที่ใช้งานจริง: `https://api.ctk-playground.cc` (ตรวจสถานะที่ `/health`)
-- `main` ล็อกไว้ ต้องเปิด PR และให้การตรวจ **Web** กับ **API** ผ่านก่อนรวม
-- **การรวม PR ที่แตะ `apps/api` (ไม่นับ `.md`) คือการปล่อย API ขึ้นระบบจริงทันที** การแก้ workflow ปล่อย API ก็เช่นกัน
-- การรวม PR ที่แตะ `apps/web` **ไม่ปล่อยเว็บ** เว็บใหม่อยู่ที่ repo `JackCTK/ctk-apps-web` และจะใช้ที่อยู่เดียวกัน
-- ย้อนกลับมาเว็บเก่า: Actions → **Deploy Web to Cloudflare Pages** → Run workflow แล้วใส่เลขเวอร์ชัน เช่น `1.15.1` **หลังสลับเว็บแล้ว การรันนี้จะทับเว็บใหม่** จึงต้องให้เจ้าของอนุมัติก่อน
+- `main` ล็อกไว้ ต้องเปิด PR และให้การตรวจ **Web** กับ **API** ผ่านก่อนรวม (repo หยุดพัฒนาแล้ว จึงไม่มี CI ตรวจ PR ใหม่)
+- **repo นี้หยุดพัฒนาแล้ว ไม่มีการปล่อยอัตโนมัติ** การรวม PR ไม่ปล่อยอะไร `.github/workflows/deploy-api.yml` ถูก disable ไว้ (แก้เป็น `workflow_dispatch:` อย่างเดียวใน PR #99 แล้ว)
+- API ที่ใช้งานจริงตอนนี้คือ `ctk-apps-api` (Rust) ปล่อยและย้อนด้วย repo `JackCTK/ctk-apps-api` ([DEPLOY.md](https://github.com/JackCTK/ctk-apps-api/blob/main/docs/DEPLOY.md), [ROLLBACK.md](https://github.com/JackCTK/ctk-apps-api/blob/main/docs/ROLLBACK.md)) หรือใช้ `fly` ตาม [API_ROLLBACK.md](docs/API_ROLLBACK.md)
+- การรวม PR ที่แตะ `apps/web` **ไม่ปล่อยเว็บ** เว็บใหม่อยู่ที่ repo `JackCTK/ctk-apps-web` และใช้ที่อยู่เดียวกันแล้ว
+- ย้อนกลับมาเว็บเก่า: workflow **Deploy Web to Cloudflare Pages** ถูก disable ไว้ ต้องเปิดใช้งานก่อนแล้วจึง Run workflow ใส่เลขเวอร์ชัน เช่น `1.15.1` **หลังสลับเว็บแล้ว การรันนี้จะทับเว็บใหม่** จึงต้องให้เจ้าของอนุมัติก่อน
 - ห้าม Re-run รอบเก่าของ workflow นี้ รอบเก่าใช้ไฟล์ workflow เดิมและจะปล่อยเว็บเก่าทับทันที
 - ย้อน API: ทำเองด้วย `fly` ตาม [API_ROLLBACK.md](docs/API_ROLLBACK.md)
 

@@ -153,7 +153,6 @@ fly deploy
 - ไม่มีการล้างสำเนาเก่าบน volume อัตโนมัติ ถ้าดิสก์ใกล้เต็มให้รัน
   `fly ssh console -C "sh -c 'cd /app && bun src/scripts/r2-uploads.ts prune --dry-run'"` แล้วรันจริงโดยไม่มี `--dry-run`
 - ถ้า RAM ไม่พอตอน PDF split ไฟล์ใหญ่ ปรับ `memory` ใน `fly.toml` แล้ว `fly deploy`
-- deploy อัตโนมัติ: push เข้า `main` ที่แก้ `apps/api/**` (ไม่นับไฟล์ `.md`) จะรัน `.github/workflows/deploy-api.yml`
-  ซึ่งรัน unit test แล้ว `flyctl deploy --remote-only --ha=false` และเช็ค `/health` ใช้ secret `FLY_API_TOKEN` ใน GitHub
-  (สร้างด้วย `fly tokens create deploy --app st-achievement-api`) สั่งรันเองได้จากแท็บ Actions (workflow_dispatch)
+- **ไม่มีการ deploy อัตโนมัติแล้ว:** repo `st-achievement` หยุดพัฒนา `.github/workflows/deploy-api.yml` เหลือแค่ `workflow_dispatch:` (PR #99) และ Actions ทุก workflow ถูก disable ไว้ การ push เข้า `main` จึงไม่ปล่อยอะไร
+  ปล่อย/ย้อน API ปัจจุบันใช้ repo `JackCTK/ctk-apps-api` ([DEPLOY.md](https://github.com/JackCTK/ctk-apps-api/blob/main/docs/DEPLOY.md)) หรือใช้ `fly deploy` เองจากโฟลเดอร์ `apps/api` ตามหัวข้อด้านบน
 - ถ้า deploy พัง ย้อนกลับด้วย `fly releases` แล้ว `fly deploy --image <image ของ release ก่อนหน้า>`
